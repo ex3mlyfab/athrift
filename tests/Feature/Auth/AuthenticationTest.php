@@ -1,77 +1,186 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Models\User;
-use Illuminate\Support\Facades\RateLimiter;
-use Laravel\Fortify\Features;
 
-test('login screen can be rendered', function () {
-    $response = $this->get(route('login'));
+/**
+ * Auth Feature Tests — Phase 0
+ *
+ * Tests the complete dual-guard authentication flow:
+ *   - Admin guard: login, logout, type enforcement, status enforcement
+ *   - Portal guard: login, logout, type enforcement, suspension
+ *   - Guard isolation: admin cannot bleed into portal and vice versa
+ */
 
-    $response->assertOk();
+// ─────────────────────────────────────────────────────────────────────────────
+// Admin Authentication
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('Admin Authentication', function (): void {
+
+    it('renders the admin login page', function (): void {
+        $this->get(route('admin.login'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('admin/auth/login'));
+    });
+
+    it('authenticates a valid admin and redirects to dashboard', function (): void {
+        $admin = User::factory()->admin()->create([
+            'email' => 'admin@test.com',
+            'password' => bcrypt('Admin@12345!'),
+        ]);
+
+        $this->post(route('admin.login.attempt'), [
+            'email' => 'admin@test.com',
+            'password' => 'Admin@12345!',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $this->assertAuthenticatedAs($admin, 'admin');
+    });
+
+    it('rejects invalid admin credentials', function (): void {
+        User::factory()->admin()->create(['email' => 'admin@test.com']);
+
+        $this->post(route('admin.login.attempt'), [
+            'email' => 'admin@test.com',
+            'password' => 'wrongpassword',
+        ])->assertSessionHasErrors('email');
+    });
+
+    it('prevents member accounts from logging in through the admin guard', function (): void {
+        User::factory()->create([
+            'email' => 'member@test.com',
+            'password' => bcrypt('password'),
+            'type' => 'member',
+            'status' => 'active',
+        ]);
+
+        $this->post(route('admin.login.attempt'), [
+            'email' => 'member@test.com',
+            'password' => 'password',
+        ])->assertSessionHasErrors('email');
+    });
+
+    it('prevents suspended admins from logging in', function (): void {
+        User::factory()->admin()->suspended()->create([
+            'email' => 'suspended@test.com',
+            'password' => bcrypt('Admin@12345!'),
+        ]);
+
+        $this->post(route('admin.login.attempt'), [
+            'email' => 'suspended@test.com',
+            'password' => 'Admin@12345!',
+        ])->assertSessionHasErrors('email');
+    });
+
+    it('redirects unauthenticated users away from admin routes', function (): void {
+        $this->get(route('admin.dashboard'))
+            ->assertRedirect(route('admin.login'));
+    });
+
+    it('logs the admin out and invalidates their session', function (): void {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin, 'admin');
+
+        $this->post(route('admin.logout'))
+            ->assertRedirect(route('admin.login'));
+
+        $this->assertGuest('admin');
+    });
+
 });
 
-test('users can authenticate using the login screen', function () {
-    $user = User::factory()->create();
+// ─────────────────────────────────────────────────────────────────────────────
+// Member Portal Authentication
+// ─────────────────────────────────────────────────────────────────────────────
 
-    $response = $this->post(route('login.store'), [
-        'email' => $user->email,
-        'password' => 'password',
-    ]);
+describe('Member Portal Authentication', function (): void {
 
-    $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
+    it('renders the portal login page', function (): void {
+        $this->get(route('portal.login'))
+            ->assertOk();
+    });
+
+    it('authenticates an active member and redirects to dashboard', function (): void {
+        $member = User::factory()->create([
+            'email' => 'member@test.com',
+            'password' => bcrypt('password'),
+            'type' => 'member',
+            'status' => 'active',
+        ]);
+
+        $this->post(route('portal.login.attempt'), [
+            'email' => 'member@test.com',
+            'password' => 'password',
+        ])->assertRedirect(route('portal.dashboard'));
+
+        $this->assertAuthenticatedAs($member, 'web');
+    });
+
+    it('prevents admin accounts from logging in through the portal guard', function (): void {
+        User::factory()->admin()->create([
+            'email' => 'admin@test.com',
+            'password' => bcrypt('Admin@12345!'),
+        ]);
+
+        $this->post(route('portal.login.attempt'), [
+            'email' => 'admin@test.com',
+            'password' => 'Admin@12345!',
+        ])->assertSessionHasErrors('email');
+    });
+
+    it('redirects suspended members away from the dashboard', function (): void {
+        $member = User::factory()->suspended()->create([
+            'type' => 'member',
+        ]);
+
+        $this->actingAs($member, 'web')
+            ->get(route('portal.dashboard'))
+            ->assertRedirect(route('portal.login'));
+    });
+
+    it('redirects pending members to the pending page instead of dashboard', function (): void {
+        $member = User::factory()->pending()->create(['type' => 'member']);
+
+        $this->actingAs($member, 'web')
+            ->get(route('portal.dashboard'))
+            ->assertRedirect(route('portal.pending'));
+    });
+
+    it('logs the member out', function (): void {
+        $member = User::factory()->create(['type' => 'member', 'status' => 'active']);
+        $this->actingAs($member, 'web');
+
+        $this->post(route('portal.logout'))
+            ->assertRedirect(route('portal.login'));
+
+        $this->assertGuest('web');
+    });
+
 });
 
-test('users with two factor enabled are redirected to two factor challenge', function () {
-    $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
+// ─────────────────────────────────────────────────────────────────────────────
+// Guard Isolation
+// ─────────────────────────────────────────────────────────────────────────────
 
-    Features::twoFactorAuthentication([
-        'confirm' => true,
-        'confirmPassword' => true,
-    ]);
+describe('Guard Isolation', function (): void {
 
-    $user = User::factory()->withTwoFactor()->create();
+    it('admin session does not grant access to portal dashboard', function (): void {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin, 'admin');
 
-    $response = $this->post(route('login'), [
-        'email' => $user->email,
-        'password' => 'password',
-    ]);
+        // Admin guard session should not authenticate on the web guard.
+        $this->get(route('portal.dashboard'))
+            ->assertRedirect(route('portal.login'));
+    });
 
-    $response->assertRedirect(route('two-factor.login'));
-    $response->assertSessionHas('login.id', $user->id);
-    $this->assertGuest();
-});
+    it('member session does not grant access to admin dashboard', function (): void {
+        $member = User::factory()->create(['type' => 'member', 'status' => 'active']);
+        $this->actingAs($member, 'web');
 
-test('users can not authenticate with invalid password', function () {
-    $user = User::factory()->create();
+        $this->get(route('admin.dashboard'))
+            ->assertRedirect(route('admin.login'));
+    });
 
-    $this->post(route('login.store'), [
-        'email' => $user->email,
-        'password' => 'wrong-password',
-    ]);
-
-    $this->assertGuest();
-});
-
-test('users can logout', function () {
-    $user = User::factory()->create();
-
-    $response = $this->actingAs($user)->post(route('logout'));
-
-    $response->assertRedirect(route('home'));
-
-    $this->assertGuest();
-});
-
-test('users are rate limited', function () {
-    $user = User::factory()->create();
-
-    RateLimiter::increment(md5('login'.implode('|', [$user->email, '127.0.0.1'])), amount: 5);
-
-    $response = $this->post(route('login.store'), [
-        'email' => $user->email,
-        'password' => 'wrong-password',
-    ]);
-
-    $response->assertTooManyRequests();
 });

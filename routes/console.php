@@ -1,8 +1,14 @@
 <?php
 
+use App\Jobs\ProcessRecurringDebits;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+})->purpose('Display an inspiring quote')->hourly();
+
+Schedule::command('app:send-repayment-reminders')->dailyAt('08:00');
+
+Schedule::job(new ProcessRecurringDebits)->dailyAt('00:01');

@@ -1,0 +1,180 @@
+import { Head, useForm } from '@inertiajs/react';
+import { FormEventHandler } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import InputError from '@/components/input-error';
+
+export default function KycEdit({ profile }: { profile: any }) {
+    const { data, setData, post, processing, errors } = useForm({
+        date_of_birth: profile?.date_of_birth || '',
+        gender: profile?.gender || '',
+        residential_address: profile?.residential_address || '',
+        identification_type: profile?.identification_type || '',
+        identification_number: profile?.identification_number || '',
+        identification_document: null as File | null,
+        next_of_kin_name: profile?.next_of_kin_name || '',
+        next_of_kin_phone: profile?.next_of_kin_phone || '',
+    });
+
+    const submit: FormEventHandler = (e) => {
+        e.preventDefault();
+        post('/portal/kyc', {
+            forceFormData: true,
+            preserveScroll: true
+        });
+    };
+
+    return (
+        <>
+            <Head title="Complete KYC" />
+            
+            <div className="flex h-full flex-1 flex-col gap-6 overflow-x-auto p-4 md:p-8">
+                <div className="mb-2">
+                    <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight">Complete Your KYC Profile</h1>
+                    <p className="text-muted-foreground mt-2">Please provide your personal details to verify your identity and activate your account.</p>
+                </div>
+
+                <div className="bg-card dark:bg-card/50 rounded-2xl border border-border shadow-sm p-6 md:p-8">
+                    <form onSubmit={submit} className="space-y-10">
+                        {/* Section: Personal Info */}
+                        <div>
+                            <h3 className="text-lg font-semibold border-b border-border pb-3 mb-6 text-foreground tracking-tight">Personal Information</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="space-y-2">
+                                    <Label htmlFor="date_of_birth">Date of Birth</Label>
+                                    <Input
+                                        id="date_of_birth"
+                                        type="date"
+                                        value={data.date_of_birth}
+                                        onChange={e => setData('date_of_birth', e.target.value)}
+                                    />
+                                    <InputError message={errors.date_of_birth} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="gender">Gender</Label>
+                                    <Select value={data.gender} onValueChange={v => setData('gender', v)}>
+                                        <SelectTrigger id="gender">
+                                            <SelectValue placeholder="Select Gender" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="male">Male</SelectItem>
+                                            <SelectItem value="female">Female</SelectItem>
+                                            <SelectItem value="other">Other</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <InputError message={errors.gender} />
+                                </div>
+                                <div className="md:col-span-2 space-y-2">
+                                    <Label htmlFor="residential_address">Residential Address</Label>
+                                    <Textarea
+                                        id="residential_address"
+                                        rows={3}
+                                        className="resize-none"
+                                        value={data.residential_address}
+                                        onChange={e => setData('residential_address', e.target.value)}
+                                        placeholder="Enter your full residential address"
+                                    />
+                                    <InputError message={errors.residential_address} />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Section: Identification */}
+                        <div>
+                            <h3 className="text-lg font-semibold border-b border-border pb-3 mb-6 text-foreground tracking-tight">Identification</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="space-y-2">
+                                    <Label htmlFor="identification_type">ID Type</Label>
+                                    <Select value={data.identification_type} onValueChange={v => setData('identification_type', v)}>
+                                        <SelectTrigger id="identification_type">
+                                            <SelectValue placeholder="Select ID Type" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="nin">National ID (NIN)</SelectItem>
+                                            <SelectItem value="passport">International Passport</SelectItem>
+                                            <SelectItem value="drivers_license">Driver's License</SelectItem>
+                                            <SelectItem value="voters_card">Voter's Card</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <InputError message={errors.identification_type} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="identification_number">ID Number</Label>
+                                    <Input
+                                        id="identification_number"
+                                        type="text"
+                                        value={data.identification_number}
+                                        onChange={e => setData('identification_number', e.target.value)}
+                                        placeholder="Enter your ID number"
+                                    />
+                                    <InputError message={errors.identification_number} />
+                                </div>
+                                <div className="md:col-span-2 space-y-2">
+                                    <Label htmlFor="identification_document">Upload ID Document (Image or PDF)</Label>
+                                    <Input
+                                        id="identification_document"
+                                        type="file"
+                                        accept=".jpg,.jpeg,.png,.pdf"
+                                        className="cursor-pointer file:cursor-pointer file:text-primary file:font-medium file:bg-primary/10 hover:file:bg-primary/20 file:-ml-3 file:-mt-2 file:mr-4 file:px-4 file:py-2 file:rounded-l-md border-border/80"
+                                        onChange={e => setData('identification_document', e.target.files?.[0] || null)}
+                                    />
+                                    <InputError message={errors.identification_document} />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Section: Next of Kin */}
+                        <div>
+                            <h3 className="text-lg font-semibold border-b border-border pb-3 mb-6 text-foreground tracking-tight">Next of Kin</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="space-y-2">
+                                    <Label htmlFor="next_of_kin_name">Full Name</Label>
+                                    <Input
+                                        id="next_of_kin_name"
+                                        type="text"
+                                        value={data.next_of_kin_name}
+                                        onChange={e => setData('next_of_kin_name', e.target.value)}
+                                        placeholder="Next of kin's full name"
+                                    />
+                                    <InputError message={errors.next_of_kin_name} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="next_of_kin_phone">Phone Number</Label>
+                                    <Input
+                                        id="next_of_kin_phone"
+                                        type="tel"
+                                        value={data.next_of_kin_phone}
+                                        onChange={e => setData('next_of_kin_phone', e.target.value)}
+                                        placeholder="e.g. 08012345678"
+                                    />
+                                    <InputError message={errors.next_of_kin_phone} />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end pt-4">
+                            <Button
+                                type="submit"
+                                disabled={processing}
+                                className="w-full md:w-auto px-8"
+                                size="lg"
+                            >
+                                Submit KYC Documents
+                            </Button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </>
+    );
+}
+
+KycEdit.layout = {
+    breadcrumbs: [
+        { title: 'Dashboard', href: '/portal/dashboard' }, 
+        { title: 'Complete KYC', href: '/portal/kyc' }
+    ],
+};

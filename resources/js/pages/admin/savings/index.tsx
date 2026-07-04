@@ -1,0 +1,161 @@
+import React, { useMemo } from 'react';
+import { Head, useForm } from '@inertiajs/react';
+import AdminLayout from '@/layouts/AdminLayout';
+import { DataTable } from '@/components/ui/data-table';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Plus, PiggyBank, Activity } from 'lucide-react';
+import { ColumnDef } from '@tanstack/react-table';
+import InputError from '@/components/input-error';
+
+interface SavingsPlan {
+    id: string;
+    name: string;
+    type: string;
+    interest_rate: string;
+    minimum_balance: string;
+}
+
+interface Props {
+    plans: SavingsPlan[];
+    totalSavings: number;
+    activeAccounts: number;
+}
+
+export default function AdminSavingsIndex({ plans, totalSavings, activeAccounts }: Props) {
+    const { data, setData, post, processing, errors, reset } = useForm({
+        name: '',
+        type: 'regular',
+        interest_rate: '0',
+        minimum_balance: '0',
+    });
+
+    const formatCurrency = (amount: number | string) => {
+        return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(Number(amount));
+    };
+
+    const columns = useMemo<ColumnDef<SavingsPlan>[]>(() => [
+        {
+            accessorKey: 'name',
+            header: 'Plan Name',
+        },
+        {
+            accessorKey: 'type',
+            header: 'Type',
+            cell: ({ row }) => (
+                <span className="capitalize">{row.original.type}</span>
+            )
+        },
+        {
+            accessorKey: 'interest_rate',
+            header: 'Interest Rate (%)',
+        },
+        {
+            accessorKey: 'minimum_balance',
+            header: 'Minimum Balance',
+            cell: ({ row }) => formatCurrency(row.original.minimum_balance),
+        }
+    ], []);
+
+    const submit = (e: React.FormEvent) => {
+        e.preventDefault();
+        post('/admin/savings/plans', {
+            onSuccess: () => reset()
+        });
+    };
+
+    return (
+        <AdminLayout title="Savings Core">
+            <Head title="Savings Administration" />
+
+            <div className="grid gap-4 md:grid-cols-2 mb-8">
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Total Member Savings</CardTitle>
+                        <PiggyBank className="h-4 w-4 text-emerald-600" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{formatCurrency(totalSavings)}</div>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Active Savings Accounts</CardTitle>
+                        <Activity className="h-4 w-4 text-blue-600" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{activeAccounts}</div>
+                    </CardContent>
+                </Card>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                    <h3 className="text-lg font-medium mb-4">Savings Plans</h3>
+                    <DataTable columns={columns} data={plans} />
+                </div>
+
+                <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 h-fit">
+                    <h3 className="text-lg font-medium mb-4">Create Savings Plan</h3>
+                    <form onSubmit={submit} className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="name">Plan Name</Label>
+                            <Input
+                                id="name"
+                                value={data.name}
+                                onChange={e => setData('name', e.target.value)}
+                            />
+                            <InputError message={errors.name} />
+                        </div>
+                        
+                        <div className="space-y-2">
+                            <Label htmlFor="type">Plan Type</Label>
+                            <Select value={data.type} onValueChange={v => setData('type', v)}>
+                                <SelectTrigger>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="regular">Regular Savings</SelectItem>
+                                    <SelectItem value="target">Target Savings</SelectItem>
+                                    <SelectItem value="fixed">Fixed Deposit</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <InputError message={errors.type} />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="interest_rate">Interest Rate (%)</Label>
+                            <Input
+                                id="interest_rate"
+                                type="number"
+                                step="0.01"
+                                value={data.interest_rate}
+                                onChange={e => setData('interest_rate', e.target.value)}
+                            />
+                            <InputError message={errors.interest_rate} />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="minimum_balance">Minimum Balance</Label>
+                            <Input
+                                id="minimum_balance"
+                                type="number"
+                                step="0.01"
+                                value={data.minimum_balance}
+                                onChange={e => setData('minimum_balance', e.target.value)}
+                            />
+                            <InputError message={errors.minimum_balance} />
+                        </div>
+
+                        <Button type="submit" className="w-full" disabled={processing}>
+                            <Plus className="mr-2 h-4 w-4" /> Create Plan
+                        </Button>
+                    </form>
+                </div>
+            </div>
+        </AdminLayout>
+    );
+}

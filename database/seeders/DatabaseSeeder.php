@@ -1,25 +1,29 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
-class DatabaseSeeder extends Seeder
+/**
+ * Master Database Seeder.
+ *
+ * Seeders run in order. RBAC must run first to establish roles before
+ * any user-facing seeders that assign roles.
+ */
+final class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
+        // 1. Seed roles, permissions, and the initial super admin account.
+        $this->call(RbacSeeder::class);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        // 2. Seed manual test users
+        $this->call(ManualTestSeeder::class);
+
+        // Future seeders (Phase 1+):
+        // $this->call(CooperativeSeeder::class);
+        // $this->call(MemberSeeder::class);
     }
 }

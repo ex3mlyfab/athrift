@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Portal\Auth;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Member Portal Login Controller.
+ *
+ * Uses the default 'web' guard (member portal).
+ * Only members with status = 'active' are admitted — enforced by MemberActive middleware.
+ */
+final class LoginController extends Controller
+{
+    public function create(Request $request): Response
+    {
+        return Inertia::render('portal/auth/login', [
+            'status' => $request->session()->get('status'),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $credentials = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ]);
+
+        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            return back()->withErrors([
+                'email' => 'These credentials do not match our records.',
+            ])->onlyInput('email');
+        }
+
+        $user = Auth::user();
+
+        if ($user?->isAdmin()) {
+            Auth::logout();
+
+            return back()->withErrors([
+                'email' => 'Please use the Admin login page.',
+            ])->onlyInput('email');
+        }
+
+        // Update last login tracking.
+        $user?->forceFill([
+            'last_login_at' => now(),
+            'last_login_ip' => $request->ip(),
+        ])->saveQuietly();
+
+        $request->session()->regenerate();
+
+        return redirect()->intended(route('portal.dashboard'));
+    }
+}

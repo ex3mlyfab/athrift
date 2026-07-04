@@ -1,8 +1,8 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/react-starter-kit",
+    "name": "athrift/platform",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "Athrift Enterprise Cooperative Savings Platform.",
     "keywords": [
         "laravel",
         "framework"
@@ -10,12 +10,14 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "barryvdh/laravel-dompdf": "^3.1",
         "inertiajs/inertia-laravel": "^3.0",
         "laravel/chisel": "^0.1.0",
         "laravel/fortify": "^1.37.2",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
-        "laravel/wayfinder": "^0.1.14"
+        "laravel/wayfinder": "^0.1.14",
+        "spatie/simple-excel": "*"
     },
     "require-dev": {
         "fakerphp/faker": "^1.24",
@@ -33,6 +35,7 @@
     "autoload": {
         "psr-4": {
             "App\\": "app/",
+            "Athrift\\": "src/",
             "Database\\Factories\\": "database/factories/",
             "Database\\Seeders\\": "database/seeders/"
         }

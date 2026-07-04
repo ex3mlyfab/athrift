@@ -1,0 +1,202 @@
+import React from 'react';
+import { Head, router } from '@inertiajs/react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { DataTable } from '@/components/ui/data-table';
+import { ColumnDef } from '@tanstack/react-table';
+
+interface Repayment {
+    id: string;
+    due_date: string;
+    amount: string;
+    principal_portion: string;
+    interest_portion: string;
+    status: string;
+    paid_at: string | null;
+}
+
+interface LoanItem {
+    id: string;
+    product: { name: string };
+    quantity: number;
+    unit_price: string;
+    total_price: string;
+}
+
+interface Loan {
+    id: string;
+    product: { name: string };
+    loan_type: string;
+    principal_amount: string;
+    total_payable: string;
+    balance: string;
+    status: string;
+    repayments: Repayment[];
+    items?: LoanItem[];
+}
+
+interface Props {
+    loan: Loan;
+}
+
+export default function PortalLoansShow({ loan }: Props) {
+    const formatCurrency = (amount: number | string) => {
+        return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(Number(amount));
+    };
+
+    const handlePay = (repaymentId: string) => {
+        if(confirm('Are you sure you want to pay this installment?')) {
+            router.post(`/portal/loans/repayments/${repaymentId}/pay`);
+        }
+    };
+
+    const columns: ColumnDef<Repayment>[] = [
+        {
+            accessorKey: 'due_date',
+            header: 'Due Date',
+        },
+        {
+            accessorKey: 'amount',
+            header: 'Total Amount',
+            cell: ({ row }) => <span className="font-medium">{formatCurrency(row.original.amount)}</span>
+        },
+        {
+            accessorKey: 'principal_portion',
+            header: 'Principal',
+            cell: ({ row }) => formatCurrency(row.original.principal_portion)
+        },
+        {
+            accessorKey: 'interest_portion',
+            header: 'Interest',
+            cell: ({ row }) => formatCurrency(row.original.interest_portion)
+        },
+        {
+            accessorKey: 'status',
+            header: 'Status',
+            cell: ({ row }) => {
+                const s = row.original.status;
+                const color = s === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                              s === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800';
+                return <span className={`px-2 py-1 rounded text-xs font-medium uppercase ${color}`}>{s}</span>
+            }
+        },
+        {
+            id: 'actions',
+            header: 'Action',
+            cell: ({ row }) => {
+                if (row.original.status === 'pending') {
+                    return (
+                        <Button size="sm" onClick={() => handlePay(row.original.id)}>
+                            Pay Now
+                        </Button>
+                    );
+                }
+                return row.original.paid_at ? <span className="text-xs text-gray-500">Paid on {new Date(row.original.paid_at).toLocaleDateString()}</span> : null;
+            }
+        }
+    ];
+
+    return (
+        <>
+            <Head title={`Loan: ${loan.product.name}`} />
+
+            <div className="max-w-7xl mx-auto space-y-6">
+                <div className="flex items-center justify-between">
+                    <h2 className="text-xl font-bold tracking-tight">Loan Summary</h2>
+                    <a 
+                        href={`/portal/loans/${loan.id}/statement`} 
+                        target="_blank" 
+                        className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+                    >
+                        Download Statement
+                    </a>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <Card>
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-sm font-medium text-gray-500">Loan Product</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-xl font-bold">{loan.product.name}</div>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-sm font-medium text-gray-500">Status</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-xl font-bold uppercase">{loan.status}</div>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-sm font-medium text-gray-500">Total Payable</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-xl font-bold">{formatCurrency(loan.total_payable)}</div>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-sm font-medium text-gray-500">Remaining Balance</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-xl font-bold text-emerald-600">{formatCurrency(loan.balance)}</div>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                {loan.loan_type === 'itemized' && loan.items && loan.items.length > 0 && (
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                        <h3 className="text-lg font-medium mb-4">Financed Items</h3>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm text-left text-gray-500">
+                                <thead className="text-xs text-gray-700 uppercase bg-gray-50 border-b">
+                                    <tr>
+                                        <th className="px-4 py-3">Product/Service</th>
+                                        <th className="px-4 py-3 text-right">Quantity</th>
+                                        <th className="px-4 py-3 text-right">Unit Price</th>
+                                        <th className="px-4 py-3 text-right">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {loan.items.map(item => (
+                                        <tr key={item.id} className="border-b">
+                                            <td className="px-4 py-3 font-medium text-gray-900">{item.product?.name}</td>
+                                            <td className="px-4 py-3 text-right">{item.quantity}</td>
+                                            <td className="px-4 py-3 text-right">{formatCurrency(item.unit_price)}</td>
+                                            <td className="px-4 py-3 text-right">{formatCurrency(item.total_price)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                )}
+
+                <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                    <h3 className="text-lg font-medium mb-4">Repayment Schedule</h3>
+                    {loan.repayments.length > 0 ? (
+                        <DataTable columns={columns} data={loan.repayments} />
+                    ) : (
+                        <p className="text-gray-500">Schedule will be generated once the loan is disbursed.</p>
+                    )}
+                </div>
+            </div>
+        </>
+    );
+}
+
+PortalLoansShow.layout = {
+    breadcrumbs: [
+        {
+            title: 'My Loans',
+            href: '/portal/loans',
+        },
+        {
+            title: 'Loan Details',
+            href: '',
+        },
+    ],
+};

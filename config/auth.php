@@ -38,9 +38,23 @@ return [
     */
 
     'guards' => [
+        /*
+         * The default web guard is used for the Member / User portal.
+         * Routes under /portal/* use this guard.
+         */
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+        ],
+
+        /*
+         * The admin guard is used exclusively for the Admin Control Center.
+         * Routes under /admin/* use this guard.
+         * Only users with type = 'admin' are authenticated through this guard.
+         */
+        'admin' => [
+            'driver' => 'session',
+            'provider' => 'admins',
         ],
     ],
 
@@ -62,15 +76,22 @@ return [
     */
 
     'providers' => [
+        /*
+         * Provider for the member / portal guard (web).
+         */
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
         ],
 
-        // 'users' => [
-        //     'driver' => 'database',
-        //     'table' => 'users',
-        // ],
+        /*
+         * Provider for the admin guard. Points to the same User model;
+         * type-checking is enforced at the middleware layer.
+         */
+        'admins' => [
+            'driver' => 'eloquent',
+            'model' => env('AUTH_MODEL', User::class),
+        ],
     ],
 
     /*
