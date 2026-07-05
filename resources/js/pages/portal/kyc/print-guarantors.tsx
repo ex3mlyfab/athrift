@@ -20,7 +20,7 @@ export default function PrintGuarantors({ user, profile }: { user: any, profile:
         <>
             <Head title="Print Guarantors Form" />
             
-            <div className="max-w-4xl mx-auto p-8 bg-white text-black min-h-screen font-sans print:p-0 print:m-0">
+            <div className="max-w-4xl mx-auto p-8 bg-white text-black min-h-screen font-sans print:py-8 print:px-4">
                 <div className="text-center mb-10 border-b-2 border-black pb-6">
                     <h1 className="text-3xl font-bold uppercase mb-2">A-Thrift Cooperative Society</h1>
                     <h2 className="text-2xl font-semibold">Guarantors Form</h2>
@@ -96,10 +96,13 @@ export default function PrintGuarantors({ user, profile }: { user: any, profile:
                         display: none !important;
                     }
                     @page {
-                        margin: 2cm;
+                        size: A4 portrait;
+                        margin: 25mm 20mm;
                     }
                 }
             `}</style>
         </>
     );
 }
+
+PrintGuarantors.layout = (page: any) => page;

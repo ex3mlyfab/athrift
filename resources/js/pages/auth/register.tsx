@@ -107,6 +107,21 @@ export default function Register({ passwordRules }: Props) {
                             </div>
 
                             <div className="grid gap-2">
+                                <Label htmlFor="monthly_savings_commitment">Monthly Savings Commitment</Label>
+                                <Input
+                                    id="monthly_savings_commitment"
+                                    type="number"
+                                    required
+                                    min="0"
+                                    step="0.01"
+                                    tabIndex={2}
+                                    name="monthly_savings_commitment"
+                                    placeholder="0.00"
+                                />
+                                <InputError message={errors.monthly_savings_commitment} />
+                            </div>
+
+                            <div className="grid gap-2">
                                 <Label htmlFor="password">Password</Label>
                                 <PasswordInput
                                     id="password"

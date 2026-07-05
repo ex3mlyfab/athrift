@@ -20,6 +20,8 @@ createInertiaApp({
                 return [AppLayout, SettingsLayout];
             case name.startsWith('admin/'):
                 return null;
+            case name.includes('print-guarantors'):
+                return null;
             default:
                 return AppLayout;
         }

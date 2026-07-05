@@ -34,7 +34,8 @@ export default function MemberIndex({ members, filters }: { members: any, filter
         last_name: '', 
         ippis_no: '', 
         email: '',
-        status: 'active'
+        status: 'active',
+        monthly_savings_commitment: ''
     });
     const [importFile, setImportFile] = useState<File | null>(null);
 
@@ -59,7 +60,7 @@ export default function MemberIndex({ members, filters }: { members: any, filter
         router.post('/admin/members', createForm, {
             onSuccess: () => {
                 setIsCreateOpen(false);
-                setCreateForm({ first_name: '', middle_name: '', last_name: '', ippis_no: '', email: '', status: 'active' });
+                setCreateForm({ first_name: '', middle_name: '', last_name: '', ippis_no: '', email: '', status: 'active', monthly_savings_commitment: '' });
             }
         });
     };
@@ -338,6 +339,18 @@ export default function MemberIndex({ members, filters }: { members: any, filter
                                         <option value="inactive">Inactive</option>
                                     </select>
                                 </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Monthly Savings Commitment</label>
+                                    <input 
+                                        type="number" 
+                                        required
+                                        min="0"
+                                        step="0.01"
+                                        value={createForm.monthly_savings_commitment}
+                                        onChange={e => setCreateForm({...createForm, monthly_savings_commitment: e.target.value})}
+                                        className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500"
+                                    />
+                                </div>
                                 <p className="text-xs text-gray-500">
                                     Default password will be generated as <strong>FirstName1234</strong>. The user will be forced to change it upon first login.
                                 </p>
@@ -368,7 +381,7 @@ export default function MemberIndex({ members, filters }: { members: any, filter
                                     />
                                 </div>
                                 <p className="text-xs text-gray-500">
-                                    Upload a CSV file containing at least <strong>first_name</strong>, <strong>last_name</strong>, and <strong>email</strong> columns. Default passwords (FirstName1234) will be generated automatically.
+                                    Upload a CSV file containing at least <strong>first_name</strong>, <strong>last_name</strong>, <strong>email</strong>, and optionally <strong>monthly_savings_commitment</strong> columns. Default passwords (FirstName1234) will be generated automatically.
                                 </p>
                             </div>
                             <div className="mt-6 flex justify-end gap-3">

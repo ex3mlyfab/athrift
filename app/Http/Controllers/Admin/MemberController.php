@@ -60,6 +60,7 @@ class MemberController extends Controller
             'ippis_no' => 'nullable|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
             'status' => 'required|in:active,pending,suspended,inactive',
+            'monthly_savings_commitment' => 'required|numeric|min:0',
         ]);
 
         $user = User::create([
@@ -77,6 +78,23 @@ class MemberController extends Controller
         $user->profile()->create([
             'kyc_status' => 'pending',
         ]);
+
+        $defaultPlan = \App\Models\SavingsPlan::where('is_default', true)->first();
+        if ($defaultPlan) {
+            $account = $user->savingsAccounts()->create([
+                'savings_plan_id' => $defaultPlan->id,
+                'balance' => 0,
+                'status' => 'active',
+                'maturity_date' => null,
+            ]);
+
+            $account->recurringDebits()->create([
+                'amount' => $request->monthly_savings_commitment,
+                'frequency' => 'monthly',
+                'next_run_date' => now()->addMonth(),
+                'status' => 'active',
+            ]);
+        }
 
         return back()->with('success', 'Member created successfully.');
     }
@@ -102,6 +120,7 @@ class MemberController extends Controller
         $firstNameIndex = array_search('first_name', $header);
         $lastNameIndex = array_search('last_name', $header);
         $emailIndex = array_search('email', $header);
+        $commitmentIndex = array_search('monthly_savings_commitment', $header);
 
         if ($firstNameIndex === false || $lastNameIndex === false || $emailIndex === false) {
             fclose($handle);
@@ -139,6 +158,24 @@ class MemberController extends Controller
             $user->profile()->create([
                 'kyc_status' => 'pending',
             ]);
+
+            $commitment = $commitmentIndex !== false ? (float) trim($row[$commitmentIndex] ?? '0') : 0;
+            $defaultPlan = \App\Models\SavingsPlan::where('is_default', true)->first();
+            if ($defaultPlan) {
+                $account = $user->savingsAccounts()->create([
+                    'savings_plan_id' => $defaultPlan->id,
+                    'balance' => 0,
+                    'status' => 'active',
+                    'maturity_date' => null,
+                ]);
+
+                $account->recurringDebits()->create([
+                    'amount' => $commitment,
+                    'frequency' => 'monthly',
+                    'next_run_date' => now()->addMonth(),
+                    'status' => 'active',
+                ]);
+            }
 
             $imported++;
         }

@@ -22,9 +22,10 @@ class CreateNewUser implements CreatesNewUsers
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
+            'monthly_savings_commitment' => ['required', 'numeric', 'min:0'],
         ])->validate();
 
-        return User::create([
+        $user = User::create([
             'first_name' => $input['first_name'],
             'middle_name' => $input['middle_name'] ?? null,
             'last_name' => $input['last_name'],
@@ -32,5 +33,24 @@ class CreateNewUser implements CreatesNewUsers
             'email' => $input['email'],
             'password' => $input['password'],
         ]);
+
+        $defaultPlan = \App\Models\SavingsPlan::where('is_default', true)->first();
+        if ($defaultPlan) {
+            $account = $user->savingsAccounts()->create([
+                'savings_plan_id' => $defaultPlan->id,
+                'balance' => 0,
+                'status' => 'active',
+                'maturity_date' => null,
+            ]);
+
+            $account->recurringDebits()->create([
+                'amount' => $input['monthly_savings_commitment'],
+                'frequency' => 'monthly',
+                'next_run_date' => now()->addMonth(),
+                'status' => 'active',
+            ]);
+        }
+
+        return $user;
     }
 }
