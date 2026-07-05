@@ -71,6 +71,7 @@ Route::prefix('portal')->name('portal.')->group(function (): void {
                 Route::get('/', [SavingsController::class, 'index'])->name('index');
                 Route::post('/accounts', [SavingsController::class, 'storeAccount'])->name('accounts.store');
                 Route::post('/{account}/deposit', [SavingsController::class, 'deposit'])->name('deposits.store');
+                Route::post('/{account}/commitment', [SavingsController::class, 'updateCommitment'])->name('commitment.update');
                 Route::post('/{account}/withdraw', [SavingsController::class, 'withdraw'])->name('withdraw');
                 Route::get('/{account}/statement', [StatementController::class, 'savingsStatement'])->name('statement');
             });

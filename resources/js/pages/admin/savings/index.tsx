@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, PiggyBank, Activity } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Plus, PiggyBank, Activity, CheckCircle2 } from 'lucide-react';
 import { ColumnDef } from '@tanstack/react-table';
 import InputError from '@/components/input-error';
 
@@ -17,6 +18,7 @@ interface SavingsPlan {
     type: string;
     interest_rate: string;
     minimum_balance: string;
+    is_default: boolean;
 }
 
 interface Props {
@@ -31,6 +33,7 @@ export default function AdminSavingsIndex({ plans, totalSavings, activeAccounts 
         type: 'regular',
         interest_rate: '0',
         minimum_balance: '0',
+        is_default: false,
     });
 
     const formatCurrency = (amount: number | string) => {
@@ -57,6 +60,11 @@ export default function AdminSavingsIndex({ plans, totalSavings, activeAccounts 
             accessorKey: 'minimum_balance',
             header: 'Minimum Balance',
             cell: ({ row }) => formatCurrency(row.original.minimum_balance),
+        },
+        {
+            accessorKey: 'is_default',
+            header: 'Default',
+            cell: ({ row }) => row.original.is_default ? <CheckCircle2 className="h-5 w-5 text-emerald-600" /> : null,
         }
     ], []);
 
@@ -149,6 +157,16 @@ export default function AdminSavingsIndex({ plans, totalSavings, activeAccounts 
                             />
                             <InputError message={errors.minimum_balance} />
                         </div>
+
+                        <div className="flex items-center space-x-2">
+                            <Checkbox 
+                                id="is_default" 
+                                checked={data.is_default}
+                                onCheckedChange={(checked) => setData('is_default', checked as boolean)}
+                            />
+                            <Label htmlFor="is_default" className="text-sm font-normal">Set as Default Plan</Label>
+                        </div>
+                        <InputError message={errors.is_default} />
 
                         <Button type="submit" className="w-full" disabled={processing}>
                             <Plus className="mr-2 h-4 w-4" /> Create Plan

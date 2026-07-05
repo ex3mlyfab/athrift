@@ -17,7 +17,7 @@ class SavingsController extends Controller
     {
         $user = $request->user();
 
-        $accounts = UserSavingsAccount::with('savingsPlan')
+        $accounts = UserSavingsAccount::with(['savingsPlan', 'recurringDebits'])
             ->where('user_id', $user->id)
             ->get();
 
@@ -117,5 +117,28 @@ class SavingsController extends Controller
         $account->decrement('balance', $validated['amount']);
 
         return redirect()->back()->with('success', 'Withdrawal successful.');
+    }
+
+    public function updateCommitment(Request $request, UserSavingsAccount $account)
+    {
+        if ($account->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'amount' => 'required|numeric|min:0',
+        ]);
+
+        $debit = $account->recurringDebits()->firstOrCreate(
+            ['frequency' => 'monthly'],
+            ['status' => 'active', 'next_run_date' => now()->addMonth()]
+        );
+
+        $debit->update([
+            'amount' => $validated['amount'],
+            'status' => $validated['amount'] > 0 ? 'active' : 'paused'
+        ]);
+
+        return redirect()->back()->with('success', 'Monthly commitment updated successfully.');
     }
 }

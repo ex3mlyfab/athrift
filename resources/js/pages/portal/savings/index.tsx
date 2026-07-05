@@ -24,6 +24,7 @@ interface Account {
     target_amount: string | null;
     maturity_date: string | null;
     savings_plan: SavingsPlan;
+    recurring_debits?: any[];
 }
 
 interface Props {
@@ -45,6 +46,11 @@ export default function PortalSavingsIndex({ accounts, plans }: Props) {
         amount: '',
     });
 
+    const [commitmentAccountId, setCommitmentAccountId] = useState<string>('');
+    const { data: commitmentData, setData: setCommitmentData, post: postCommitment, processing: commitmentProcessing, errors: commitmentErrors, reset: resetCommitment } = useForm({
+        amount: '',
+    });
+
     const formatCurrency = (amount: number | string) => {
         return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(Number(amount));
     };
@@ -62,6 +68,16 @@ export default function PortalSavingsIndex({ accounts, plans }: Props) {
             onSuccess: () => {
                 resetDeposit();
                 setDepositAccountId('');
+            }
+        });
+    };
+
+    const submitCommitment = (e: React.FormEvent) => {
+        e.preventDefault();
+        postCommitment(`/portal/savings/${commitmentAccountId}/commitment`, {
+            onSuccess: () => {
+                resetCommitment();
+                setCommitmentAccountId('');
             }
         });
     };
@@ -172,6 +188,9 @@ export default function PortalSavingsIndex({ accounts, plans }: Props) {
                                             {account.maturity_date && (
                                                 <div>Maturity: {new Date(account.maturity_date).toLocaleDateString()}</div>
                                             )}
+                                            {account.recurring_debits?.[0] && account.recurring_debits[0].amount > 0 && (
+                                                <div>Commitment: {formatCurrency(account.recurring_debits[0].amount)}/mo</div>
+                                            )}
                                             {!account.target_amount && !account.maturity_date && (
                                                 <div>Flexible Savings</div>
                                             )}
@@ -179,6 +198,30 @@ export default function PortalSavingsIndex({ accounts, plans }: Props) {
                                     </div>
                                 </div>
                                 <CardFooter className="bg-card p-4 justify-end gap-2 border-t border-border/50">
+                                    <Dialog open={commitmentAccountId === account.id} onOpenChange={(open) => !open && setCommitmentAccountId('')}>
+                                        <DialogTrigger asChild>
+                                            <Button variant="outline" size="sm" onClick={() => {
+                                                setCommitmentAccountId(account.id);
+                                                setCommitmentData('amount', account.recurring_debits?.[0]?.amount || '');
+                                            }} className="hover:bg-primary/5 hover:text-primary transition-colors">
+                                                Update Commitment
+                                            </Button>
+                                        </DialogTrigger>
+                                        <DialogContent>
+                                            <DialogHeader>
+                                                <DialogTitle>Update Monthly Commitment for {account.savings_plan.name}</DialogTitle>
+                                            </DialogHeader>
+                                            <form onSubmit={submitCommitment} className="space-y-4 mt-2">
+                                                <div className="space-y-2">
+                                                    <Label>New Monthly Amount</Label>
+                                                    <Input type="number" step="0.01" value={commitmentData.amount} onChange={e => setCommitmentData('amount', e.target.value)} placeholder="e.g. 5000" />
+                                                    <InputError message={commitmentErrors.amount} />
+                                                </div>
+                                                <Button type="submit" className="w-full" disabled={commitmentProcessing}>Save Commitment</Button>
+                                            </form>
+                                        </DialogContent>
+                                    </Dialog>
+
                                     <Dialog open={depositAccountId === account.id} onOpenChange={(open) => !open && setDepositAccountId('')}>
                                         <DialogTrigger asChild>
                                             <Button variant="outline" size="sm" onClick={() => setDepositAccountId(account.id)} className="hover:bg-primary/5 hover:text-primary transition-colors">
