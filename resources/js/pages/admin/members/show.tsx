@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import AdminLayout from '@/layouts/AdminLayout';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, Link } from '@inertiajs/react';
 import { DataTable } from '@/Components/ui/data-table';
 import { ColumnDef } from '@tanstack/react-table';
 
@@ -51,6 +51,14 @@ export default function MemberShow({ member }: { member: any }) {
             accessorKey: 'maturity_date',
             header: 'Maturity Date',
             cell: ({ row }) => <span className="text-gray-600">{row.original.maturity_date ? new Date(row.original.maturity_date).toLocaleDateString() : '-'}</span>
+        },
+        {
+            id: 'actions',
+            cell: ({ row }) => (
+                <Link href={`/admin/savings/accounts/${row.original.id}`} className="text-emerald-600 hover:text-emerald-900 font-medium text-sm">
+                    View Details
+                </Link>
+            )
         }
     ];
 

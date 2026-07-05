@@ -171,6 +171,10 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                 Route::post('/plans', [SavingsController::class, 'storePlan'])
                     ->name('plans.store')
                     ->middleware('can:savings.plans.create');
+                
+                Route::get('/accounts/{account}', [SavingsController::class, 'show'])
+                    ->name('accounts.show')
+                    ->middleware('can:savings.plans.view');
             });
 
             // Loans Module

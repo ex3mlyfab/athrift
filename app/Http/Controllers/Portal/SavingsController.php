@@ -141,4 +141,38 @@ class SavingsController extends Controller
 
         return redirect()->back()->with('success', 'Monthly commitment updated successfully.');
     }
+
+    public function show(Request $request, UserSavingsAccount $account)
+    {
+        if ($account->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        $account->load(['savingsPlan', 'recurringDebits']);
+        
+        $contributions = $account->contributions()
+            ->orderBy('created_at', 'desc')
+            ->paginate(20)
+            ->withQueryString();
+
+        $totalDeposited = $account->contributions()
+            ->where('type', 'deposit')
+            ->where('status', 'completed')
+            ->sum('amount');
+
+        $totalWithdrawn = abs($account->contributions()
+            ->where('type', 'withdrawal')
+            ->where('status', 'completed')
+            ->sum('amount'));
+
+        return Inertia::render('portal/savings/show', [
+            'account' => $account,
+            'contributions' => $contributions,
+            'snapshots' => [
+                'total_deposited' => $totalDeposited,
+                'total_withdrawn' => $totalWithdrawn,
+                'current_balance' => $account->balance,
+            ]
+        ]);
+    }
 }

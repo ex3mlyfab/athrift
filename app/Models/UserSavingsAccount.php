@@ -31,4 +31,9 @@ class UserSavingsAccount extends Model
     {
         return $this->hasMany(RecurringDebit::class);
     }
+
+    public function contributions(): HasMany
+    {
+        return $this->hasMany(SavingsContribution::class);
+    }
 }

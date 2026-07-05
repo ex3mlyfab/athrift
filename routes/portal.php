@@ -74,6 +74,7 @@ Route::prefix('portal')->name('portal.')->group(function (): void {
                 Route::post('/{account}/commitment', [SavingsController::class, 'updateCommitment'])->name('commitment.update');
                 Route::post('/{account}/withdraw', [SavingsController::class, 'withdraw'])->name('withdraw');
                 Route::get('/{account}/statement', [StatementController::class, 'savingsStatement'])->name('statement');
+                Route::get('/{account}', [SavingsController::class, 'show'])->name('show');
             });
 
             // Loans Module

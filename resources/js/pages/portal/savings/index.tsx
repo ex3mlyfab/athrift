@@ -57,7 +57,7 @@ export default function PortalSavingsIndex({ accounts, plans }: Props) {
 
     const submitCreate = (e: React.FormEvent) => {
         e.preventDefault();
-        postCreate('/portal/savings', {
+        postCreate('/portal/savings/accounts', {
             onSuccess: () => resetCreate()
         });
     };
@@ -178,10 +178,10 @@ export default function PortalSavingsIndex({ accounts, plans }: Props) {
                                         <div className="flex justify-between items-start mb-4">
                                             <div>
                                                 <p className="text-emerald-50 dark:text-emerald-100/80 text-sm font-medium tracking-wide uppercase">{account.savings_plan.name}</p>
-                                                <h3 className="text-3xl font-bold mt-1 tracking-tight">{formatCurrency(account.balance)}</h3>
+                                                <h3 className="text-2xl md:text-3xl font-bold mt-1 tracking-tight truncate max-w-full" title={formatCurrency(account.balance)}>{formatCurrency(account.balance)}</h3>
                                             </div>
                                         </div>
-                                        <div className="flex gap-4 text-xs font-medium text-emerald-100/90 bg-black/10 p-2.5 rounded-lg inline-flex backdrop-blur-sm">
+                                        <div className="flex flex-wrap gap-3 text-xs font-medium text-emerald-100/90 bg-black/10 p-2.5 rounded-lg backdrop-blur-sm">
                                             {account.target_amount && (
                                                 <div>Target: {formatCurrency(account.target_amount)}</div>
                                             )}
@@ -197,7 +197,13 @@ export default function PortalSavingsIndex({ accounts, plans }: Props) {
                                         </div>
                                     </div>
                                 </div>
-                                <CardFooter className="bg-card p-4 justify-end gap-2 border-t border-border/50">
+                                <CardFooter className="bg-card p-4 justify-end gap-2 flex-wrap border-t border-border/50">
+                                    <Link 
+                                        href={`/portal/savings/${account.id}`} 
+                                        className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 px-3"
+                                    >
+                                        View Details
+                                    </Link>
                                     <Dialog open={commitmentAccountId === account.id} onOpenChange={(open) => !open && setCommitmentAccountId('')}>
                                         <DialogTrigger asChild>
                                             <Button variant="outline" size="sm" onClick={() => {
