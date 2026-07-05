@@ -5,7 +5,7 @@ import { create, show } from '@/actions/App/Http/Controllers/Commerce/GoodsRecei
 
 export default function GRNIndex({ grns }: any) {
     return (
-        <AdminLayout title="Goods Received Notes">
+        <>
             <Head title="Goods Received Notes" />
             
             <div className="flex h-full flex-col">
@@ -63,6 +63,13 @@ export default function GRNIndex({ grns }: any) {
                     </table>
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+GRNIndex.layout = (page: any) => (
+    <AdminLayout title="Goods Received Notes">
+        {page}
+    </AdminLayout>
+);

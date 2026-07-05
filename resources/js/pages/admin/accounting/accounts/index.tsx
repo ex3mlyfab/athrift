@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 
 export default function AccountsIndex({ accounts }: { accounts: any[] }) {
     return (
-        <AdminLayout title="Chart of Accounts">
+        <>
             <Head title="Chart of Accounts" />
             <div className="dashboard-body">
                 <div className="flex justify-between items-center mb-6">
@@ -47,6 +47,13 @@ export default function AccountsIndex({ accounts }: { accounts: any[] }) {
                     </table>
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+AccountsIndex.layout = (page: any) => (
+    <AdminLayout title="Chart of Accounts">
+        {page}
+    </AdminLayout>
+);

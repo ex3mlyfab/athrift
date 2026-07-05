@@ -3,7 +3,7 @@ import { Head } from '@inertiajs/react';
 
 export default function RolesIndex() {
     return (
-        <AdminLayout title="Roles & Permissions">
+        <>
             <Head title="Roles — Admin" />
             <div className="dashboard-body">
                 <div className="dashboard-placeholder">
@@ -13,6 +13,13 @@ export default function RolesIndex() {
                     </p>
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+RolesIndex.layout = (page: any) => (
+    <AdminLayout title="Roles & Permissions">
+        {page}
+    </AdminLayout>
+);

@@ -3,7 +3,7 @@ import { Head } from '@inertiajs/react';
 
 export default function LedgerIndex({ lines }: { lines: any[] }) {
     return (
-        <AdminLayout title="General Ledger">
+        <>
             <Head title="General Ledger" />
             <div className="dashboard-body">
                 <div className="flex justify-between items-center mb-6">
@@ -53,6 +53,13 @@ export default function LedgerIndex({ lines }: { lines: any[] }) {
                     </table>
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+LedgerIndex.layout = (page: any) => (
+    <AdminLayout title="General Ledger">
+        {page}
+    </AdminLayout>
+);

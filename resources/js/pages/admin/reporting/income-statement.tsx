@@ -21,7 +21,7 @@ export default function IncomeStatement({ revenues, expenses, total_revenue, tot
     };
 
     return (
-        <AdminLayout title="Income Statement">
+        <>
             <Head title="Income Statement" />
 
             <div className="max-w-4xl mx-auto space-y-6">
@@ -78,14 +78,18 @@ export default function IncomeStatement({ revenues, expenses, total_revenue, tot
 
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
 
-IncomeStatement.layout = {
-    breadcrumbs: [
+IncomeStatement.layout = (page: any) => (
+    <AdminLayout title="Income Statement">
+        {page}
+    </AdminLayout>
+);
+// Preserved props from previous layout object:
+IncomeStatement.layoutProps = { breadcrumbs: [
         { title: 'Accounting Dashboard', href: '/admin/accounting' },
         { title: 'Reports', href: '/admin/reports' },
         { title: 'Income Statement', href: '' },
-    ],
-};
+    ], };

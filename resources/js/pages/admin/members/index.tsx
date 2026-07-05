@@ -133,7 +133,7 @@ export default function MemberIndex({ members, filters }: { members: any, filter
     });
 
     return (
-        <AdminLayout title="Members Directory">
+        <>
             <Head title="Members" />
 
             {/* Summary Cards */}
@@ -326,6 +326,13 @@ export default function MemberIndex({ members, filters }: { members: any, filter
                 </Dialog.Portal>
             </Dialog.Root>
 
-        </AdminLayout>
+        </>
     );
 }
+
+
+MemberIndex.layout = (page: any) => (
+    <AdminLayout title="Members Directory">
+        {page}
+    </AdminLayout>
+);

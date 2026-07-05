@@ -102,7 +102,7 @@ export default function Sales({ sales, metrics }: Props) {
     );
 
     return (
-        <AdminLayout title="Sale History & Tracker">
+        <>
             <Head title="Sale Tracker" />
             <div className="flex h-full flex-col gap-6">
                 <header>
@@ -162,6 +162,13 @@ export default function Sales({ sales, metrics }: Props) {
                     <DataTable columns={columns} data={sales} />
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+Sales.layout = (page: any) => (
+    <AdminLayout title="Sale History & Tracker">
+        {page}
+    </AdminLayout>
+);

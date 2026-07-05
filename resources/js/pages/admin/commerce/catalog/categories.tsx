@@ -50,7 +50,7 @@ export default function Categories({ categories }: Props) {
     );
 
     return (
-        <AdminLayout title="Product Categories">
+        <>
             <Head title="Categories" />
             <div className="flex h-full flex-col gap-6">
                 <header className="flex justify-between items-center">
@@ -69,6 +69,13 @@ export default function Categories({ categories }: Props) {
                     <DataTable columns={columns} data={categories} />
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+Categories.layout = (page: any) => (
+    <AdminLayout title="Product Categories">
+        {page}
+    </AdminLayout>
+);

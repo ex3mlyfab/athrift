@@ -55,7 +55,7 @@ export default function CreateJournal({ accounts }: Props) {
     const totalCredits = data.lines.filter(l => l.type === 'credit').reduce((acc, l) => acc + (parseFloat(l.amount) || 0), 0);
 
     return (
-        <AdminLayout title="New Journal Entry">
+        <>
             <Head title="New Journal Entry" />
 
             <div className="mb-6">
@@ -178,6 +178,13 @@ export default function CreateJournal({ accounts }: Props) {
                     </div>
                 </form>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+CreateJournal.layout = (page: any) => (
+    <AdminLayout title="New Journal Entry">
+        {page}
+    </AdminLayout>
+);

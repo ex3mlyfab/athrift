@@ -68,7 +68,7 @@ export default function AdminSavingsIndex({ plans, totalSavings, activeAccounts 
     };
 
     return (
-        <AdminLayout title="Savings Core">
+        <>
             <Head title="Savings Administration" />
 
             <div className="grid gap-4 md:grid-cols-2 mb-8">
@@ -156,6 +156,13 @@ export default function AdminSavingsIndex({ plans, totalSavings, activeAccounts 
                     </form>
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+AdminSavingsIndex.layout = (page: any) => (
+    <AdminLayout title="Savings Core">
+        {page}
+    </AdminLayout>
+);

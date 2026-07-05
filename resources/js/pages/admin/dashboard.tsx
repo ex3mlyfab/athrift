@@ -84,7 +84,7 @@ export default function AdminDashboard({ admin, metrics }: DashboardProps) {
     };
 
     return (
-        <AdminLayout title="Dashboard">
+        <>
             <Head title="Dashboard — Athrift Admin" />
 
             {/* Page header */}
@@ -287,6 +287,13 @@ export default function AdminDashboard({ admin, metrics }: DashboardProps) {
                     margin: 0;
                 }
             `}</style>
-        </AdminLayout>
+        </>
     );
 }
+
+
+AdminDashboard.layout = (page: any) => (
+    <AdminLayout title="Dashboard">
+        {page}
+    </AdminLayout>
+);

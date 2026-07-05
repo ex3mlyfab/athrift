@@ -21,7 +21,7 @@ export default function SettingsEdit({ settings }: { settings: Record<string, st
     };
 
     return (
-        <AdminLayout title="Cooperative Settings">
+        <>
             <Head title="Settings" />
             
             <div className="max-w-2xl bg-white rounded-xl border border-gray-200 p-6">
@@ -120,6 +120,13 @@ export default function SettingsEdit({ settings }: { settings: Record<string, st
                     </div>
                 </form>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+SettingsEdit.layout = (page: any) => (
+    <AdminLayout title="Cooperative Settings">
+        {page}
+    </AdminLayout>
+);

@@ -6,7 +6,7 @@ import { BookOpen, TrendingUp, Scale } from 'lucide-react';
 
 export default function ReportingIndex() {
     return (
-        <AdminLayout title="Financial Reports">
+        <>
             <Head title="Financial Reports" />
 
             <div className="max-w-6xl mx-auto space-y-6">
@@ -47,13 +47,17 @@ export default function ReportingIndex() {
                     </Card>
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
 
-ReportingIndex.layout = {
-    breadcrumbs: [
+ReportingIndex.layout = (page: any) => (
+    <AdminLayout title="Financial Reports">
+        {page}
+    </AdminLayout>
+);
+// Preserved props from previous layout object:
+ReportingIndex.layoutProps = { breadcrumbs: [
         { title: 'Accounting Dashboard', href: '/admin/accounting' },
         { title: 'Reports', href: '/admin/reports' },
-    ],
-};
+    ], };

@@ -62,7 +62,7 @@ export default function Dashboard({
     ], []);
 
     return (
-        <AdminLayout title="Accounting Overview">
+        <>
             <Head title="Accounting Overview" />
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
@@ -129,6 +129,13 @@ export default function Dashboard({
                     </CardContent>
                 </Card>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+Dashboard.layout = (page: any) => (
+    <AdminLayout title="Accounting Overview">
+        {page}
+    </AdminLayout>
+);

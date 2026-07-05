@@ -5,7 +5,7 @@ import { index } from '@/actions/App/Http/Controllers/Commerce/GoodsReceivedNote
 
 export default function GRNShow({ grn }: any) {
     return (
-        <AdminLayout title={`GRN ${grn.grn_number}`}>
+        <>
             <Head title={`GRN ${grn.grn_number}`} />
             
             <div className="flex h-full flex-col">
@@ -40,6 +40,13 @@ export default function GRNShow({ grn }: any) {
                     </Link>
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+GRNShow.layout = (page: any) => (
+    <AdminLayout title={`GRN ${grn.grn_number}}`}>
+        {page}
+    </AdminLayout>
+);

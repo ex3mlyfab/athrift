@@ -7,7 +7,7 @@ export default function Inventory() {
     const { products } = usePage().props as any;
 
     return (
-        <AdminLayout title="Inventory & Stock">
+        <>
             <Head title="Inventory Stock Levels" />
             
             <div className="flex h-full flex-col">
@@ -64,6 +64,13 @@ export default function Inventory() {
                     {/* Add pagination links here if needed */}
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+Inventory.layout = (page: any) => (
+    <AdminLayout title="Inventory & Stock">
+        {page}
+    </AdminLayout>
+);

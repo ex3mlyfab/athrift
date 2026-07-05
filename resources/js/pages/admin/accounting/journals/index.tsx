@@ -53,7 +53,7 @@ export default function JournalsIndex({ journals }: Props) {
     ], []);
 
     return (
-        <AdminLayout title="General Journals">
+        <>
             <Head title="General Journals" />
 
             <div className="flex justify-between items-center mb-6">
@@ -69,6 +69,13 @@ export default function JournalsIndex({ journals }: Props) {
             <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                 <DataTable columns={columns} data={journals} />
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+JournalsIndex.layout = (page: any) => (
+    <AdminLayout title="General Journals">
+        {page}
+    </AdminLayout>
+);

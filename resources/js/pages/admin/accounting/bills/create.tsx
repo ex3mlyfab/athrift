@@ -34,7 +34,7 @@ export default function CreateBill({ suppliers }: Props) {
     };
 
     return (
-        <AdminLayout title="Enter New Bill">
+        <>
             <Head title="Enter Bill" />
 
             <div className="mb-6">
@@ -125,6 +125,13 @@ export default function CreateBill({ suppliers }: Props) {
                     </div>
                 </form>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+CreateBill.layout = (page: any) => (
+    <AdminLayout title="Enter New Bill">
+        {page}
+    </AdminLayout>
+);

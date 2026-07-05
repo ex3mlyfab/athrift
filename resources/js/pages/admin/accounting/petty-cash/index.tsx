@@ -77,7 +77,7 @@ export default function PettyCashIndex({ lines, currentBalance, inflow, outflow 
     };
 
     return (
-        <AdminLayout title="Petty Cash Ledger">
+        <>
             <Head title="Petty Cash Ledger" />
 
             <div className="grid gap-4 md:grid-cols-3 mb-8">
@@ -129,6 +129,13 @@ export default function PettyCashIndex({ lines, currentBalance, inflow, outflow 
 
                 <DataTable columns={columns} data={lines} />
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+PettyCashIndex.layout = (page: any) => (
+    <AdminLayout title="Petty Cash Ledger">
+        {page}
+    </AdminLayout>
+);

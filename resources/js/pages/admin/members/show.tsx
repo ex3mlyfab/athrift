@@ -11,7 +11,7 @@ export default function MemberShow({ member }: { member: any }) {
     };
 
     return (
-        <AdminLayout title={`Member Profile: ${member.name}`}>
+        <>
             <Head title={`Member - ${member.name}`} />
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -111,6 +111,13 @@ export default function MemberShow({ member }: { member: any }) {
                     </div>
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+MemberShow.layout = (page: any) => (
+    <AdminLayout title={`Member Profile: ${page.props.member?.name}`}>
+        {page}
+    </AdminLayout>
+);

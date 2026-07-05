@@ -40,7 +40,7 @@ export default function GRNCreate({ suppliers, stores, products }: any) {
     };
 
     return (
-        <AdminLayout title="Create GRN">
+        <>
             <Head title="Create GRN" />
             
             <div className="flex h-full flex-col">
@@ -204,6 +204,13 @@ export default function GRNCreate({ suppliers, stores, products }: any) {
 
                 </form>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+GRNCreate.layout = (page: any) => (
+    <AdminLayout title="Create GRN">
+        {page}
+    </AdminLayout>
+);

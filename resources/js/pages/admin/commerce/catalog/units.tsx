@@ -44,7 +44,7 @@ export default function Units({ units }: Props) {
     );
 
     return (
-        <AdminLayout title="Units of Measure">
+        <>
             <Head title="Units of Measure" />
             <div className="flex h-full flex-col gap-6">
                 <header className="flex justify-between items-center">
@@ -63,6 +63,13 @@ export default function Units({ units }: Props) {
                     <DataTable columns={columns} data={units} />
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+Units.layout = (page: any) => (
+    <AdminLayout title="Units of Measure">
+        {page}
+    </AdminLayout>
+);

@@ -32,7 +32,7 @@ export default function Pos() {
     };
 
     return (
-        <AdminLayout title="Point of Sale">
+        <>
             <Head title="Point of Sale" />
             <div className="flex h-full flex-col">
                 <header className="mb-8">
@@ -86,6 +86,13 @@ export default function Pos() {
                     </div>
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+Pos.layout = (page: any) => (
+    <AdminLayout title="Point of Sale">
+        {page}
+    </AdminLayout>
+);

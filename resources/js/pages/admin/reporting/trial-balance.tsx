@@ -24,7 +24,7 @@ export default function TrialBalance({ accounts, totals }: Props) {
     };
 
     return (
-        <AdminLayout title="Trial Balance">
+        <>
             <Head title="Trial Balance" />
 
             <div className="max-w-5xl mx-auto space-y-6">
@@ -76,14 +76,18 @@ export default function TrialBalance({ accounts, totals }: Props) {
                     </div>
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
 
-TrialBalance.layout = {
-    breadcrumbs: [
+TrialBalance.layout = (page: any) => (
+    <AdminLayout title="Trial Balance">
+        {page}
+    </AdminLayout>
+);
+// Preserved props from previous layout object:
+TrialBalance.layoutProps = { breadcrumbs: [
         { title: 'Accounting Dashboard', href: '/admin/accounting' },
         { title: 'Reports', href: '/admin/reports' },
         { title: 'Trial Balance', href: '' },
-    ],
-};
+    ], };

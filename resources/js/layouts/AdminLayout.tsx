@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
+import { motion, AnimatePresence } from 'framer-motion';
 
 /**
  * Admin Layout — Precision Fiscal Design System
@@ -286,9 +287,19 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                 </header>
 
                 {/* Page content */}
-                <main className="admin-content" id="main-content">
-                    {children}
-                </main>
+                <AnimatePresence mode="wait">
+                    <motion.main 
+                        key={url}
+                        initial={{ opacity: 0, y: 15 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -15 }}
+                        transition={{ duration: 0.3, ease: 'easeOut' }}
+                        className="admin-content" 
+                        id="main-content"
+                    >
+                        {children}
+                    </motion.main>
+                </AnimatePresence>
             </div>
 
             {/* Global admin styles */}

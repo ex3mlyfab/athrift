@@ -81,7 +81,7 @@ export default function BillsIndex({ bills }: Props) {
     ], []);
 
     return (
-        <AdminLayout title="Supplier Bills">
+        <>
             <Head title="Bills" />
 
             <div className="flex justify-between items-center mb-6">
@@ -97,6 +97,13 @@ export default function BillsIndex({ bills }: Props) {
             <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                 <DataTable columns={columns} data={bills} />
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+BillsIndex.layout = (page: any) => (
+    <AdminLayout title="Supplier Bills">
+        {page}
+    </AdminLayout>
+);

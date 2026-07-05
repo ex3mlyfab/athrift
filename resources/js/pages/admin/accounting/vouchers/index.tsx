@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 
 export default function VouchersIndex({ vouchers }: { vouchers: any[] }) {
     return (
-        <AdminLayout title="Payment Vouchers">
+        <>
             <Head title="Vouchers — Accounting" />
             <div className="dashboard-body">
                 <div className="flex justify-between items-center mb-6">
@@ -55,6 +55,13 @@ export default function VouchersIndex({ vouchers }: { vouchers: any[] }) {
                     </table>
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+
+VouchersIndex.layout = (page: any) => (
+    <AdminLayout title="Payment Vouchers">
+        {page}
+    </AdminLayout>
+);

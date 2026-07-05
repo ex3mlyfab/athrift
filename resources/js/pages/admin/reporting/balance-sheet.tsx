@@ -25,7 +25,7 @@ export default function BalanceSheet({
     };
 
     return (
-        <AdminLayout title="Balance Sheet">
+        <>
             <Head title="Balance Sheet" />
 
             <div className="max-w-4xl mx-auto space-y-6">
@@ -98,14 +98,18 @@ export default function BalanceSheet({
 
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
 
-BalanceSheet.layout = {
-    breadcrumbs: [
+BalanceSheet.layout = (page: any) => (
+    <AdminLayout title="Balance Sheet">
+        {page}
+    </AdminLayout>
+);
+// Preserved props from previous layout object:
+BalanceSheet.layoutProps = { breadcrumbs: [
         { title: 'Accounting Dashboard', href: '/admin/accounting' },
         { title: 'Reports', href: '/admin/reports' },
         { title: 'Balance Sheet', href: '' },
-    ],
-};
+    ], };

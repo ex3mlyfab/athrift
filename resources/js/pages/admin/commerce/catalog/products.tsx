@@ -168,7 +168,7 @@ export default function Products({ products, categories, units }: Props) {
     );
 
     return (
-        <AdminLayout title="Product Catalog">
+        <>
             <Head title="Products" />
             <div className="flex h-full flex-col gap-6">
                 <header className="flex justify-between items-center">
@@ -372,6 +372,13 @@ export default function Products({ products, categories, units }: Props) {
                     </form>
                 </DialogContent>
             </Dialog>
-        </AdminLayout>
+        </>
     );
 }
+
+
+Products.layout = (page: any) => (
+    <AdminLayout title="Product Catalog">
+        {page}
+    </AdminLayout>
+);

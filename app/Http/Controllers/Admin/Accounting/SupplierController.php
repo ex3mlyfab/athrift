@@ -17,4 +17,9 @@ class SupplierController extends Controller
             'suppliers' => $suppliers,
         ]);
     }
+
+    public function create(): Response
+    {
+        return Inertia::render('admin/accounting/suppliers/create');
+    }
 }

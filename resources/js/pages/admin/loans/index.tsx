@@ -211,7 +211,7 @@ export default function AdminLoansIndex({ products, loans, stats, filters = {} }
     });
 
     return (
-        <AdminLayout title="Loan Management">
+        <>
             <Head title="Loan Administration" />
 
             {/* Dashboard Stats */}
@@ -451,6 +451,13 @@ export default function AdminLoansIndex({ products, loans, stats, filters = {} }
                 </Dialog.Portal>
             </Dialog.Root>
 
-        </AdminLayout>
+        </>
     );
 }
+
+
+AdminLoansIndex.layout = (page: any) => (
+    <AdminLayout title="Loan Management">
+        {page}
+    </AdminLayout>
+);
