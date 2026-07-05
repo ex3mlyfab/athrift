@@ -14,6 +14,7 @@ class PaymentVoucher extends Model
         'voucher_number',
         'supplier_id',
         'account_id',
+        'grn_id',
         'amount',
         'currency',
         'description',
@@ -27,6 +28,11 @@ class PaymentVoucher extends Model
         'amount' => 'decimal:4',
         'paid_at' => 'datetime',
     ];
+
+    public function grn(): BelongsTo
+    {
+        return $this->belongsTo(GoodsReceivedNote::class, 'grn_id');
+    }
 
     public function supplier(): BelongsTo
     {

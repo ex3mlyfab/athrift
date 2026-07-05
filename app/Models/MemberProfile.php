@@ -22,6 +22,12 @@ class MemberProfile extends Model
         'next_of_kin_name',
         'next_of_kin_phone',
         'kyc_status',
+        'department',
+        'position',
+        'cadre',
+        'level',
+        'grade',
+        'guarantors_document_path',
     ];
 
     protected function casts(): array
@@ -34,5 +40,10 @@ class MemberProfile extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function guarantors()
+    {
+        return $this->hasMany(Guarantor::class);
     }
 }

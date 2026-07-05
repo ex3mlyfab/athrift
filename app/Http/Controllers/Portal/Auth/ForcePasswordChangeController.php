@@ -22,7 +22,7 @@ class ForcePasswordChangeController extends Controller
         ]);
 
         $user = $request->user();
-        
+
         $user->update([
             'password' => Hash::make($request->password),
             'requires_password_change' => false,

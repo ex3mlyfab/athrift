@@ -11,6 +11,8 @@ use App\Http\Controllers\Admin\Accounting\PettyCashController;
 use App\Http\Controllers\Admin\Accounting\SupplierController;
 use App\Http\Controllers\Admin\Auth\AdminLoginController;
 use App\Http\Controllers\Admin\Auth\AdminLogoutController;
+use App\Http\Controllers\Admin\Commerce\CatalogController;
+use App\Http\Controllers\Admin\CommerceController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\LoanController;
@@ -20,8 +22,7 @@ use App\Http\Controllers\Admin\Rbac\RoleController;
 use App\Http\Controllers\Admin\ReportingController;
 use App\Http\Controllers\Admin\SavingsController;
 use App\Http\Controllers\Admin\SettingController;
-use App\Http\Controllers\Admin\CommerceController;
-use App\Http\Controllers\Admin\Commerce\CatalogController;
+use App\Http\Controllers\Commerce\GoodsReceivedNoteController;
 use App\Http\Middleware\AdminGuard;
 use App\Http\Middleware\AuditRequest;
 use Illuminate\Support\Facades\Route;
@@ -133,22 +134,22 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                 Route::get('/pos', [CommerceController::class, 'pos'])
                     ->name('pos')
                     ->middleware('can:commerce.sales.process');
-                    
+
                 Route::get('/sales', [CommerceController::class, 'sales'])
                     ->name('sales')
                     ->middleware('can:commerce.sales.view');
-                    
+
                 Route::get('/inventory', [CommerceController::class, 'inventory'])
                     ->name('inventory')
                     ->middleware('can:commerce.inventory.manage');
 
                 // GRN Sub-Module
                 Route::prefix('grn')->name('grn.')->middleware('can:commerce.inventory.manage')->group(function (): void {
-                    Route::get('/', [\App\Http\Controllers\Commerce\GoodsReceivedNoteController::class, 'index'])->name('index');
-                    Route::get('/create', [\App\Http\Controllers\Commerce\GoodsReceivedNoteController::class, 'create'])->name('create');
-                    Route::post('/', [\App\Http\Controllers\Commerce\GoodsReceivedNoteController::class, 'store'])->name('store');
-                    Route::get('/{grn}', [\App\Http\Controllers\Commerce\GoodsReceivedNoteController::class, 'show'])->name('show');
-                    Route::post('/{grn}/confirm', [\App\Http\Controllers\Commerce\GoodsReceivedNoteController::class, 'confirm'])->name('confirm');
+                    Route::get('/', [GoodsReceivedNoteController::class, 'index'])->name('index');
+                    Route::get('/create', [GoodsReceivedNoteController::class, 'create'])->name('create');
+                    Route::post('/', [GoodsReceivedNoteController::class, 'store'])->name('store');
+                    Route::get('/{grn}', [GoodsReceivedNoteController::class, 'show'])->name('show');
+                    Route::post('/{grn}/confirm', [GoodsReceivedNoteController::class, 'confirm'])->name('confirm');
                 });
 
                 // Catalog Sub-Module

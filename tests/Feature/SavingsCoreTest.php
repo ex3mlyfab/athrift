@@ -121,7 +121,7 @@ it('prevents withdrawal if balance is insufficient', function () {
         'interest_rate' => 0,
         'minimum_balance' => 500,
     ]);
-    
+
     $account = UserSavingsAccount::create([
         'user_id' => $user->id,
         'savings_plan_id' => $plan->id,
@@ -135,7 +135,7 @@ it('prevents withdrawal if balance is insufficient', function () {
     ]);
 
     $response->assertSessionHasErrors(['amount' => 'Withdrawal exceeds minimum balance requirement.']);
-    
+
     $account->refresh();
     expect((float) $account->balance)->toEqual(1000.0);
 });
@@ -148,7 +148,7 @@ it('prevents withdrawal if fixed savings maturity date is in the future', functi
         'interest_rate' => 0,
         'minimum_balance' => 0,
     ]);
-    
+
     $account = UserSavingsAccount::create([
         'user_id' => $user->id,
         'savings_plan_id' => $plan->id,
@@ -162,7 +162,7 @@ it('prevents withdrawal if fixed savings maturity date is in the future', functi
     ]);
 
     $response->assertSessionHasErrors(['amount' => 'Account has not yet matured.']);
-    
+
     $account->refresh();
     expect((float) $account->balance)->toEqual(5000.0);
 });
@@ -175,7 +175,7 @@ it('allows withdrawal if maturity date is in the past and sufficient balance', f
         'interest_rate' => 0,
         'minimum_balance' => 0,
     ]);
-    
+
     $account = UserSavingsAccount::create([
         'user_id' => $user->id,
         'savings_plan_id' => $plan->id,
@@ -190,10 +190,10 @@ it('allows withdrawal if maturity date is in the past and sufficient balance', f
 
     $response->assertSessionHasNoErrors();
     $response->assertRedirect();
-    
+
     $account->refresh();
     expect((float) $account->balance)->toEqual(4000.0);
-    
+
     $this->assertDatabaseHas('savings_contributions', [
         'user_savings_account_id' => $account->id,
         'amount' => -1000,

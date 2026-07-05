@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Loan;
+use App\Notifications\Channels\TermiiSmsChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -26,19 +27,19 @@ class LoanApprovedNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database', 'mail', \App\Notifications\Channels\TermiiSmsChannel::class];
+        return ['database', 'mail', TermiiSmsChannel::class];
     }
 
     /**
      * Get the mail representation of the notification.
      */
-    public function toMail(object $notifiable): \Illuminate\Notifications\Messages\MailMessage
+    public function toMail(object $notifiable): MailMessage
     {
-        return (new \Illuminate\Notifications\Messages\MailMessage)
+        return (new MailMessage)
             ->subject('Loan Application Approved')
-            ->greeting('Hello ' . $notifiable->name . ',')
-            ->line('Your loan application for ' . $this->loan->loanProduct->name . ' has been approved.')
-            ->line('Approved Amount: NGN ' . number_format($this->loan->principal_amount, 2))
+            ->greeting('Hello '.$notifiable->name.',')
+            ->line('Your loan application for '.$this->loan->loanProduct->name.' has been approved.')
+            ->line('Approved Amount: NGN '.number_format($this->loan->principal_amount, 2))
             ->action('View Loan Details', route('portal.loans.show', $this->loan->id))
             ->line('Thank you for choosing our cooperative!');
     }
@@ -48,7 +49,7 @@ class LoanApprovedNotification extends Notification
      */
     public function toTermii(object $notifiable): string
     {
-        return "Hello {$notifiable->name}, your loan application for {$this->loan->loanProduct->name} has been approved. Amount: NGN " . number_format($this->loan->principal_amount, 2);
+        return "Hello {$notifiable->name}, your loan application for {$this->loan->loanProduct->name} has been approved. Amount: NGN ".number_format($this->loan->principal_amount, 2);
     }
 
     /**

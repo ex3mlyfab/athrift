@@ -2,19 +2,20 @@
 
 namespace App\Services;
 
+use App\Models\Loan;
+use App\Models\LoanProduct;
+use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\User;
-use App\Models\Product;
-use App\Models\Loan;
-use App\Models\LoanProduct;
-use Illuminate\Support\Facades\DB;
 use Exception;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class SaleService
 {
     protected InventoryService $inventoryService;
+
     protected AccountingService $accountingService;
 
     public function __construct(InventoryService $inventoryService, AccountingService $accountingService)
@@ -26,14 +27,20 @@ class SaleService
     /**
      * Process a sale for a member (cash or loan).
      * $cartItems is an array of ['product' => Product, 'quantity' => int]
+     *
+     * @param  array  $customerData  Array with 'name' and 'phone' for walk-in customers.
      */
-    public function processSale(User $member, array $cartItems, string $saleType, ?string $notes = null): Sale
+    public function processSale(?User $member, array $cartItems, string $saleType, ?string $notes = null, array $customerData = []): Sale
     {
-        if (!in_array($saleType, ['CASH', 'LOAN'])) {
-            throw new Exception("Invalid sale type. Must be CASH or LOAN.");
+        if (! in_array($saleType, ['CASH', 'LOAN'])) {
+            throw new Exception('Invalid sale type. Must be CASH or LOAN.');
         }
 
-        return DB::transaction(function () use ($member, $cartItems, $saleType, $notes) {
+        if ($saleType === 'LOAN' && ! $member) {
+            throw new Exception('Loans can only be issued to registered members.');
+        }
+
+        return DB::transaction(function () use ($member, $cartItems, $saleType, $notes, $customerData) {
             $totalAmount = 0;
 
             // Pre-calculate total amount
@@ -42,7 +49,9 @@ class SaleService
             }
 
             $sale = Sale::create([
-                'member_id' => $member->id,
+                'member_id' => $member?->id,
+                'customer_name' => $customerData['name'] ?? null,
+                'customer_phone' => $customerData['phone'] ?? null,
                 'sale_type' => $saleType,
                 'total_amount' => $totalAmount,
                 'status' => 'completed',
@@ -90,7 +99,7 @@ class SaleService
             // Handle Loan Creation if it's a loan sale
             if ($saleType === 'LOAN') {
                 $commodityLoanProduct = LoanProduct::where('name', 'Commodity Loan')->first();
-                if (!$commodityLoanProduct) {
+                if (! $commodityLoanProduct) {
                     // Create a default one if it doesn't exist, though typically handled via seeds
                     $commodityLoanProduct = LoanProduct::create([
                         'name' => 'Commodity Loan',
@@ -105,7 +114,7 @@ class SaleService
                     'amount' => $totalAmount,
                     'balance' => $totalAmount,
                     'status' => 'active', // Assuming auto-approved for simplicity
-                    'reference' => 'LN-COM-' . strtoupper(Str::random(6)),
+                    'reference' => 'LN-COM-'.strtoupper(Str::random(6)),
                 ]);
             }
 

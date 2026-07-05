@@ -6,9 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules;
 use Inertia\Inertia;
-use Illuminate\Support\Str;
 
 class MemberController extends Controller
 {
@@ -20,8 +18,10 @@ class MemberController extends Controller
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+                $q->where('first_name', 'like', "%{$search}%")
+                    ->orWhere('last_name', 'like', "%{$search}%")
+                    ->orWhere('ippis_no', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
             });
         }
 
@@ -38,7 +38,7 @@ class MemberController extends Controller
         $sortField = $request->input('sortField', 'created_at');
         $sortDirection = $request->input('sortDirection', 'desc');
 
-        $allowedSorts = ['name', 'email', 'status', 'created_at'];
+        $allowedSorts = ['first_name', 'last_name', 'email', 'status', 'created_at', 'ippis_no'];
         if (in_array($sortField, $allowedSorts)) {
             $query->orderBy($sortField, $sortDirection);
         }
@@ -54,18 +54,23 @@ class MemberController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'name' => 'required|string|max:255',
+            'first_name' => 'required|string|max:255',
+            'middle_name' => 'nullable|string|max:255',
+            'last_name' => 'required|string|max:255',
+            'ippis_no' => 'nullable|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
+            'status' => 'required|in:active,pending,suspended,inactive',
         ]);
 
-        $firstName = Str::before($request->name, ' ');
-        
         $user = User::create([
-            'name' => $request->name,
+            'first_name' => $request->first_name,
+            'middle_name' => $request->middle_name,
+            'last_name' => $request->last_name,
+            'ippis_no' => $request->ippis_no,
             'email' => $request->email,
-            'password' => Hash::make($firstName . '1234'),
+            'password' => Hash::make($request->first_name.'1234'),
             'type' => 'member',
-            'status' => 'active',
+            'status' => $request->status,
             'requires_password_change' => true,
         ]);
 
@@ -83,41 +88,49 @@ class MemberController extends Controller
         ]);
 
         $file = $request->file('file');
-        
+
         $handle = fopen($file->getPathname(), 'r');
         $header = fgetcsv($handle, 1000, ',');
-        
-        if (!$header) {
+
+        if (! $header) {
             return back()->with('error', 'Invalid CSV file format.');
         }
-        
+
         $header = array_map('strtolower', $header);
         $header = array_map('trim', $header);
-        
-        $nameIndex = array_search('name', $header);
+
+        $firstNameIndex = array_search('first_name', $header);
+        $lastNameIndex = array_search('last_name', $header);
         $emailIndex = array_search('email', $header);
-        
-        if ($nameIndex === false || $emailIndex === false) {
+
+        if ($firstNameIndex === false || $lastNameIndex === false || $emailIndex === false) {
             fclose($handle);
-            return back()->with('error', 'CSV must contain "Name" and "Email" columns.');
+
+            return back()->with('error', 'CSV must contain "first_name", "last_name", and "email" columns.');
         }
 
         $imported = 0;
-        
-        while (($row = fgetcsv($handle, 1000, ',')) !== false) {
-            $name = trim($row[$nameIndex] ?? '');
-            $email = trim($row[$emailIndex] ?? '');
-            
-            if (!$name || !$email) continue;
-            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) continue;
-            if (User::where('email', $email)->exists()) continue;
 
-            $firstName = Str::before($name, ' ');
-            
+        while (($row = fgetcsv($handle, 1000, ',')) !== false) {
+            $firstName = trim($row[$firstNameIndex] ?? '');
+            $lastName = trim($row[$lastNameIndex] ?? '');
+            $email = trim($row[$emailIndex] ?? '');
+
+            if (! $firstName || ! $lastName || ! $email) {
+                continue;
+            }
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                continue;
+            }
+            if (User::where('email', $email)->exists()) {
+                continue;
+            }
+
             $user = User::create([
-                'name' => $name,
+                'first_name' => $firstName,
+                'last_name' => $lastName,
                 'email' => $email,
-                'password' => Hash::make($firstName . '1234'),
+                'password' => Hash::make($firstName.'1234'),
                 'type' => 'member',
                 'status' => 'active',
                 'requires_password_change' => true,
@@ -126,10 +139,10 @@ class MemberController extends Controller
             $user->profile()->create([
                 'kyc_status' => 'pending',
             ]);
-            
+
             $imported++;
         }
-        
+
         fclose($handle);
 
         return back()->with('success', "Successfully imported {$imported} members.");
@@ -137,7 +150,11 @@ class MemberController extends Controller
 
     public function show(User $member)
     {
-        $member->load('profile');
+        $member->load([
+            'profile',
+            'loans.product',
+            'savingsAccounts.savingsPlan'
+        ]);
 
         return Inertia::render('admin/members/show', [
             'member' => $member,

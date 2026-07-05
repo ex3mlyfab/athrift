@@ -17,7 +17,7 @@ class StockLevelController extends Controller
             ->paginate(15);
 
         return Inertia::render('Commerce/StockLevels', [
-            'products' => $products
+            'products' => $products,
         ]);
     }
 }

@@ -84,7 +84,7 @@ it('prevents posting an unbalanced journal entry', function () {
 it('can pay an approved voucher', function () {
     $service = new AccountingService;
 
-    $user = User::create(['name' => 'Admin', 'email' => 'admin@test.com', 'password' => 'password', 'type' => 'admin']);
+    $user = User::create(['first_name' => 'Admin', 'last_name' => 'User', 'email' => 'admin@test.com', 'password' => 'password', 'type' => 'admin']);
     $supplier = Supplier::create(['name' => 'Test Supplier']);
     $expenseAccount = Account::create(['code' => 'EXP1', 'name' => 'Expense', 'type' => 'expense']);
     $cashAccount = Account::create(['code' => 'CASH1', 'name' => 'Bank', 'type' => 'asset']);

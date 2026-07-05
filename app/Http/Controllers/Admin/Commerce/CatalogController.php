@@ -14,6 +14,7 @@ class CatalogController extends Controller
     public function products()
     {
         $products = Product::with(['category', 'unitOfMeasure'])->latest()->get();
+
         return Inertia::render('admin/commerce/catalog/products', [
             'products' => $products,
             'categories' => ProductCategory::all(),
@@ -73,16 +74,18 @@ class CatalogController extends Controller
     public function categories()
     {
         $categories = ProductCategory::with('parent')->latest()->get();
+
         return Inertia::render('admin/commerce/catalog/categories', [
-            'categories' => $categories
+            'categories' => $categories,
         ]);
     }
 
     public function units()
     {
         $units = UnitOfMeasure::latest()->get();
+
         return Inertia::render('admin/commerce/catalog/units', [
-            'units' => $units
+            'units' => $units,
         ]);
     }
 }

@@ -1,8 +1,8 @@
 <?php
 
+use App\Models\SavingsPlan;
 use App\Models\User;
 use App\Models\UserSavingsAccount;
-use App\Models\SavingsPlan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Portal\Auth\ForcePasswordChangeController;
 use App\Http\Controllers\Portal\Auth\LoginController;
 use App\Http\Controllers\Portal\Auth\LogoutController;
 use App\Http\Controllers\Portal\DashboardController;
@@ -43,8 +44,8 @@ Route::prefix('portal')->name('portal.')->group(function (): void {
     })->name('pending');
 
     Route::middleware('auth')->group(function (): void {
-        Route::get('/force-password-change', [App\Http\Controllers\Portal\Auth\ForcePasswordChangeController::class, 'create'])->name('password.change');
-        Route::post('/force-password-change', [App\Http\Controllers\Portal\Auth\ForcePasswordChangeController::class, 'store'])->name('password.change.store');
+        Route::get('/force-password-change', [ForcePasswordChangeController::class, 'create'])->name('password.change');
+        Route::post('/force-password-change', [ForcePasswordChangeController::class, 'store'])->name('password.change.store');
     });
 
     // -------------------------------------------------------------------------
@@ -63,14 +64,15 @@ Route::prefix('portal')->name('portal.')->group(function (): void {
             // KYC
             Route::get('/kyc', [KycController::class, 'edit'])->name('kyc.edit');
             Route::post('/kyc', [KycController::class, 'update'])->name('kyc.update');
+            Route::get('/kyc/guarantors/print', [KycController::class, 'printGuarantors'])->name('kyc.guarantors.print');
 
             // Savings Module
             Route::prefix('savings')->name('savings.')->group(function (): void {
-                Route::get('/', [App\Http\Controllers\Portal\SavingsController::class, 'index'])->name('index');
-                Route::post('/accounts', [App\Http\Controllers\Portal\SavingsController::class, 'storeAccount'])->name('accounts.store');
-                Route::post('/{account}/deposit', [App\Http\Controllers\Portal\SavingsController::class, 'deposit'])->name('deposits.store');
-                Route::post('/{account}/withdraw', [App\Http\Controllers\Portal\SavingsController::class, 'withdraw'])->name('withdraw');
-                Route::get('/{account}/statement', [\App\Http\Controllers\Portal\StatementController::class, 'savingsStatement'])->name('statement');
+                Route::get('/', [SavingsController::class, 'index'])->name('index');
+                Route::post('/accounts', [SavingsController::class, 'storeAccount'])->name('accounts.store');
+                Route::post('/{account}/deposit', [SavingsController::class, 'deposit'])->name('deposits.store');
+                Route::post('/{account}/withdraw', [SavingsController::class, 'withdraw'])->name('withdraw');
+                Route::get('/{account}/statement', [StatementController::class, 'savingsStatement'])->name('statement');
             });
 
             // Loans Module

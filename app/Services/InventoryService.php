@@ -3,12 +3,12 @@
 namespace App\Services;
 
 use App\Models\InventoryTransaction;
-use App\Models\ProductBatch;
 use App\Models\Product;
+use App\Models\ProductBatch;
 use App\Models\Store;
 use App\Models\Supplier;
-use Illuminate\Support\Facades\DB;
 use Exception;
+use Illuminate\Support\Facades\DB;
 
 class InventoryService
 {
@@ -45,10 +45,10 @@ class InventoryService
             // Integrate with AccountingService to log Journal Entry for Asset and Payable
             // This would normally call something like:
             // app(AccountingService::class)->recordPurchase($batch);
-            
-            // Actually wait, GRN handles the purchase accounting now. 
+
+            // Actually wait, GRN handles the purchase accounting now.
             // We can leave this as is or call it if receiving stock manually outside a GRN.
-            
+
             return $batch;
         });
     }
@@ -59,7 +59,7 @@ class InventoryService
      */
     public function deductStock(Product $product, int $quantityToDeduct, string $referenceType, string $referenceId, ?Store $store = null): array
     {
-        if (!$product->is_inventory_tracked) {
+        if (! $product->is_inventory_tracked) {
             return []; // No deduction needed for services
         }
 
@@ -72,7 +72,7 @@ class InventoryService
                 ->where('status', 'available')
                 ->where('quantity_current', '>', 0)
                 ->orderBy('created_at', 'asc');
-                
+
             if ($store) {
                 $query->where('store_id', $store->id);
             }
@@ -85,7 +85,7 @@ class InventoryService
                 }
 
                 $deductFromThisBatch = min($batch->quantity_current, $remainingToDeduct);
-                
+
                 $batch->quantity_current -= $deductFromThisBatch;
                 if ($batch->quantity_current === 0) {
                     $batch->status = 'depleted';

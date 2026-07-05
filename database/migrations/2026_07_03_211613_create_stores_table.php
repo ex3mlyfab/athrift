@@ -18,7 +18,7 @@ return new class extends Migration
             $table->string('manager_id')->nullable(); // Foreign key to users
             $table->boolean('is_active')->default(true);
             $table->timestamps();
-            
+
             $table->foreign('manager_id')->references('id')->on('users')->nullOnDelete();
         });
     }

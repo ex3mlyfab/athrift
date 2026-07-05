@@ -12,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    $this->superAdmin = User::factory()->create();
+    $this->superAdmin = User::factory()->admin()->create();
 
     $role = Role::firstOrCreate(
         ['name' => 'super_admin'],

@@ -3,14 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Models\Product;
+use App\Models\Sale;
 use Inertia\Inertia;
 
 class CommerceController extends Controller
 {
     public function pos()
     {
-        $products = \App\Models\Product::where('is_active', true)
+        $products = Product::where('is_active', true)
             ->with(['category'])
             ->get()
             ->map(function ($product) {
@@ -25,14 +26,14 @@ class CommerceController extends Controller
             });
 
         return Inertia::render('admin/commerce/pos', [
-            'products' => $products
+            'products' => $products,
         ]);
     }
 
     public function sales()
     {
-        $sales = \App\Models\Sale::with('member')->orderBy('sale_date', 'desc')->get();
-        
+        $sales = Sale::with('member')->orderBy('sale_date', 'desc')->get();
+
         $metrics = [
             'total_sales' => $sales->count(),
             'total_revenue' => $sales->sum('total_amount'),
@@ -48,13 +49,13 @@ class CommerceController extends Controller
 
     public function inventory()
     {
-        $products = \App\Models\Product::where('is_inventory_tracked', true)
+        $products = Product::where('is_inventory_tracked', true)
             ->with(['category', 'unitOfMeasure'])
             ->withSum('batches as total_stock', 'quantity_current')
             ->paginate(15);
 
         return Inertia::render('admin/commerce/inventory', [
-            'products' => $products
+            'products' => $products,
         ]);
     }
 }

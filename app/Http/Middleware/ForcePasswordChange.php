@@ -12,7 +12,7 @@ class ForcePasswordChange
     /**
      * Handle an incoming request.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -20,7 +20,7 @@ class ForcePasswordChange
 
         if ($user && $user->requires_password_change) {
             $allowedRoutes = ['password.change', 'password.change.store', 'portal.logout', 'admin.logout'];
-            
+
             if (! in_array($request->route()->getName(), $allowedRoutes)) {
                 return redirect()->route('password.change');
             }

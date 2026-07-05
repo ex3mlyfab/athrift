@@ -1,29 +1,145 @@
 import React from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import AdminLayout from '@/layouts/AdminLayout';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ArrowLeft } from 'lucide-react';
+import InputError from '@/components/input-error';
 
 export default function SupplierCreate() {
+    const { data, setData, post, processing, errors } = useForm({
+        name: '',
+        contact_person: '',
+        email: '',
+        phone: '',
+        address: '',
+        tax_id: '',
+        status: 'active',
+    });
+
+    const submit = (e: React.FormEvent) => {
+        e.preventDefault();
+        post('/admin/accounting/suppliers');
+    };
+
     return (
         <>
             <Head title="Create Supplier — Accounting" />
-            <div className="dashboard-body">
-                <div className="flex justify-between items-center mb-6">
-                    <h3 className="dashboard-placeholder__title m-0">Create Supplier</h3>
-                    <Link href="/admin/accounting/suppliers" className="text-secondary hover:underline">
-                        Back to Suppliers
-                    </Link>
+            
+            <div className="mb-6">
+                <Link href="/admin/accounting/suppliers" className="text-sm text-muted-foreground flex items-center hover:text-primary">
+                    <ArrowLeft className="mr-1 h-4 w-4" /> Back to Suppliers
+                </Link>
+            </div>
+            
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 max-w-3xl mx-auto">
+                <div className="mb-6 border-b pb-4">
+                    <h3 className="text-lg font-semibold m-0">Create Supplier</h3>
+                    <p className="text-sm text-secondary">Add a new supplier to the system.</p>
                 </div>
-                
-                <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-                    <p className="text-secondary">Supplier form will go here.</p>
-                </div>
+
+                <form onSubmit={submit} className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-2">
+                            <Label htmlFor="name">Supplier Name *</Label>
+                            <Input
+                                id="name"
+                                value={data.name}
+                                onChange={e => setData('name', e.target.value)}
+                                placeholder="e.g. Acme Corp"
+                                required
+                            />
+                            <InputError message={errors.name} />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="contact_person">Contact Person</Label>
+                            <Input
+                                id="contact_person"
+                                value={data.contact_person}
+                                onChange={e => setData('contact_person', e.target.value)}
+                                placeholder="e.g. John Doe"
+                            />
+                            <InputError message={errors.contact_person} />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="email">Email Address</Label>
+                            <Input
+                                id="email"
+                                type="email"
+                                value={data.email}
+                                onChange={e => setData('email', e.target.value)}
+                                placeholder="e.g. contact@acme.com"
+                            />
+                            <InputError message={errors.email} />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="phone">Phone Number</Label>
+                            <Input
+                                id="phone"
+                                value={data.phone}
+                                onChange={e => setData('phone', e.target.value)}
+                                placeholder="e.g. +234 800 000 0000"
+                            />
+                            <InputError message={errors.phone} />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="tax_id">Tax ID / TIN</Label>
+                            <Input
+                                id="tax_id"
+                                value={data.tax_id}
+                                onChange={e => setData('tax_id', e.target.value)}
+                                placeholder="Optional"
+                            />
+                            <InputError message={errors.tax_id} />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label>Status *</Label>
+                            <Select value={data.status} onValueChange={v => setData('status', v)}>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select Status" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="active">Active</SelectItem>
+                                    <SelectItem value="inactive">Inactive</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <InputError message={errors.status} />
+                        </div>
+
+                        <div className="space-y-2 md:col-span-2">
+                            <Label htmlFor="address">Address</Label>
+                            <Textarea
+                                id="address"
+                                value={data.address}
+                                onChange={e => setData('address', e.target.value)}
+                                rows={3}
+                                placeholder="Full physical or mailing address"
+                            />
+                            <InputError message={errors.address} />
+                        </div>
+                    </div>
+
+                    <div className="pt-4 flex justify-end">
+                        <Button type="submit" disabled={processing}>
+                            Create Supplier
+                        </Button>
+                    </div>
+                </form>
             </div>
         </>
     );
 }
 
 SupplierCreate.layout = (page: any) => (
-    <AdminLayout title="Suppliers">
+    <AdminLayout title="Create Supplier">
         {page}
     </AdminLayout>
 );

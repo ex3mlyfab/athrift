@@ -26,7 +26,8 @@ class TermiiSmsChannel
 
         $apiKey = config('services.termii.api_key');
         if (! $apiKey) {
-            Log::warning('Termii API Key is not set. SMS not sent to ' . $phone);
+            Log::warning('Termii API Key is not set. SMS not sent to '.$phone);
+
             return;
         }
 
@@ -34,7 +35,7 @@ class TermiiSmsChannel
         // This is a naive cleanup for Nigerian numbers as an example.
         $phone = preg_replace('/[^0-9]/', '', $phone);
         if (str_starts_with($phone, '0')) {
-            $phone = '234' . substr($phone, 1);
+            $phone = '234'.substr($phone, 1);
         }
 
         try {
@@ -51,7 +52,7 @@ class TermiiSmsChannel
                 Log::error('Termii SMS sending failed', ['response' => $response->body()]);
             }
         } catch (\Exception $e) {
-            Log::error('Termii SMS sending exception: ' . $e->getMessage());
+            Log::error('Termii SMS sending exception: '.$e->getMessage());
         }
     }
 }

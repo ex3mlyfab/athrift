@@ -17,6 +17,17 @@ export default function KycEdit({ profile }: { profile: any }) {
         identification_document: null as File | null,
         next_of_kin_name: profile?.next_of_kin_name || '',
         next_of_kin_phone: profile?.next_of_kin_phone || '',
+        department: profile?.department || '',
+        position: profile?.position || '',
+        cadre: profile?.cadre || '',
+        level: profile?.level || '',
+        grade: profile?.grade || '',
+        guarantors: profile?.guarantors?.length > 0 ? profile.guarantors : [
+            { name: '', department: '', position: '', telephone: '' },
+            { name: '', department: '', position: '', telephone: '' },
+            { name: '', department: '', position: '', telephone: '' },
+        ],
+        guarantors_document: null as File | null,
     });
 
     const submit: FormEventHandler = (e) => {
@@ -151,6 +162,160 @@ export default function KycEdit({ profile }: { profile: any }) {
                                         placeholder="e.g. 08012345678"
                                     />
                                     <InputError message={errors.next_of_kin_phone} />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Section: Employment Details */}
+                        <div>
+                            <h3 className="text-lg font-semibold border-b border-border pb-3 mb-6 text-foreground tracking-tight">Employment Details</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="space-y-2">
+                                    <Label htmlFor="department">Department</Label>
+                                    <Input
+                                        id="department"
+                                        type="text"
+                                        value={data.department}
+                                        onChange={e => setData('department', e.target.value)}
+                                        placeholder="Your department"
+                                    />
+                                    <InputError message={errors.department} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="position">Position</Label>
+                                    <Input
+                                        id="position"
+                                        type="text"
+                                        value={data.position}
+                                        onChange={e => setData('position', e.target.value)}
+                                        placeholder="Your position"
+                                    />
+                                    <InputError message={errors.position} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="cadre">Cadre</Label>
+                                    <Input
+                                        id="cadre"
+                                        type="text"
+                                        value={data.cadre}
+                                        onChange={e => setData('cadre', e.target.value)}
+                                        placeholder="Your cadre"
+                                    />
+                                    <InputError message={errors.cadre} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="level">Level</Label>
+                                    <Input
+                                        id="level"
+                                        type="text"
+                                        value={data.level}
+                                        onChange={e => setData('level', e.target.value)}
+                                        placeholder="Your level"
+                                    />
+                                    <InputError message={errors.level} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="grade">Grade</Label>
+                                    <Input
+                                        id="grade"
+                                        type="text"
+                                        value={data.grade}
+                                        onChange={e => setData('grade', e.target.value)}
+                                        placeholder="Your grade"
+                                    />
+                                    <InputError message={errors.grade} />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Section: Guarantors */}
+                        <div>
+                            <div className="flex justify-between items-end border-b border-border pb-3 mb-6">
+                                <h3 className="text-lg font-semibold text-foreground tracking-tight">Guarantors (3 Required)</h3>
+                                <a 
+                                    href="/portal/kyc/guarantors/print" 
+                                    target="_blank" 
+                                    rel="noopener noreferrer"
+                                    className="text-sm font-medium text-primary hover:underline"
+                                >
+                                    Print Guarantors Form
+                                </a>
+                            </div>
+                            
+                            <div className="space-y-8">
+                                {data.guarantors.map((guarantor, index) => (
+                                    <div key={index} className="p-4 rounded-xl border border-border/60 bg-muted/20">
+                                        <h4 className="font-medium mb-4">Guarantor {index + 1}</h4>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div className="space-y-2">
+                                                <Label>Full Name</Label>
+                                                <Input
+                                                    type="text"
+                                                    value={guarantor.name}
+                                                    onChange={e => {
+                                                        const newGuarantors = [...data.guarantors];
+                                                        newGuarantors[index].name = e.target.value;
+                                                        setData('guarantors', newGuarantors);
+                                                    }}
+                                                />
+                                                <InputError message={(errors as any)[`guarantors.${index}.name`]} />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label>Department</Label>
+                                                <Input
+                                                    type="text"
+                                                    value={guarantor.department}
+                                                    onChange={e => {
+                                                        const newGuarantors = [...data.guarantors];
+                                                        newGuarantors[index].department = e.target.value;
+                                                        setData('guarantors', newGuarantors);
+                                                    }}
+                                                />
+                                                <InputError message={(errors as any)[`guarantors.${index}.department`]} />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label>Position</Label>
+                                                <Input
+                                                    type="text"
+                                                    value={guarantor.position}
+                                                    onChange={e => {
+                                                        const newGuarantors = [...data.guarantors];
+                                                        newGuarantors[index].position = e.target.value;
+                                                        setData('guarantors', newGuarantors);
+                                                    }}
+                                                />
+                                                <InputError message={(errors as any)[`guarantors.${index}.position`]} />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label>Telephone</Label>
+                                                <Input
+                                                    type="tel"
+                                                    value={guarantor.telephone}
+                                                    onChange={e => {
+                                                        const newGuarantors = [...data.guarantors];
+                                                        newGuarantors[index].telephone = e.target.value;
+                                                        setData('guarantors', newGuarantors);
+                                                    }}
+                                                />
+                                                <InputError message={(errors as any)[`guarantors.${index}.telephone`]} />
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="mt-6 pt-6 border-t border-border">
+                                <div className="space-y-2">
+                                    <Label htmlFor="guarantors_document">Upload Signed Guarantors Document (Image or PDF)</Label>
+                                    <Input
+                                        id="guarantors_document"
+                                        type="file"
+                                        accept=".jpg,.jpeg,.png,.pdf"
+                                        className="cursor-pointer file:cursor-pointer file:text-primary file:font-medium file:bg-primary/10 hover:file:bg-primary/20 file:-ml-3 file:-mt-2 file:mr-4 file:px-4 file:py-2 file:rounded-l-md border-border/80"
+                                        onChange={e => setData('guarantors_document', e.target.files?.[0] || null)}
+                                    />
+                                    <p className="text-xs text-muted-foreground">Print the form, have the 3 guarantors sign it, and upload the scanned document here.</p>
+                                    <InputError message={errors.guarantors_document} />
                                 </div>
                             </div>
                         </div>

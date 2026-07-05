@@ -68,7 +68,7 @@ class BillController extends Controller
             'due_date' => $request->due_date,
             'amount' => $request->amount,
             'currency' => 'NGN',
-            'status' => 'pending',
+            'status' => 'draft',
             'notes' => $request->notes,
         ]);
 

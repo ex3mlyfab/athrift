@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class GoodsReceivedNote extends Model
 {
@@ -30,7 +31,7 @@ class GoodsReceivedNote extends Model
     {
         static::creating(function (GoodsReceivedNote $grn) {
             if (empty($grn->grn_number)) {
-                $grn->grn_number = 'GRN-' . strtoupper(substr(uniqid(), -6));
+                $grn->grn_number = 'GRN-'.strtoupper(substr(uniqid(), -6));
             }
         });
     }
@@ -58,5 +59,10 @@ class GoodsReceivedNote extends Model
     public function items(): HasMany
     {
         return $this->hasMany(GoodsReceivedNoteItem::class);
+    }
+
+    public function paymentVoucher(): HasOne
+    {
+        return $this->hasOne(PaymentVoucher::class, 'grn_id');
     }
 }

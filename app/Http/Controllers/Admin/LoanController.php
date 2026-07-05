@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Loan;
 use App\Models\LoanProduct;
+use App\Models\User;
 use App\Notifications\LoanApprovedNotification;
 use App\Services\LoanDisbursementService;
 use Illuminate\Http\Request;
@@ -18,13 +19,14 @@ class LoanController extends Controller
     {
         $products = LoanProduct::all();
 
-        $query = Loan::with(['user:id,name,email', 'product', 'items.product']);
+        $query = Loan::with(['user:id,first_name,last_name,email', 'product', 'items.product']);
 
         if ($request->filled('search')) {
             $search = $request->search;
             $query->whereHas('user', function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+                $q->where('first_name', 'like', "%{$search}%")
+                    ->orWhere('last_name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
             });
         }
 
@@ -66,41 +68,46 @@ class LoanController extends Controller
         ]);
 
         $file = $request->file('file');
-        
+
         $handle = fopen($file->getPathname(), 'r');
         $header = fgetcsv($handle, 1000, ',');
-        
-        if (!$header) {
+
+        if (! $header) {
             return back()->with('error', 'Invalid CSV file format.');
         }
-        
+
         $header = array_map('strtolower', $header);
         $header = array_map('trim', $header);
-        
+
         $emailIndex = array_search('email', $header);
         $productIndex = array_search('product', $header);
         $principalIndex = array_search('amount', $header);
         $tenureIndex = array_search('tenure', $header);
-        
+
         if ($emailIndex === false || $productIndex === false || $principalIndex === false || $tenureIndex === false) {
             fclose($handle);
+
             return back()->with('error', 'CSV must contain "Email", "Product", "Amount", and "Tenure" columns.');
         }
 
         $imported = 0;
-        
+
         while (($row = fgetcsv($handle, 1000, ',')) !== false) {
             $email = trim($row[$emailIndex] ?? '');
             $productName = trim($row[$productIndex] ?? '');
             $amount = floatval(trim($row[$principalIndex] ?? '0'));
             $tenure = intval(trim($row[$tenureIndex] ?? '0'));
-            
-            if (!$email || !$productName || $amount <= 0 || $tenure <= 0) continue;
-            
-            $user = \App\Models\User::where('email', $email)->first();
+
+            if (! $email || ! $productName || $amount <= 0 || $tenure <= 0) {
+                continue;
+            }
+
+            $user = User::where('email', $email)->first();
             $product = LoanProduct::where('name', $productName)->first();
 
-            if (!$user || !$product) continue;
+            if (! $user || ! $product) {
+                continue;
+            }
 
             $interestRate = $product->interest_rate;
             $totalInterest = $amount * ($interestRate / 100) * $tenure;
@@ -121,10 +128,10 @@ class LoanController extends Controller
                 'approved_at' => now(),
                 'disbursed_at' => now(),
             ]);
-            
+
             $imported++;
         }
-        
+
         fclose($handle);
 
         return back()->with('success', "Successfully imported {$imported} active loans.");

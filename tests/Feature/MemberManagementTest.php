@@ -17,7 +17,7 @@ beforeEach(function () {
 it('allows member to submit kyc details', function () {
     Storage::fake('public');
 
-    $response = $this->actingAs($this->member)->post('/kyc', [
+    $response = $this->actingAs($this->member)->post('/portal/kyc', [
         'date_of_birth' => '1990-01-01',
         'gender' => 'male',
         'residential_address' => '123 Fake Street',

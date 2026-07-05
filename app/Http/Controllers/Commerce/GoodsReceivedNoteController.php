@@ -3,18 +3,18 @@
 namespace App\Http\Controllers\Commerce;
 
 use App\Http\Controllers\Controller;
+use App\Models\CooperativeSetting;
 use App\Models\GoodsReceivedNote;
-use App\Models\GoodsReceivedNoteItem;
 use App\Models\InventoryTransaction;
+use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\Store;
 use App\Models\Supplier;
+use App\Services\AccountingService;
 use Illuminate\Http\Request;
-use App\Models\CooperativeSetting;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
-use App\Services\AccountingService;
 use Inertia\Inertia;
 
 class GoodsReceivedNoteController extends Controller
@@ -26,16 +26,16 @@ class GoodsReceivedNoteController extends Controller
             ->paginate(15);
 
         return Inertia::render('admin/commerce/grn/index', [
-            'grns' => $grns
+            'grns' => $grns,
         ]);
     }
 
     public function create()
     {
         return Inertia::render('admin/commerce/grn/create', [
-            'suppliers' => \App\Models\Supplier::all(),
-            'stores' => \App\Models\Store::all(),
-            'products' => \App\Models\Product::all(),
+            'suppliers' => Supplier::all(),
+            'stores' => Store::all(),
+            'products' => Product::all(),
         ]);
     }
 
@@ -81,7 +81,7 @@ class GoodsReceivedNoteController extends Controller
         $grn->load(['supplier', 'store', 'receivedBy', 'confirmedBy', 'items.product']);
 
         return Inertia::render('admin/commerce/grn/show', [
-            'grn' => $grn
+            'grn' => $grn,
         ]);
     }
 
@@ -113,7 +113,7 @@ class GoodsReceivedNoteController extends Controller
                     'product_id' => $item->product_id,
                     'supplier_id' => $grn->supplier_id,
                     'store_id' => $grn->store_id,
-                    'batch_number' => $grn->grn_number . '-' . strtoupper(substr(uniqid(), -4)),
+                    'batch_number' => $grn->grn_number.'-'.strtoupper(substr(uniqid(), -4)),
                     'quantity_received' => $item->quantity,
                     'quantity_current' => $item->quantity,
                     'unit_cost' => $item->unit_cost,
@@ -132,10 +132,10 @@ class GoodsReceivedNoteController extends Controller
                     'unit_cost' => $item->unit_cost,
                     'reference_type' => GoodsReceivedNote::class,
                     'reference_id' => $grn->id,
-                    'notes' => 'Goods received from GRN: ' . $grn->grn_number,
+                    'notes' => 'Goods received from GRN: '.$grn->grn_number,
                 ]);
             }
-            
+
             // Integrate with Accounting Module
             $accountingService->recordGRN($grn);
         });

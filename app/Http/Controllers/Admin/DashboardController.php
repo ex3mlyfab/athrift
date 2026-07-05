@@ -6,13 +6,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Loan;
-use App\Models\User;
 use App\Models\SavingsContribution;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
-use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 final class DashboardController extends Controller
 {
@@ -23,7 +23,7 @@ final class DashboardController extends Controller
         // Revenue Over Time data (Last 6 months)
         $revenueData = collect(range(5, 0))->map(function ($months) {
             $date = Carbon::now()->startOfMonth()->subMonths($months);
-            
+
             try {
                 $revenue = SavingsContribution::whereYear('created_at', $date->year)
                     ->whereMonth('created_at', $date->month)
@@ -31,7 +31,7 @@ final class DashboardController extends Controller
             } catch (\Exception $e) {
                 $revenue = 0;
             }
-            
+
             // Mock data for visual appeal if DB is empty
             if ($revenue == 0) {
                 $revenue = rand(10000, 50000);
@@ -48,14 +48,14 @@ final class DashboardController extends Controller
         } catch (\Exception $e) {
             $totalContributions = 0;
         }
-            
+
         if ($totalContributions == 0) {
             $totalContributions = 2500000; // Mock for preview
         }
 
         $metrics = [
             'total_members' => max(User::count(), 124), // Fallback mock
-            'total_contributions' => '₦' . number_format((float) $totalContributions, 2),
+            'total_contributions' => '₦'.number_format((float) $totalContributions, 2),
             'active_loans' => max(Loan::where('status', 'active')->count(), 42),
             'overdue_repayments' => 3, // Mock
             'revenue_over_time' => $revenueData,

@@ -28,7 +28,14 @@ export default function MemberIndex({ members, filters }: { members: any, filter
     const [isImportOpen, setIsImportOpen] = useState(false);
 
     // Form states
-    const [createForm, setCreateForm] = useState({ name: '', email: '' });
+    const [createForm, setCreateForm] = useState({ 
+        first_name: '', 
+        middle_name: '', 
+        last_name: '', 
+        ippis_no: '', 
+        email: '',
+        status: 'active'
+    });
     const [importFile, setImportFile] = useState<File | null>(null);
 
     // Summary data calculation
@@ -52,7 +59,7 @@ export default function MemberIndex({ members, filters }: { members: any, filter
         router.post('/admin/members', createForm, {
             onSuccess: () => {
                 setIsCreateOpen(false);
-                setCreateForm({ name: '', email: '' });
+                setCreateForm({ first_name: '', middle_name: '', last_name: '', ippis_no: '', email: '', status: 'active' });
             }
         });
     };
@@ -72,6 +79,11 @@ export default function MemberIndex({ members, filters }: { members: any, filter
             accessorKey: 'name',
             header: 'Name',
             cell: (info: any) => <span className="font-medium text-gray-900">{info.getValue()}</span>,
+        },
+        {
+            accessorKey: 'ippis_no',
+            header: 'IPPIS No',
+            cell: (info: any) => <span className="text-gray-500">{info.getValue() || '-'}</span>,
         },
         {
             accessorKey: 'email',
@@ -265,12 +277,40 @@ export default function MemberIndex({ members, filters }: { members: any, filter
                         <form onSubmit={handleCreate}>
                             <div className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">First Name</label>
                                     <input 
                                         type="text" 
                                         required
-                                        value={createForm.name}
-                                        onChange={e => setCreateForm({...createForm, name: e.target.value})}
+                                        value={createForm.first_name}
+                                        onChange={e => setCreateForm({...createForm, first_name: e.target.value})}
+                                        className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Middle Name (Optional)</label>
+                                    <input 
+                                        type="text" 
+                                        value={createForm.middle_name}
+                                        onChange={e => setCreateForm({...createForm, middle_name: e.target.value})}
+                                        className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
+                                    <input 
+                                        type="text" 
+                                        required
+                                        value={createForm.last_name}
+                                        onChange={e => setCreateForm({...createForm, last_name: e.target.value})}
+                                        className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">IPPIS No (Optional)</label>
+                                    <input 
+                                        type="text" 
+                                        value={createForm.ippis_no}
+                                        onChange={e => setCreateForm({...createForm, ippis_no: e.target.value})}
                                         className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500"
                                     />
                                 </div>
@@ -283,6 +323,20 @@ export default function MemberIndex({ members, filters }: { members: any, filter
                                         onChange={e => setCreateForm({...createForm, email: e.target.value})}
                                         className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500"
                                     />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                                    <select 
+                                        required
+                                        value={createForm.status}
+                                        onChange={e => setCreateForm({...createForm, status: e.target.value})}
+                                        className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500"
+                                    >
+                                        <option value="active">Active</option>
+                                        <option value="pending">Pending</option>
+                                        <option value="suspended">Suspended</option>
+                                        <option value="inactive">Inactive</option>
+                                    </select>
                                 </div>
                                 <p className="text-xs text-gray-500">
                                     Default password will be generated as <strong>FirstName1234</strong>. The user will be forced to change it upon first login.
@@ -314,7 +368,7 @@ export default function MemberIndex({ members, filters }: { members: any, filter
                                     />
                                 </div>
                                 <p className="text-xs text-gray-500">
-                                    Upload a CSV file containing at least a <strong>Name</strong> and <strong>Email</strong> column. Default passwords (FirstName1234) will be generated automatically.
+                                    Upload a CSV file containing at least <strong>first_name</strong>, <strong>last_name</strong>, and <strong>email</strong> columns. Default passwords (FirstName1234) will be generated automatically.
                                 </p>
                             </div>
                             <div className="mt-6 flex justify-end gap-3">

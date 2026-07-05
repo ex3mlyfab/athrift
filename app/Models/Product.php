@@ -39,7 +39,7 @@ class Product extends Model
         static::creating(function (Product $product) {
             if (empty($product->sku)) {
                 $prefix = $product->category ? strtoupper(substr($product->category->name, 0, 3)) : 'PRD';
-                $product->sku = $prefix . '-' . strtoupper(substr(uniqid(), -6));
+                $product->sku = $prefix.'-'.strtoupper(substr(uniqid(), -6));
             }
         });
     }

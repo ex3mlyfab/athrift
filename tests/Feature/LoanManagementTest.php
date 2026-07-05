@@ -103,6 +103,7 @@ it('allows member to apply for loan within 200% savings limit', function () {
         'loan_product_id' => $product->id,
         'principal_amount' => 80000, // Valid
         'tenure_months' => 6,
+        'loan_type' => 'cash',
     ]);
 
     $response->assertSessionHasNoErrors();

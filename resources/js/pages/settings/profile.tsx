@@ -47,21 +47,67 @@ export default function Profile({
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
-                                <Label htmlFor="name">Name</Label>
-
+                                <Label htmlFor="first_name">First Name</Label>
                                 <Input
-                                    id="name"
+                                    id="first_name"
                                     className="mt-1 block w-full"
-                                    defaultValue={auth.user.name}
-                                    name="name"
+                                    defaultValue={auth.user.first_name}
+                                    name="first_name"
                                     required
-                                    autoComplete="name"
-                                    placeholder="Full name"
+                                    autoComplete="given-name"
+                                    placeholder="First Name"
                                 />
-
                                 <InputError
                                     className="mt-2"
-                                    message={errors.name}
+                                    message={errors.first_name}
+                                />
+                            </div>
+
+                            <div className="grid gap-2">
+                                <Label htmlFor="middle_name">Middle Name</Label>
+                                <Input
+                                    id="middle_name"
+                                    className="mt-1 block w-full"
+                                    defaultValue={auth.user.middle_name || ''}
+                                    name="middle_name"
+                                    autoComplete="additional-name"
+                                    placeholder="Middle Name (Optional)"
+                                />
+                                <InputError
+                                    className="mt-2"
+                                    message={errors.middle_name}
+                                />
+                            </div>
+
+                            <div className="grid gap-2">
+                                <Label htmlFor="last_name">Last Name</Label>
+                                <Input
+                                    id="last_name"
+                                    className="mt-1 block w-full"
+                                    defaultValue={auth.user.last_name}
+                                    name="last_name"
+                                    required
+                                    autoComplete="family-name"
+                                    placeholder="Last Name"
+                                />
+                                <InputError
+                                    className="mt-2"
+                                    message={errors.last_name}
+                                />
+                            </div>
+
+                            <div className="grid gap-2">
+                                <Label htmlFor="ippis_no">IPPIS No</Label>
+                                <Input
+                                    id="ippis_no"
+                                    className="mt-1 block w-full"
+                                    defaultValue={auth.user.ippis_no || ''}
+                                    name="ippis_no"
+                                    placeholder="IPPIS No (Optional)"
+                                />
+                                <InputError
+                                    className="mt-2"
+                                    message={errors.ippis_no}
                                 />
                             </div>
 

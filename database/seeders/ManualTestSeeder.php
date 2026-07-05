@@ -17,7 +17,8 @@ class ManualTestSeeder extends Seeder
         $admin = User::firstOrCreate(
             ['email' => 'staff@athrift.local'],
             [
-                'name' => 'John Staff',
+                'first_name' => 'John',
+                'last_name' => 'Staff',
                 'password' => $password,
                 'type' => 'admin',
                 'status' => 'active',
@@ -33,7 +34,8 @@ class ManualTestSeeder extends Seeder
         $officer = User::firstOrCreate(
             ['email' => 'loanofficer@athrift.local'],
             [
-                'name' => 'Jane Officer',
+                'first_name' => 'Jane',
+                'last_name' => 'Officer',
                 'password' => $password,
                 'type' => 'admin',
                 'status' => 'active',
@@ -49,16 +51,17 @@ class ManualTestSeeder extends Seeder
         $memberRole = Role::where('name', 'member')->first();
 
         $members = [
-            ['name' => 'Alice Member', 'email' => 'alice@athrift.local'],
-            ['name' => 'Bob Member', 'email' => 'bob@athrift.local'],
-            ['name' => 'Charlie Member', 'email' => 'charlie@athrift.local'],
+            ['first_name' => 'Alice', 'last_name' => 'Member', 'email' => 'alice@athrift.local'],
+            ['first_name' => 'Bob', 'last_name' => 'Member', 'email' => 'bob@athrift.local'],
+            ['first_name' => 'Charlie', 'last_name' => 'Member', 'email' => 'charlie@athrift.local'],
         ];
 
         foreach ($members as $mData) {
             $member = User::firstOrCreate(
                 ['email' => $mData['email']],
                 [
-                    'name' => $mData['name'],
+                    'first_name' => $mData['first_name'],
+                    'last_name' => $mData['last_name'],
                     'password' => $password,
                     'type' => 'member',
                     'status' => 'active',

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -30,7 +32,11 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  *   - Route model binding scopes
  *
  * @property string $id ULID
+ * @property string $first_name
+ * @property string|null $middle_name
+ * @property string $last_name
  * @property string $name
+ * @property string|null $ippis_no
  * @property string $email
  * @property string $type 'admin' | 'member'
  * @property string $status 'active' | 'pending' | 'suspended' | 'inactive'
@@ -65,7 +71,10 @@ class User extends Authenticatable implements PasskeyUser
      * @var list<string>
      */
     protected $fillable = [
-        'name',
+        'first_name',
+        'middle_name',
+        'last_name',
+        'ippis_no',
         'email',
         'password',
         'type',
@@ -135,6 +144,22 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
+     * The loans associated with this user.
+     */
+    public function loans(): HasMany
+    {
+        return $this->hasMany(Loan::class);
+    }
+
+    /**
+     * The savings accounts associated with this user.
+     */
+    public function savingsAccounts(): HasMany
+    {
+        return $this->hasMany(UserSavingsAccount::class);
+    }
+
+    /**
      * Check if the user has a specific role by name.
      */
     public function hasRole(string $roleName): bool
@@ -180,5 +205,15 @@ class User extends Authenticatable implements PasskeyUser
             'two_factor_confirmed_at' => 'datetime',
             'last_login_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Get the user's full name.
+     */
+    protected function name(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => trim("{$this->first_name} {$this->middle_name} {$this->last_name}"),
+        );
     }
 }

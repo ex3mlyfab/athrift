@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\LoanRepayment;
+use App\Notifications\Channels\TermiiSmsChannel;
 use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -27,18 +28,18 @@ class RepaymentReminderNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database', 'mail', \App\Notifications\Channels\TermiiSmsChannel::class];
+        return ['database', 'mail', TermiiSmsChannel::class];
     }
 
     /**
      * Get the mail representation of the notification.
      */
-    public function toMail(object $notifiable): \Illuminate\Notifications\Messages\MailMessage
+    public function toMail(object $notifiable): MailMessage
     {
-        return (new \Illuminate\Notifications\Messages\MailMessage)
+        return (new MailMessage)
             ->subject('Upcoming Loan Repayment Reminder')
-            ->greeting('Hello ' . $notifiable->name . ',')
-            ->line('This is a reminder that your loan repayment of NGN ' . number_format($this->repayment->amount, 2) . ' is due on ' . $this->repayment->due_date->format('M d, Y') . '.')
+            ->greeting('Hello '.$notifiable->name.',')
+            ->line('This is a reminder that your loan repayment of NGN '.number_format($this->repayment->amount, 2).' is due on '.$this->repayment->due_date->format('M d, Y').'.')
             ->action('Make Payment', route('portal.loans.show', $this->repayment->loan_id))
             ->line('Please ensure your account is funded to avoid late fees.');
     }
@@ -48,7 +49,7 @@ class RepaymentReminderNotification extends Notification
      */
     public function toTermii(object $notifiable): string
     {
-        return "Reminder: Your loan repayment of NGN " . number_format($this->repayment->amount, 2) . " is due on " . $this->repayment->due_date->format('M d, Y') . ". Ensure account is funded.";
+        return 'Reminder: Your loan repayment of NGN '.number_format($this->repayment->amount, 2).' is due on '.$this->repayment->due_date->format('M d, Y').'. Ensure account is funded.';
     }
 
     /**

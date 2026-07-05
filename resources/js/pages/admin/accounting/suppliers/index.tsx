@@ -4,7 +4,8 @@ import { Head, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { ColumnDef } from '@tanstack/react-table';
-import { Plus } from 'lucide-react';
+import { Plus, Users, UserCheck, UserX } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 interface Supplier {
     id: string;
@@ -14,7 +15,18 @@ interface Supplier {
     status: string;
 }
 
-export default function SuppliersIndex({ suppliers }: { suppliers: Supplier[] }) {
+interface Snapshots {
+    total: number;
+    active: number;
+    inactive: number;
+}
+
+interface Props {
+    suppliers: Supplier[];
+    snapshots: Snapshots;
+}
+
+export default function SuppliersIndex({ suppliers, snapshots }: Props) {
     const columns = useMemo<ColumnDef<Supplier>[]>(() => [
         {
             accessorKey: 'name',
@@ -68,6 +80,36 @@ export default function SuppliersIndex({ suppliers }: { suppliers: Supplier[] })
                     </Link>
                 </div>
                 
+                <div className="grid gap-4 md:grid-cols-3 mb-6">
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Total Suppliers</CardTitle>
+                            <Users className="h-4 w-4 text-blue-600" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{snapshots?.total || 0}</div>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Active</CardTitle>
+                            <UserCheck className="h-4 w-4 text-emerald-600" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{snapshots?.active || 0}</div>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Inactive</CardTitle>
+                            <UserX className="h-4 w-4 text-red-600" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{snapshots?.inactive || 0}</div>
+                        </CardContent>
+                    </Card>
+                </div>
+
                 <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                     <DataTable columns={columns} data={suppliers} />
                 </div>
