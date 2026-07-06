@@ -42,7 +42,7 @@ class SavingsController extends Controller
     public function show(Request $request, UserSavingsAccount $account)
     {
         $account->load(['user', 'savingsPlan', 'recurringDebits']);
-        
+
         $contributions = $account->contributions()
             ->orderBy('created_at', 'desc')
             ->paginate(20)
@@ -65,7 +65,7 @@ class SavingsController extends Controller
                 'total_deposited' => $totalDeposited,
                 'total_withdrawn' => $totalWithdrawn,
                 'current_balance' => $account->balance,
-            ]
+            ],
         ]);
     }
 }

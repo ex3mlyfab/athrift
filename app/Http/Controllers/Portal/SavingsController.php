@@ -136,7 +136,7 @@ class SavingsController extends Controller
 
         $debit->update([
             'amount' => $validated['amount'],
-            'status' => $validated['amount'] > 0 ? 'active' : 'paused'
+            'status' => $validated['amount'] > 0 ? 'active' : 'paused',
         ]);
 
         return redirect()->back()->with('success', 'Monthly commitment updated successfully.');
@@ -149,7 +149,7 @@ class SavingsController extends Controller
         }
 
         $account->load(['savingsPlan', 'recurringDebits']);
-        
+
         $contributions = $account->contributions()
             ->orderBy('created_at', 'desc')
             ->paginate(20)
@@ -172,7 +172,7 @@ class SavingsController extends Controller
                 'total_deposited' => $totalDeposited,
                 'total_withdrawn' => $totalWithdrawn,
                 'current_balance' => $account->balance,
-            ]
+            ],
         ]);
     }
 }

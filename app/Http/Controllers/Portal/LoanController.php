@@ -59,9 +59,8 @@ class LoanController extends Controller
         $validated = $request->validate([
             'loan_product_id' => ['required', 'exists:loan_products,id'],
             'tenure_months' => ['required', 'integer', 'min:1'],
-            'loan_type' => ['required', 'in:cash,itemized'],
-            'principal_amount' => ['required_if:loan_type,cash', 'nullable', 'numeric', 'min:1000'],
-            'items' => ['required_if:loan_type,itemized', 'array', 'min:1'],
+            'principal_amount' => ['nullable', 'numeric', 'min:1000'],
+            'items' => ['nullable', 'array'],
             'items.*.product_id' => ['required_with:items', 'exists:products,id'],
             'items.*.quantity' => ['required_with:items', 'integer', 'min:1'],
         ]);
@@ -71,7 +70,10 @@ class LoanController extends Controller
         $principalAmount = 0;
         $loanItems = [];
 
-        if ($validated['loan_type'] === 'itemized') {
+        if ($product->type === 'itemized') {
+            if (empty($validated['items'])) {
+                return back()->withErrors(['error' => 'Items are required for an itemized loan.']);
+            }
             foreach ($validated['items'] as $item) {
                 $catalogProduct = Product::findOrFail($item['product_id']);
                 $totalPrice = $catalogProduct->price * $item['quantity'];
@@ -85,6 +87,9 @@ class LoanController extends Controller
                 ];
             }
         } else {
+            if (empty($validated['principal_amount'])) {
+                return back()->withErrors(['error' => 'Principal amount is required for a cash loan.']);
+            }
             $principalAmount = $validated['principal_amount'];
         }
 
@@ -112,7 +117,7 @@ class LoanController extends Controller
             $loan = Loan::create([
                 'user_id' => $user->id,
                 'loan_product_id' => $product->id,
-                'loan_type' => $validated['loan_type'],
+                'loan_type' => $product->type,
                 'principal_amount' => $principalAmount,
                 'interest_rate' => $interestRate,
                 'tenure_months' => $validated['tenure_months'],
@@ -122,7 +127,7 @@ class LoanController extends Controller
                 'status' => 'pending',
             ]);
 
-            if ($validated['loan_type'] === 'itemized' && count($loanItems) > 0) {
+            if ($product->type === 'itemized' && count($loanItems) > 0) {
                 $loan->items()->createMany($loanItems);
             }
         });

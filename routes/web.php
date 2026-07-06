@@ -16,4 +16,13 @@ Route::middleware(['auth'])->group(function () {
     // Stock Levels
     Route::get('/commerce/stock', [StockLevelController::class, 'index'])->name('stock.index');
 
+    // Uploads
+    Route::prefix('uploads')->name('uploads.')->group(function () {
+        Route::get('tsca', [\App\Http\Controllers\Uploads\TscaUploadController::class, 'index'])->name('tsca.index');
+        Route::post('tsca', [\App\Http\Controllers\Uploads\TscaUploadController::class, 'store'])->name('tsca.store');
+        Route::get('tsca/template', [\App\Http\Controllers\Uploads\TscaUploadController::class, 'downloadTemplate'])->name('tsca.template');
+        Route::get('tsca/{tscaUpload}', [\App\Http\Controllers\Uploads\TscaUploadController::class, 'show'])->name('tsca.show');
+        Route::post('tsca/{tscaUpload}/approve', [\App\Http\Controllers\Uploads\TscaUploadController::class, 'approve'])->name('tsca.approve');
+    });
+
 });

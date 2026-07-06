@@ -12,6 +12,7 @@ interface LoanProduct {
     id: string;
     name: string;
     interest_rate: string;
+    type: string;
     max_tenure_months: number;
     max_amount: string | null;
 }
@@ -47,11 +48,13 @@ interface Props {
 export default function PortalLoansIndex({ products, catalogProducts, loans, eligibility }: Props) {
     const { data, setData, post, processing, errors, reset } = useForm({
         loan_product_id: '',
-        loan_type: 'cash',
         principal_amount: '',
         tenure_months: '1',
         items: [] as { product_id: string; quantity: number }[],
     });
+
+    const selectedProduct = products.find(p => p.id === data.loan_product_id);
+    const loanType = selectedProduct ? selectedProduct.type : 'cash';
 
     const formatCurrency = (amount: number | string) => {
         return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(Number(amount));
@@ -117,7 +120,15 @@ export default function PortalLoansIndex({ products, catalogProducts, loans, eli
                                 <form onSubmit={submit} className="space-y-4">
                                     <div className="space-y-2">
                                         <Label htmlFor="loan_product_id">Loan Product</Label>
-                                        <Select value={data.loan_product_id} onValueChange={v => setData('loan_product_id', v)} disabled={!eligibility.is_eligible}>
+                                        <Select value={data.loan_product_id} onValueChange={v => {
+                                            const p = products.find(prod => prod.id === v);
+                                            setData(data => ({
+                                                ...data,
+                                                loan_product_id: v,
+                                                principal_amount: '',
+                                                items: p && p.type === 'itemized' ? [{ product_id: '', quantity: 1 }] : []
+                                            }));
+                                        }} disabled={!eligibility.is_eligible}>
                                             <SelectTrigger>
                                                 <SelectValue placeholder="Select a product" />
                                             </SelectTrigger>
@@ -132,28 +143,7 @@ export default function PortalLoansIndex({ products, catalogProducts, loans, eli
                                         <InputError message={errors.loan_product_id} />
                                     </div>
 
-                                    <div className="space-y-2">
-                                        <Label htmlFor="loan_type">Loan Type</Label>
-                                        <Select value={data.loan_type} onValueChange={v => {
-                                            setData(data => ({
-                                                ...data,
-                                                loan_type: v,
-                                                principal_amount: '',
-                                                items: v === 'itemized' ? [{ product_id: '', quantity: 1 }] : []
-                                            }));
-                                        }} disabled={!eligibility.is_eligible}>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select type" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="cash">Cash Loan</SelectItem>
-                                                <SelectItem value="itemized">Goods / Services Loan</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        <InputError message={errors.loan_type} />
-                                    </div>
-
-                                    {data.loan_type === 'cash' && (
+                                    {loanType === 'cash' && (
                                         <div className="space-y-2">
                                             <Label htmlFor="principal_amount">Amount (NGN)</Label>
                                             <Input
@@ -168,7 +158,7 @@ export default function PortalLoansIndex({ products, catalogProducts, loans, eli
                                         </div>
                                     )}
 
-                                    {data.loan_type === 'itemized' && (
+                                    {loanType === 'itemized' && (
                                         <div className="space-y-4 border p-4 rounded-lg bg-gray-50">
                                             <Label>Select Goods / Services</Label>
                                             {data.items.map((item, index) => (

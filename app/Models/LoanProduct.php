@@ -14,6 +14,7 @@ class LoanProduct extends Model
 
     protected $fillable = [
         'name',
+        'type',
         'interest_rate',
         'max_tenure_months',
         'max_amount',

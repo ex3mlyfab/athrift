@@ -141,6 +141,7 @@ class LoanController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'type' => ['required', 'string', 'in:cash,itemized'],
             'interest_rate' => ['required', 'numeric', 'min:0'],
             'max_tenure_months' => ['required', 'integer', 'min:1'],
             'max_amount' => ['nullable', 'numeric', 'min:0'],

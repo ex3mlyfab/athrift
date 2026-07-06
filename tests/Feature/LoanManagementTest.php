@@ -51,6 +51,7 @@ beforeEach(function () {
 it('allows admin to create loan products', function () {
     $response = $this->actingAs($this->admin, 'admin')->post('/admin/loans/products', [
         'name' => 'Business Loan',
+        'type' => 'cash',
         'interest_rate' => '5.50',
         'max_tenure_months' => 12,
         'max_amount' => 500000,
@@ -59,6 +60,7 @@ it('allows admin to create loan products', function () {
     $response->assertSessionHasNoErrors();
     $this->assertDatabaseHas('loan_products', [
         'name' => 'Business Loan',
+        'type' => 'cash',
         'interest_rate' => 5.50,
         'max_tenure_months' => 12,
         'max_amount' => 500000,
@@ -72,7 +74,6 @@ it('prevents member from applying if they have no savings', function () {
         'loan_product_id' => $product->id,
         'principal_amount' => 10000,
         'tenure_months' => 6,
-        'loan_type' => 'cash',
     ]);
 
     $response->assertSessionHasErrors(['error']);
@@ -103,7 +104,6 @@ it('allows member to apply for loan within 200% savings limit', function () {
         'loan_product_id' => $product->id,
         'principal_amount' => 80000, // Valid
         'tenure_months' => 6,
-        'loan_type' => 'cash',
     ]);
 
     $response->assertSessionHasNoErrors();

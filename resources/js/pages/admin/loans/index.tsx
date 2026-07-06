@@ -21,6 +21,7 @@ interface LoanProduct {
     id: string;
     name: string;
     interest_rate: string;
+    type: string;
     max_tenure_months: number;
     max_amount: string | null;
 }
@@ -56,6 +57,7 @@ interface Props {
 export default function AdminLoansIndex({ products, loans, stats, filters = {} }: Props) {
     const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
+        type: 'cash',
         interest_rate: '0',
         max_tenure_months: '12',
         max_amount: '',
@@ -121,6 +123,11 @@ export default function AdminLoansIndex({ products, loans, stats, filters = {} }
 
     const productColumns = useMemo(() => [
         { accessorKey: 'name', header: 'Product Name' },
+        { 
+            accessorKey: 'type', 
+            header: 'Type',
+            cell: ({ row }: any) => <span className="capitalize">{row.original.type}</span>
+        },
         { accessorKey: 'interest_rate', header: 'Interest Rate (%)' },
         { accessorKey: 'max_tenure_months', header: 'Max Tenure (Months)' },
         { 
@@ -275,6 +282,20 @@ export default function AdminLoansIndex({ products, loans, stats, filters = {} }
                                 className="focus:ring-emerald-500"
                             />
                             <InputError message={errors.name} />
+                        </div>
+
+                        <div className="space-y-1">
+                            <Label htmlFor="type">Product Type</Label>
+                            <select
+                                id="type"
+                                value={data.type}
+                                onChange={e => setData('type', e.target.value)}
+                                className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm ring-offset-white file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                <option value="cash">Cash Loan</option>
+                                <option value="itemized">Goods / Services (Itemized)</option>
+                            </select>
+                            <InputError message={errors.type} />
                         </div>
                         
                         <div className="space-y-1">

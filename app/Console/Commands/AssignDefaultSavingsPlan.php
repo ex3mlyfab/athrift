@@ -19,8 +19,9 @@ class AssignDefaultSavingsPlan extends Command
     {
         $defaultPlan = SavingsPlan::where('is_default', true)->first();
 
-        if (!$defaultPlan) {
+        if (! $defaultPlan) {
             $this->error('No default savings plan found.');
+
             return;
         }
 

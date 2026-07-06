@@ -4,6 +4,7 @@ namespace App\Actions\Fortify;
 
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
+use App\Models\SavingsPlan;
 use App\Models\User;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
@@ -34,7 +35,7 @@ class CreateNewUser implements CreatesNewUsers
             'password' => $input['password'],
         ]);
 
-        $defaultPlan = \App\Models\SavingsPlan::where('is_default', true)->first();
+        $defaultPlan = SavingsPlan::where('is_default', true)->first();
         if ($defaultPlan) {
             $account = $user->savingsAccounts()->create([
                 'savings_plan_id' => $defaultPlan->id,

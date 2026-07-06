@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\SavingsPlan;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -79,7 +80,7 @@ class MemberController extends Controller
             'kyc_status' => 'pending',
         ]);
 
-        $defaultPlan = \App\Models\SavingsPlan::where('is_default', true)->first();
+        $defaultPlan = SavingsPlan::where('is_default', true)->first();
         if ($defaultPlan) {
             $account = $user->savingsAccounts()->create([
                 'savings_plan_id' => $defaultPlan->id,
@@ -160,7 +161,7 @@ class MemberController extends Controller
             ]);
 
             $commitment = $commitmentIndex !== false ? (float) trim($row[$commitmentIndex] ?? '0') : 0;
-            $defaultPlan = \App\Models\SavingsPlan::where('is_default', true)->first();
+            $defaultPlan = SavingsPlan::where('is_default', true)->first();
             if ($defaultPlan) {
                 $account = $user->savingsAccounts()->create([
                     'savings_plan_id' => $defaultPlan->id,
@@ -190,7 +191,7 @@ class MemberController extends Controller
         $member->load([
             'profile',
             'loans.product',
-            'savingsAccounts.savingsPlan'
+            'savingsAccounts.savingsPlan',
         ]);
 
         return Inertia::render('admin/members/show', [
