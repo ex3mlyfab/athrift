@@ -15,7 +15,13 @@ class TscaUploadTest extends TestCase
 
     public function test_can_upload_and_process_tsca_file()
     {
-        $admin = User::factory()->create(['type' => 'admin']);
+        $this->seed(\Database\Seeders\RbacSeeder::class);
+        $admin = User::where('email', 'admin@athrift.local')->first();
+        if (!$admin) {
+            $admin = User::factory()->create(['type' => 'admin']);
+        }
+
+
         SavingsPlan::create([
             'name' => 'Default Plan',
             'type' => 'regular',
@@ -27,7 +33,7 @@ class TscaUploadTest extends TestCase
             "ippis_no,name,amount\n12345,John Doe,5000\n67890,Jane Smith,7000"
         );
 
-        $response = $this->actingAs($admin)->post(route('uploads.tsca.store'), [
+        $response = $this->actingAs($admin, 'admin')->post(route('admin.uploads.tsca.store'), [
             'month' => 'January',
             'year' => 2026,
             'file' => $file,
@@ -49,8 +55,7 @@ class TscaUploadTest extends TestCase
 
         $upload = \App\Models\TscaUpload::first();
 
-        // Test Approval
-        $this->actingAs($admin)->post(route('uploads.tsca.approve', $upload->id));
+        $this->actingAs($admin, 'admin')->post(route('admin.uploads.tsca.approve', $upload->id));
 
         $this->assertDatabaseHas('tsca_uploads', [
             'id' => $upload->id,

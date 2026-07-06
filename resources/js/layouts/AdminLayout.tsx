@@ -61,8 +61,10 @@ const NAV_MENU = [
     {
         label: 'Savings Core',
         icon: PiggyBank,
-        url: '/admin/savings',
-        permission: 'savings.plans.view',
+        submenu: [
+            { label: 'Overview', url: '/admin/savings', permission: 'savings.plans.view' },
+            { label: 'TSCA Uploads', url: '/admin/uploads/tsca', permission: 'uploads.tsca.manage' },
+        ],
     },
     {
         label: 'Commerce',

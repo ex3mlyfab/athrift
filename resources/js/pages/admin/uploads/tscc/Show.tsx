@@ -1,25 +1,27 @@
 import React from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
+import { approve as approveRoute, index } from '@/routes/admin/uploads/tscc';
+import AdminLayout from '@/layouts/AdminLayout';
 
 export default function Show({ upload, rows }: { upload: any, rows: any }) {
     const { post, processing } = useForm();
 
     const approve = () => {
         if (confirm('Are you sure you want to approve this upload? This will process all pending rows and update member contributions.')) {
-            post(route('uploads.tsca.approve', upload.id));
+            post(approveRoute({ tsccUpload: upload.id }).url);
         }
     };
 
     return (
         <div className="py-12">
-            <Head title={`TSCA Upload Details - ${upload.month} ${upload.year}`} />
+            <Head title={`TSCC Upload Details - ${upload.month} ${upload.year}`} />
             <div className="max-w-7xl mx-auto sm:px-6 lg:px-8">
                 <div className="bg-white shadow-sm sm:rounded-lg">
                     <div className="p-6 bg-white border-b border-gray-200">
                         <div className="flex justify-between items-center mb-6">
                             <div>
                                 <h2 className="text-2xl font-semibold text-gray-800">
-                                    TSCA Upload Details - {upload.month} {upload.year}
+                                    TSCC Upload Details - {upload.month} {upload.year}
                                 </h2>
                                 <p className="text-sm text-gray-500 mt-1">
                                     Status: <span className="font-semibold">{upload.status}</span> | 
@@ -28,7 +30,7 @@ export default function Show({ upload, rows }: { upload: any, rows: any }) {
                             </div>
                             <div className="flex space-x-4">
                                 <Link
-                                    href={route('uploads.tsca.index')}
+                                    href={index().url}
                                     className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
                                 >
                                     Back to List
@@ -104,3 +106,9 @@ export default function Show({ upload, rows }: { upload: any, rows: any }) {
         </div>
     );
 }
+
+Show.layout = (page: any) => (
+    <AdminLayout title="TSCC Upload Details">
+        {page}
+    </AdminLayout>
+);

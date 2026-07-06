@@ -62,6 +62,9 @@ final class RbacSeeder extends Seeder
             'audit.view' => 'View Audit Logs',
             'audit.export' => 'Export Audit Logs',
         ],
+        'uploads' => [
+            'uploads.tsca.manage' => 'Manage TSCA Uploads',
+        ],
         'commerce' => [
             'commerce.sales.view' => 'View Sales',
             'commerce.sales.process' => 'Process Sales',
@@ -121,7 +124,7 @@ final class RbacSeeder extends Seeder
                 'accounting.petty-cash.view', 'accounting.petty-cash.manage', 'accounting.journals.view',
                 'accounting.journals.manage', 'accounting.bills.view', 'accounting.bills.manage',
                 'commerce.sales.view', 'commerce.sales.process', 'commerce.inventory.manage',
-                'commerce.catalog.manage',
+                'commerce.catalog.manage', 'uploads.tsca.manage',
             ],
         ],
         'loan_officer' => [
@@ -204,7 +207,8 @@ final class RbacSeeder extends Seeder
         // 3. Seed the initial Super Admin user (if no admin exists).
         if (! User::where('type', 'admin')->exists()) {
             $superAdmin = User::create([
-                'name' => 'Super Administrator',
+                'first_name' => 'Super',
+                'last_name' => 'Administrator',
                 'email' => env('SUPER_ADMIN_EMAIL', 'admin@athrift.local'),
                 'password' => Hash::make(env('SUPER_ADMIN_PASSWORD', 'Admin@12345!')),
                 'type' => 'admin',

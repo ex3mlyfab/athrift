@@ -23,7 +23,7 @@ class TscaUploadController extends Controller
             ->latest()
             ->paginate(15);
 
-        return Inertia::render('Uploads/TscaUpload/Index', [
+        return Inertia::render('admin/uploads/tsca/Index', [
             'uploads' => $uploads
         ]);
     }
@@ -33,7 +33,7 @@ class TscaUploadController extends Controller
         $tscaUpload->load('uploader', 'approver');
         $rows = $tscaUpload->rows()->paginate(50);
 
-        return Inertia::render('Uploads/TscaUpload/Show', [
+        return Inertia::render('admin/uploads/tsca/Show', [
             'upload' => $tscaUpload,
             'rows' => $rows,
         ]);
@@ -82,7 +82,7 @@ class TscaUploadController extends Controller
             TscaUploadRow::insert($rowsToInsert);
         }
 
-        return redirect()->route('uploads.tsca.show', $upload->id)->with('success', 'File uploaded and data extracted. Please review and approve.');
+        return redirect()->route('admin.uploads.tsca.show', $upload->id)->with('success', 'File uploaded and data extracted. Please review and approve.');
     }
 
     public function approve(TscaUpload $tscaUpload)
@@ -104,7 +104,7 @@ class TscaUploadController extends Controller
     public function downloadTemplate()
     {
         return response()->streamDownload(function () {
-            $writer = SimpleExcelWriter::stream('php://output', 'csv');
+            $writer = SimpleExcelWriter::create('php://output', 'csv');
             $writer->addRow([
                 'ippis_no' => '123456',
                 'name' => 'John Doe',
