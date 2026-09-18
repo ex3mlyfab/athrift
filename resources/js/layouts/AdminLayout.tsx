@@ -64,6 +64,7 @@ const NAV_MENU = [
         submenu: [
             { label: 'Overview', url: '/admin/savings', permission: 'savings.plans.view' },
             { label: 'TSCA Uploads', url: '/admin/uploads/tsca', permission: 'uploads.tsca.manage' },
+            { label: 'TSCC Uploads', url: '/admin/uploads/tscc', permission: 'uploads.tscc.manage' },
         ],
     },
     {

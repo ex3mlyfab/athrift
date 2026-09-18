@@ -23,6 +23,8 @@ use App\Http\Controllers\Admin\ReportingController;
 use App\Http\Controllers\Admin\SavingsController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Commerce\GoodsReceivedNoteController;
+use App\Http\Controllers\Uploads\TscaUploadController;
+use App\Http\Controllers\Uploads\TsccUploadController;
 use App\Http\Middleware\AdminGuard;
 use App\Http\Middleware\AuditRequest;
 use Illuminate\Support\Facades\Route;
@@ -204,18 +206,22 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                     ->middleware('can:loans.disburse');
             });
             // Uploads Module
-            Route::prefix('uploads')->name('uploads.')->middleware('can:uploads.tsca.manage')->group(function (): void {
-                Route::get('tsca', [\App\Http\Controllers\Uploads\TscaUploadController::class, 'index'])->name('tsca.index');
-                Route::post('tsca', [\App\Http\Controllers\Uploads\TscaUploadController::class, 'store'])->name('tsca.store');
-                Route::get('tsca/template', [\App\Http\Controllers\Uploads\TscaUploadController::class, 'downloadTemplate'])->name('tsca.template');
-                Route::get('tsca/{tscaUpload}', [\App\Http\Controllers\Uploads\TscaUploadController::class, 'show'])->name('tsca.show');
-                Route::post('tsca/{tscaUpload}/approve', [\App\Http\Controllers\Uploads\TscaUploadController::class, 'approve'])->name('tsca.approve');
+            Route::prefix('uploads')->name('uploads.')->group(function (): void {
+                Route::middleware('can:uploads.tsca.manage')->group(function (): void {
+                    Route::get('tsca', [TscaUploadController::class, 'index'])->name('tsca.index');
+                    Route::post('tsca', [TscaUploadController::class, 'store'])->name('tsca.store');
+                    Route::get('tsca/template', [TscaUploadController::class, 'downloadTemplate'])->name('tsca.template');
+                    Route::get('tsca/{tscaUpload}', [TscaUploadController::class, 'show'])->name('tsca.show');
+                    Route::post('tsca/{tscaUpload}/approve', [TscaUploadController::class, 'approve'])->name('tsca.approve');
+                });
 
-                Route::get('tscc', [\App\Http\Controllers\Uploads\TsccUploadController::class, 'index'])->name('tscc.index');
-                Route::post('tscc', [\App\Http\Controllers\Uploads\TsccUploadController::class, 'store'])->name('tscc.store');
-                Route::get('tscc/template', [\App\Http\Controllers\Uploads\TsccUploadController::class, 'downloadTemplate'])->name('tscc.template');
-                Route::get('tscc/{tsccUpload}', [\App\Http\Controllers\Uploads\TsccUploadController::class, 'show'])->name('tscc.show');
-                Route::post('tscc/{tsccUpload}/approve', [\App\Http\Controllers\Uploads\TsccUploadController::class, 'approve'])->name('tscc.approve');
+                Route::middleware('can:uploads.tscc.manage')->group(function (): void {
+                    Route::get('tscc', [TsccUploadController::class, 'index'])->name('tscc.index');
+                    Route::post('tscc', [TsccUploadController::class, 'store'])->name('tscc.store');
+                    Route::get('tscc/template', [TsccUploadController::class, 'downloadTemplate'])->name('tscc.template');
+                    Route::get('tscc/{tsccUpload}', [TsccUploadController::class, 'show'])->name('tscc.show');
+                    Route::post('tscc/{tsccUpload}/approve', [TsccUploadController::class, 'approve'])->name('tscc.approve');
+                });
             });
         });
 });

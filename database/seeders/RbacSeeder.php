@@ -64,6 +64,7 @@ final class RbacSeeder extends Seeder
         ],
         'uploads' => [
             'uploads.tsca.manage' => 'Manage TSCA Uploads',
+            'uploads.tscc.manage' => 'Manage TSCC Uploads',
         ],
         'commerce' => [
             'commerce.sales.view' => 'View Sales',
@@ -124,7 +125,7 @@ final class RbacSeeder extends Seeder
                 'accounting.petty-cash.view', 'accounting.petty-cash.manage', 'accounting.journals.view',
                 'accounting.journals.manage', 'accounting.bills.view', 'accounting.bills.manage',
                 'commerce.sales.view', 'commerce.sales.process', 'commerce.inventory.manage',
-                'commerce.catalog.manage', 'uploads.tsca.manage',
+                'commerce.catalog.manage', 'uploads.tsca.manage', 'uploads.tscc.manage',
             ],
         ],
         'loan_officer' => [
