@@ -1,6 +1,15 @@
+import { Head, Link } from '@inertiajs/react';
+import {
+    Activity,
+    AlertTriangle,
+    CreditCard,
+    Landmark,
+    TrendingUp,
+    Users,
+    Wallet,
+} from 'lucide-react';
+import DashboardLineChart from '@/components/DashboardLineChart';
 import AdminLayout from '@/layouts/AdminLayout';
-import { Head } from '@inertiajs/react';
-import { Activity, AlertTriangle, CreditCard, TrendingUp, Users } from 'lucide-react';
 
 /**
  * Admin Dashboard — Precision Fiscal Design System
@@ -21,6 +30,23 @@ interface DashboardProps {
         active_loans: number;
         overdue_repayments: number;
         revenue_over_time: { name: string; revenue: number }[];
+        total_savings: string;
+        loans_outstanding: string;
+        cash_position: string;
+        income_month: string;
+        income_ytd: string;
+        pending_approvals: {
+            loans: number;
+            kyc: number;
+            grns: number;
+            orders: number;
+        };
+        recent_activity: {
+            id: string;
+            action: string;
+            actor: string;
+            occurred_at: string | null;
+        }[];
     };
 }
 
@@ -34,14 +60,25 @@ interface MetricCardProps {
     mono?: boolean;
 }
 
-const ACCENT_STYLES: Record<MetricCardProps['accent'], { icon: string; badge: string }> = {
+const ACCENT_STYLES: Record<
+    MetricCardProps['accent'],
+    { icon: string; badge: string }
+> = {
     green: { icon: 'rgba(16,185,129,0.12)', badge: '#10b981' },
     blue: { icon: 'rgba(73,75,214,0.12)', badge: '#494bd6' },
     amber: { icon: 'rgba(245,158,11,0.12)', badge: '#f59e0b' },
     red: { icon: 'rgba(186,26,26,0.12)', badge: '#ba1a1a' },
 };
 
-function MetricCard({ title, value, change, changePositive, icon: Icon, accent, mono = false }: MetricCardProps) {
+function MetricCard({
+    title,
+    value,
+    change,
+    changePositive,
+    icon: Icon,
+    accent,
+    mono = false,
+}: MetricCardProps) {
     const styles = ACCENT_STYLES[accent];
 
     return (
@@ -58,12 +95,18 @@ function MetricCard({ title, value, change, changePositive, icon: Icon, accent, 
             </div>
             <p
                 className="metric-card__value"
-                style={{ fontFamily: mono ? "'JetBrains Mono', monospace" : undefined }}
+                style={{
+                    fontFamily: mono
+                        ? "'JetBrains Mono', monospace"
+                        : undefined,
+                }}
             >
                 {value}
             </p>
             {change && (
-                <p className={`metric-card__change ${changePositive ? 'metric-card__change--up' : 'metric-card__change--down'}`}>
+                <p
+                    className={`metric-card__change ${changePositive ? 'metric-card__change--up' : 'metric-card__change--down'}`}
+                >
                     <TrendingUp size={12} aria-hidden="true" />
                     {change}
                 </p>
@@ -72,13 +115,72 @@ function MetricCard({ title, value, change, changePositive, icon: Icon, accent, 
     );
 }
 
-import DashboardLineChart from '@/components/DashboardLineChart';
+const naira = (value: string): string =>
+    `₦${Number(value).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const formatAction = (action: string): string =>
+    action
+        .split('.')
+        .map(
+            (part) =>
+                part.charAt(0).toUpperCase() +
+                part.slice(1).replaceAll('_', ' '),
+        )
+        .join(' · ');
+
+const APPROVAL_TONES: Record<
+    'amber' | 'blue' | 'red',
+    { chip: string; value: string }
+> = {
+    amber: {
+        chip: 'bg-amber-50 text-amber-700 border-amber-200',
+        value: 'text-amber-800',
+    },
+    blue: {
+        chip: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        value: 'text-indigo-800',
+    },
+    red: {
+        chip: 'bg-rose-50 text-rose-700 border-rose-200',
+        value: 'text-rose-800',
+    },
+};
+
+function ApprovalTile({
+    label,
+    count,
+    href,
+    tone,
+}: {
+    label: string;
+    count: number;
+    href: string;
+    tone: 'amber' | 'blue' | 'red';
+}) {
+    const styles = APPROVAL_TONES[tone];
+
+    return (
+        <Link
+            href={href}
+            className={`flex flex-col gap-1 rounded-lg border p-3 transition hover:shadow-sm focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none ${styles.chip}`}
+        >
+            <span className="text-2xl font-bold">{count}</span>
+            <span className="text-xs font-semibold">{label}</span>
+        </Link>
+    );
+}
 
 export default function AdminDashboard({ admin, metrics }: DashboardProps) {
     const greeting = () => {
         const h = new Date().getHours();
-        if (h < 12) return 'Good morning';
-        if (h < 17) return 'Good afternoon';
+
+        if (h < 12) {
+            return 'Good morning';
+        }
+
+        if (h < 17) {
+            return 'Good afternoon';
+        }
 
         return 'Good evening';
     };
@@ -99,7 +201,9 @@ export default function AdminDashboard({ admin, metrics }: DashboardProps) {
                 </div>
                 <div className="page-header__badges">
                     {admin.roles.map((role) => (
-                        <span key={role} className="role-badge">{role}</span>
+                        <span key={role} className="role-badge">
+                            {role}
+                        </span>
                     ))}
                 </div>
             </div>
@@ -133,8 +237,113 @@ export default function AdminDashboard({ admin, metrics }: DashboardProps) {
                 />
             </div>
 
+            {/* Ledger position */}
+            <div className="metrics-grid">
+                <MetricCard
+                    title="Savings Control"
+                    value={naira(metrics.total_savings)}
+                    icon={Landmark}
+                    accent="green"
+                    mono
+                />
+                <MetricCard
+                    title="Loans Outstanding"
+                    value={naira(metrics.loans_outstanding)}
+                    icon={Activity}
+                    accent="amber"
+                    mono
+                />
+                <MetricCard
+                    title="Cash Position"
+                    value={naira(metrics.cash_position)}
+                    icon={Wallet}
+                    accent="blue"
+                    mono
+                />
+                <MetricCard
+                    title="Income This Month"
+                    value={metrics.income_month}
+                    icon={TrendingUp}
+                    accent="green"
+                    mono
+                />
+            </div>
+
             {/* Content area */}
             <DashboardLineChart data={metrics.revenue_over_time} />
+
+            <div className="mt-7 grid gap-5 lg:grid-cols-2">
+                <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h3 className="text-base font-semibold text-slate-900">
+                        Pending approvals
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-500">
+                        Items waiting on a staff decision.
+                    </p>
+                    <div className="mt-4 grid grid-cols-2 gap-3">
+                        <ApprovalTile
+                            label="Loan applications"
+                            count={metrics.pending_approvals.loans}
+                            href="/admin/loans"
+                            tone="amber"
+                        />
+                        <ApprovalTile
+                            label="KYC submissions"
+                            count={metrics.pending_approvals.kyc}
+                            href="/admin/members"
+                            tone="blue"
+                        />
+                        <ApprovalTile
+                            label="GRNs to confirm"
+                            count={metrics.pending_approvals.grns}
+                            href="/admin/commerce/grn"
+                            tone="amber"
+                        />
+                        <ApprovalTile
+                            label="Unpaid orders"
+                            count={metrics.pending_approvals.orders}
+                            href="/admin/commerce/orders"
+                            tone="red"
+                        />
+                    </div>
+                </section>
+
+                <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h3 className="text-base font-semibold text-slate-900">
+                        Recent activity
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-500">
+                        Last ten audited actions.
+                    </p>
+                    <ul className="mt-3 divide-y divide-slate-100">
+                        {metrics.recent_activity.map((entry) => (
+                            <li
+                                key={entry.id}
+                                className="flex items-center justify-between gap-3 py-2 text-sm"
+                            >
+                                <span className="font-medium text-slate-700">
+                                    {formatAction(entry.action)}
+                                </span>
+                                <span className="flex items-center gap-2 text-xs text-slate-500">
+                                    <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold tracking-wide uppercase">
+                                        {entry.actor}
+                                    </span>
+                                    {entry.occurred_at
+                                        ? new Date(
+                                              entry.occurred_at,
+                                          ).toLocaleString('en-NG')
+                                        : '—'}
+                                </span>
+                            </li>
+                        ))}
+                        {metrics.recent_activity.length === 0 && (
+                            <li className="py-6 text-center text-sm text-slate-500">
+                                No activity recorded yet.
+                            </li>
+                        )}
+                    </ul>
+                </section>
+            </div>
 
             <style>{`
                 .page-header {
@@ -291,9 +500,6 @@ export default function AdminDashboard({ admin, metrics }: DashboardProps) {
     );
 }
 
-
 AdminDashboard.layout = (page: any) => (
-    <AdminLayout title="Dashboard">
-        {page}
-    </AdminLayout>
+    <AdminLayout title="Dashboard">{page}</AdminLayout>
 );

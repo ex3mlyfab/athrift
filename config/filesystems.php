@@ -47,6 +47,18 @@ return [
             'report' => false,
         ],
 
+        /*
+         * KYC identity documents. Private by design: no URL, no "serve",
+         * so the only way out is the capability-gated admin download route.
+         */
+        'kyc' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/kyc'),
+            'visibility' => 'private',
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

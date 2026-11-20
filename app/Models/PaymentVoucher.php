@@ -18,6 +18,7 @@ class PaymentVoucher extends Model
         'amount',
         'currency',
         'description',
+        'expense_purpose',
         'status',
         'prepared_by',
         'approved_by',

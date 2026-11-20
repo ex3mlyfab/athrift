@@ -7,7 +7,9 @@ use App\Models\SavingsPlan;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MemberController extends Controller
 {
@@ -194,9 +196,45 @@ class MemberController extends Controller
             'savingsAccounts.savingsPlan',
         ]);
 
+        $profile = $member->profile;
+
+        // Paths never leave the server; the admin gets gated download routes.
+        $profile?->makeHidden([
+            'identification_document_path',
+            'guarantors_document_path',
+        ]);
+
         return Inertia::render('admin/members/show', [
             'member' => $member,
+            'documents' => [
+                'identification' => $profile?->identification_document_path
+                    ? route('admin.members.documents.show', ['member' => $member, 'type' => 'identification'])
+                    : null,
+                'guarantors' => $profile?->guarantors_document_path
+                    ? route('admin.members.documents.show', ['member' => $member, 'type' => 'guarantors'])
+                    : null,
+            ],
         ]);
+    }
+
+    /**
+     * Stream a KYC document from the private disk.
+     */
+    public function document(User $member, string $type): StreamedResponse
+    {
+        $profile = $member->profile;
+
+        $path = match ($type) {
+            'identification' => $profile?->identification_document_path,
+            'guarantors' => $profile?->guarantors_document_path,
+            default => null,
+        };
+
+        if (! $path || ! Storage::disk('kyc')->exists($path)) {
+            abort(404);
+        }
+
+        return Storage::disk('kyc')->download($path);
     }
 
     public function verifyKyc(Request $request, User $member)

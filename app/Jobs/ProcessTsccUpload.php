@@ -2,16 +2,17 @@
 
 namespace App\Jobs;
 
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\DB;
-use App\Models\TsccUpload;
-use App\Models\User;
 use App\Models\Loan;
 use App\Models\LoanProduct;
 use App\Models\LoanRepayment;
-use Illuminate\Support\Str;
+use App\Models\TsccUpload;
+use App\Models\User;
+use App\Services\UploadMemberResolver;
+use DomainException;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class ProcessTsccUpload implements ShouldQueue
 {
@@ -23,6 +24,10 @@ class ProcessTsccUpload implements ShouldQueue
 
     public function handle(): void
     {
+        if ($this->upload->status === 'completed') {
+            return;
+        }
+
         $this->upload->update(['status' => 'processing']);
 
         $specialLoanProduct = LoanProduct::firstOrCreate(
@@ -36,97 +41,98 @@ class ProcessTsccUpload implements ShouldQueue
             ]
         );
 
+        $members = app(UploadMemberResolver::class);
+
         $rows = $this->upload->rows()->where('status', 'pending')->get();
 
         foreach ($rows as $row) {
             try {
-                DB::transaction(function () use ($row, $specialLoanProduct) {
-                    $user = User::where('ippis_no', $row->ippis_no)->first();
-                    $isNewUser = false;
+                DB::transaction(function () use ($row, $specialLoanProduct, $members) {
+                    $amount = (float) $row->amount;
 
-                    if (! $user) {
-                        $names = explode(' ', $row->name);
-                        $firstName = $names[0] ?? '';
-                        $lastName = count($names) > 1 ? array_pop($names) : '';
-                        $middleName = count($names) > 1 ? implode(' ', array_slice($names, 1)) : null;
-
-                        $user = User::create([
-                            'id' => (string) str()->ulid(),
-                            'ippis_no' => $row->ippis_no,
-                            'first_name' => $firstName,
-                            'last_name' => $lastName,
-                            'middle_name' => $middleName,
-                            'email' => strtolower($row->ippis_no) . '@athrift.local',
-                            'password' => Hash::make('Master1234'),
-                            'type' => 'member',
-                            'status' => 'active',
-                            'requires_password_change' => true,
-                        ]);
-                        $isNewUser = true;
+                    if ($amount <= 0) {
+                        throw new DomainException('The row amount must be greater than zero.');
                     }
 
-                    $loan = null;
+                    $user = $members->resolve((string) $row->ippis_no, $row->name);
 
-                    if ($isNewUser) {
-                        // Create the special loan for the new user
-                        $loan = $user->loans()->create([
-                            'id' => (string) str()->ulid(),
-                            'loan_product_id' => $specialLoanProduct->id,
-                            'loan_type' => $specialLoanProduct->type,
-                            'principal_amount' => 0,
-                            'interest_rate' => 0,
-                            'tenure_months' => 1,
-                            'total_interest' => 0,
-                            'total_payable' => 0,
-                            'balance' => 0,
-                            'status' => 'active',
-                            'applied_at' => now(),
-                            'approved_at' => now(),
-                        ]);
-                    } else {
-                        // Look for loans on member profile matching the amount
-                        $loans = $user->loans()->where('status', 'active')->get();
-                        
-                        $loan = $loans->first(function ($l) use ($row) {
-                            $expectedRepayment = $l->tenure_months > 0 ? $l->total_payable / $l->tenure_months : 0;
-                            // Match within a small tolerance to handle floating point issues
-                            return abs($expectedRepayment - $row->amount) < 1.0;
-                        });
+                    $loan = $user->wasRecentlyCreated
+                        ? $this->createShellLoan($user, $specialLoanProduct)
+                        : $this->matchLoan($user, $amount);
 
-                        // Fallback if no specific amount match found but has active loans
-                        if (!$loan && $loans->isNotEmpty()) {
-                            $loan = $loans->first();
-                        }
+                    if ($loan === null) {
+                        throw new DomainException('No active loan matches this repayment.');
                     }
 
-                    if ($loan) {
-                        // Update repayment for the month
-                        LoanRepayment::create([
-                            'id' => (string) str()->ulid(),
-                            'loan_id' => $loan->id,
-                            'amount' => $row->amount,
-                            'principal_portion' => $row->amount,
-                            'interest_portion' => 0,
-                            'due_date' => now(),
-                            'status' => 'paid',
-                            'paid_at' => now(),
-                            'payment_method' => 'TSCC Upload',
-                        ]);
+                    $idempotencyKey = 'tscc:'.$this->upload->id.':'.$row->id;
 
-                        $loan->decrement('balance', $row->amount);
+                    if ($loan->repayments()->where('idempotency_key', $idempotencyKey)->exists()) {
                         $row->update(['status' => 'processed']);
-                    } else {
-                        throw new \Exception("Could not find or create a matching loan for repayment.");
+
+                        return;
                     }
+
+                    LoanRepayment::create([
+                        'id' => (string) str()->ulid(),
+                        'loan_id' => $loan->id,
+                        'amount' => $amount,
+                        'principal_portion' => $amount,
+                        'interest_portion' => 0,
+                        'due_date' => now(),
+                        'status' => 'paid',
+                        'paid_at' => now(),
+                        'payment_method' => 'TSCC Upload',
+                        'idempotency_key' => $idempotencyKey,
+                    ]);
+
+                    $loan->decrement('balance', $amount);
+
+                    $row->update(['status' => 'processed']);
                 });
-            } catch (\Exception $e) {
+            } catch (Throwable $e) {
                 $row->update([
                     'status' => 'failed',
-                    'error_message' => $e->getMessage()
+                    'error_message' => $e->getMessage(),
                 ]);
             }
         }
 
         $this->upload->update(['status' => 'completed']);
+    }
+
+    private function matchLoan(User $user, float $amount): ?Loan
+    {
+        $loans = $user->loans()->where('status', 'active')->get();
+
+        $matched = $loans->first(function (Loan $loan) use ($amount): bool {
+            if ($loan->tenure_months <= 0) {
+                return false;
+            }
+
+            $expectedRepayment = (float) $loan->total_payable / $loan->tenure_months;
+
+            // Uploaded amounts carry two decimals; allow sub-naira rounding drift.
+            return abs($expectedRepayment - $amount) < 1.0;
+        });
+
+        return $matched ?? $loans->first();
+    }
+
+    private function createShellLoan(User $user, LoanProduct $product): Loan
+    {
+        return $user->loans()->create([
+            'id' => (string) str()->ulid(),
+            'loan_product_id' => $product->id,
+            'loan_type' => $product->type,
+            'principal_amount' => 0,
+            'interest_rate' => 0,
+            'tenure_months' => 1,
+            'total_interest' => 0,
+            'total_payable' => 0,
+            'balance' => 0,
+            'status' => 'active',
+            'applied_at' => now(),
+            'approved_at' => now(),
+        ]);
     }
 }

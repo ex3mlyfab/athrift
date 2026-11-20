@@ -38,7 +38,7 @@ class LoanApprovedNotification extends Notification
         return (new MailMessage)
             ->subject('Loan Application Approved')
             ->greeting('Hello '.$notifiable->name.',')
-            ->line('Your loan application for '.$this->loan->loanProduct->name.' has been approved.')
+            ->line('Your loan application for '.($this->loan->product?->name ?? 'a loan').' has been approved.')
             ->line('Approved Amount: NGN '.number_format($this->loan->principal_amount, 2))
             ->action('View Loan Details', route('portal.loans.show', $this->loan->id))
             ->line('Thank you for choosing our cooperative!');
@@ -49,7 +49,7 @@ class LoanApprovedNotification extends Notification
      */
     public function toTermii(object $notifiable): string
     {
-        return "Hello {$notifiable->name}, your loan application for {$this->loan->loanProduct->name} has been approved. Amount: NGN ".number_format($this->loan->principal_amount, 2);
+        return "Hello {$notifiable->name}, your loan application for ".($this->loan->product?->name ?? 'a loan').' has been approved. Amount: NGN '.number_format($this->loan->principal_amount, 2);
     }
 
     /**
@@ -61,7 +61,7 @@ class LoanApprovedNotification extends Notification
     {
         return [
             'loan_id' => $this->loan->id,
-            'message' => 'Your loan application for '.$this->loan->product->name.' has been approved.',
+            'message' => 'Your loan application for '.($this->loan->product?->name ?? 'a loan').' has been approved.',
         ];
     }
 }

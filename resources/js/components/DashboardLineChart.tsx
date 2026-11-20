@@ -1,4 +1,12 @@
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import {
+    LineChart,
+    Line,
+    XAxis,
+    YAxis,
+    CartesianGrid,
+    Tooltip,
+    ResponsiveContainer,
+} from 'recharts';
 
 interface ChartData {
     name: string;
@@ -15,24 +23,49 @@ export default function DashboardLineChart({ data }: DashboardLineChartProps) {
             <h3 className="chart-title">Revenue Over Time</h3>
             <div style={{ width: '100%', height: 300 }}>
                 <ResponsiveContainer>
-                    <LineChart data={data} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-                        <Line type="monotone" dataKey="revenue" stroke="#006c49" strokeWidth={2} activeDot={{ r: 8 }} />
-                        <CartesianGrid stroke="#ccc" strokeDasharray="5 5" vertical={false} />
-                        <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                        <YAxis 
-                            tick={{ fontSize: 12, fill: '#64748b' }} 
-                            axisLine={false} 
-                            tickLine={false} 
+                    <LineChart
+                        data={data}
+                        margin={{ top: 5, right: 20, bottom: 5, left: 0 }}
+                    >
+                        <Line
+                            type="monotone"
+                            dataKey="revenue"
+                            stroke="#006c49"
+                            strokeWidth={2}
+                            activeDot={{ r: 8 }}
+                        />
+                        <CartesianGrid
+                            stroke="#ccc"
+                            strokeDasharray="5 5"
+                            vertical={false}
+                        />
+                        <XAxis
+                            dataKey="name"
+                            tick={{ fontSize: 12, fill: '#64748b' }}
+                            axisLine={false}
+                            tickLine={false}
+                        />
+                        <YAxis
+                            tick={{ fontSize: 12, fill: '#64748b' }}
+                            axisLine={false}
+                            tickLine={false}
                             tickFormatter={(val) => `₦${val.toLocaleString()}`}
                         />
-                        <Tooltip 
-                            formatter={(value: number) => [`₦${value.toLocaleString()}`, 'Revenue']}
-                            contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                        <Tooltip
+                            formatter={(value) => [
+                                `₦${Number(value).toLocaleString()}`,
+                                'Revenue',
+                            ]}
+                            contentStyle={{
+                                borderRadius: '8px',
+                                border: 'none',
+                                boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
+                            }}
                         />
                     </LineChart>
                 </ResponsiveContainer>
             </div>
-            
+
             <style>{`
                 .chart-container {
                     background: #fff;

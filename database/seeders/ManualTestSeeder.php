@@ -11,6 +11,12 @@ class ManualTestSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->environment('production')) {
+            $this->command?->warn('ManualTestSeeder is disabled in production.');
+
+            return;
+        }
+
         $password = Hash::make('password');
 
         // Create a regular Admin

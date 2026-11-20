@@ -2,213 +2,223 @@
 
 namespace App\Services;
 
-use App\Models\Account;
+use App\Accounting\AccountMappingResolver;
+use App\Accounting\JournalLine;
+use App\Accounting\JournalPayload;
+use App\Accounting\LedgerService;
 use App\Models\GoodsReceivedNote;
-use App\Models\JournalEntry;
-use App\Models\LedgerLine;
+use App\Models\Invoice;
 use App\Models\PaymentVoucher;
 use App\Models\Sale;
-use Illuminate\Support\Str;
+use Athrift\Shared\Domain\Money;
+use InvalidArgumentException;
 
+/**
+ * Thin facade over LedgerService for existing callers.
+ *
+ * Each method maps a business event to a balanced, purpose-addressed posting
+ * with a deterministic idempotency key so duplicate triggers are no-ops.
+ */
 class AccountingService
 {
-    /**
-     * Get or create a default account by its code and type.
-     */
-    protected function getOrCreateAccount(string $code, string $name, string $type): Account
-    {
-        return Account::firstOrCreate(
-            ['code' => $code],
-            [
-                'name' => $name,
-                'type' => $type,
-                'is_active' => true,
-            ]
-        );
-    }
+    public function __construct(
+        private readonly LedgerService $ledger,
+        private readonly AccountMappingResolver $mappings,
+    ) {}
 
     /**
-     * Record the financial impact of a Goods Received Note.
-     * Debit Inventory Asset, Credit Accounts Payable.
+     * Debit inventory, credit supplier payables.
      */
     public function recordGRN(GoodsReceivedNote $grn): void
     {
-        $totalAmount = $grn->items->sum(function ($item) {
-            return $item->quantity * $item->unit_cost;
-        });
+        $total = $grn->items->sum(
+            fn ($item): float => (float) $item->quantity * (float) $item->unit_cost
+        );
 
-        if ($totalAmount <= 0) {
+        if ($total <= 0) {
             return;
         }
 
-        $inventoryAccount = $this->getOrCreateAccount('1200', 'Inventory Asset', 'asset');
-        $accountsPayable = $this->getOrCreateAccount('2100', 'Accounts Payable', 'liability');
+        $amount = Money::ofNaira($total)->toDecimal();
 
-        $journalEntry = JournalEntry::create([
-            'reference' => 'GRN-'.$grn->grn_number,
-            'description' => 'Goods received from supplier: '.$grn->supplier->name,
-            'transaction_date' => now(),
-            'status' => 'posted',
-            'created_by' => $grn->confirmed_by_id,
-            'posted_at' => now(),
-        ]);
-
-        // Debit Inventory
-        LedgerLine::create([
-            'journal_entry_id' => $journalEntry->id,
-            'account_id' => $inventoryAccount->id,
-            'type' => 'debit',
-            'amount' => $totalAmount,
-            'currency' => 'NGN', // Assuming NGN, could be dynamically fetched from settings
-            'reference_type' => GoodsReceivedNote::class,
-            'reference_id' => $grn->id,
-            'balance_after' => 0, // In a real system, you'd calculate this based on previous balance
-            'recorded_at' => now(),
-        ]);
-
-        // Credit Accounts Payable
-        LedgerLine::create([
-            'journal_entry_id' => $journalEntry->id,
-            'account_id' => $accountsPayable->id,
-            'type' => 'credit',
-            'amount' => $totalAmount,
-            'currency' => 'NGN',
-            'reference_type' => GoodsReceivedNote::class,
-            'reference_id' => $grn->id,
-            'balance_after' => 0,
-            'recorded_at' => now(),
-        ]);
+        $this->ledger->post(new JournalPayload(
+            date: now(),
+            memo: 'Goods received from supplier: '.$grn->supplier->name,
+            lines: [
+                JournalLine::debit('inventory', $amount, memo: 'GRN '.$grn->grn_number),
+                JournalLine::credit('payable.suppliers', $amount, memo: 'GRN '.$grn->grn_number),
+            ],
+            idempotencyKey: 'grn.received:'.$grn->id,
+            source: $grn,
+            actorId: $grn->confirmed_by_id,
+        ));
     }
 
     /**
-     * Record the financial impact of a Sale.
-     * Debit Cash/Receivables, Credit Sales Revenue.
-     * Debit COGS, Credit Inventory.
+     * Record sale revenue and, when known, the matching cost of goods sold.
      */
     public function recordSale(Sale $sale, float $totalCogs): void
     {
-        if ($sale->total_amount <= 0 && $totalCogs <= 0) {
-            return;
-        }
+        $actorId = auth('admin')->id() ?? auth()->id();
+        $total = (float) $sale->total_amount;
 
-        $cashAccount = $this->getOrCreateAccount('1000', 'Cash and Bank', 'asset');
-        $salesRevenueAccount = $this->getOrCreateAccount('4000', 'Sales Revenue', 'revenue');
-        $cogsAccount = $this->getOrCreateAccount('5000', 'Cost of Goods Sold', 'expense');
-        $inventoryAccount = $this->getOrCreateAccount('1200', 'Inventory Asset', 'asset');
+        if ($total > 0) {
+            $amount = Money::ofNaira($total)->toDecimal();
+            $delivery = min($total, max(0.0, (float) $sale->delivery_fee));
+            $goods = round($total - $delivery, 2);
 
-        $journalEntry = JournalEntry::create([
-            'reference' => 'SALE-'.Str::upper(Str::random(6)),
-            'description' => 'Sale to member ID: '.$sale->member_id,
-            'transaction_date' => now(),
-            'status' => 'posted',
-            'created_by' => auth()->id() ?? User::first()->id, // Ideally passed in or handled by auth
-            'posted_at' => now(),
-        ]);
+            $debitPurpose = match ($sale->sale_type) {
+                'LOAN' => 'loan.receivable',
+                'CREDIT' => 'receivable.members',
+                default => 'cash.bank',
+            };
 
-        if ($sale->total_amount > 0) {
-            // Debit Cash
-            LedgerLine::create([
-                'journal_entry_id' => $journalEntry->id,
-                'account_id' => $cashAccount->id,
-                'type' => 'debit',
-                'amount' => $sale->total_amount,
-                'currency' => 'NGN',
-                'reference_type' => Sale::class,
-                'reference_id' => $sale->id,
-                'balance_after' => 0,
-                'recorded_at' => now(),
-            ]);
+            $lines = [
+                JournalLine::debit($debitPurpose, $amount, $sale->member_id, 'Sale proceeds'),
+            ];
 
-            // Credit Sales Revenue
-            LedgerLine::create([
-                'journal_entry_id' => $journalEntry->id,
-                'account_id' => $salesRevenueAccount->id,
-                'type' => 'credit',
-                'amount' => $sale->total_amount,
-                'currency' => 'NGN',
-                'reference_type' => Sale::class,
-                'reference_id' => $sale->id,
-                'balance_after' => 0,
-                'recorded_at' => now(),
-            ]);
+            if ($goods > 0) {
+                $lines[] = JournalLine::credit('revenue.sales', Money::ofNaira($goods)->toDecimal(), $sale->member_id, 'Sale proceeds');
+            }
+
+            if ($delivery > 0) {
+                $lines[] = JournalLine::credit('revenue.delivery', Money::ofNaira($delivery)->toDecimal(), $sale->member_id, 'Delivery fee');
+            }
+
+            $this->ledger->post(new JournalPayload(
+                date: now(),
+                memo: 'Sale '.$sale->id,
+                lines: $lines,
+                idempotencyKey: 'sale:'.$sale->id,
+                source: $sale,
+                actorId: $actorId,
+            ));
         }
 
         if ($totalCogs > 0) {
-            // Debit COGS
-            LedgerLine::create([
-                'journal_entry_id' => $journalEntry->id,
-                'account_id' => $cogsAccount->id,
-                'type' => 'debit',
-                'amount' => $totalCogs,
-                'currency' => 'NGN',
-                'reference_type' => Sale::class,
-                'reference_id' => $sale->id,
-                'balance_after' => 0,
-                'recorded_at' => now(),
-            ]);
+            $cogs = Money::ofNaira($totalCogs)->toDecimal();
 
-            // Credit Inventory
-            LedgerLine::create([
-                'journal_entry_id' => $journalEntry->id,
-                'account_id' => $inventoryAccount->id,
-                'type' => 'credit',
-                'amount' => $totalCogs,
-                'currency' => 'NGN',
-                'reference_type' => Sale::class,
-                'reference_id' => $sale->id,
-                'balance_after' => 0,
-                'recorded_at' => now(),
-            ]);
+            $this->ledger->post(new JournalPayload(
+                date: now(),
+                memo: 'Cost of goods sold for sale '.$sale->id,
+                lines: [
+                    JournalLine::debit('expense.cogs', $cogs),
+                    JournalLine::credit('inventory', $cogs),
+                ],
+                idempotencyKey: 'sale:'.$sale->id.':cogs',
+                source: $sale,
+                actorId: $actorId,
+            ));
         }
     }
 
     /**
-     * Record the financial impact of a Payment Voucher.
-     * Debit Accounts Payable, Credit Asset (Bank/Cash).
+     * Reverse recognised revenue for a returned sale and restock its cost.
      */
-    public function recordPaymentVoucher(PaymentVoucher $voucher): void
+    public function recordSaleReturn(
+        Sale $sale,
+        float $amount,
+        float $cogsReturned = 0.0,
+        string $refundPurpose = 'cash.bank',
+        ?string $returnKey = null,
+    ): void {
+        if (! in_array($refundPurpose, ['cash.bank', 'receivable.members'], true)) {
+            throw new InvalidArgumentException('A sale return must refund cash or clear a member receivable.');
+        }
+
+        if ($sale->sale_type === 'CREDIT' && $refundPurpose !== 'receivable.members') {
+            throw new InvalidArgumentException('Credit sale returns must be applied against the member receivable.');
+        }
+
+        $actorId = auth('admin')->id() ?? auth()->id();
+        $key = 'sale.return:'.$sale->id.':'.($returnKey ?? 'full');
+        $memberId = $sale->member_id;
+
+        if ($amount > 0) {
+            $value = Money::ofNaira($amount)->toDecimal();
+
+            $this->ledger->post(new JournalPayload(
+                date: now(),
+                memo: 'Sale return for sale '.$sale->id,
+                lines: [
+                    JournalLine::debit('revenue.sales', $value, $memberId, 'Sale return'),
+                    JournalLine::credit($refundPurpose, $value, $memberId, 'Sale return'),
+                ],
+                idempotencyKey: $key,
+                source: $sale,
+                actorId: $actorId,
+            ));
+        }
+
+        if ($cogsReturned > 0) {
+            $cogs = Money::ofNaira($cogsReturned)->toDecimal();
+
+            $this->ledger->post(new JournalPayload(
+                date: now(),
+                memo: 'Inventory return for sale '.$sale->id,
+                lines: [
+                    JournalLine::debit('inventory', $cogs, memo: 'Sale return'),
+                    JournalLine::credit('expense.cogs', $cogs, memo: 'Sale return'),
+                ],
+                idempotencyKey: $key.':inventory',
+                source: $sale,
+                actorId: $actorId,
+            ));
+        }
+    }
+
+    /**
+     * Recognise a supplier bill: debit its expense/inventory purpose, credit payables.
+     */
+    public function recordBillReceived(Invoice $invoice): void
     {
-        if ($voucher->amount <= 0) {
+        $amount = (float) $invoice->amount;
+
+        if ($amount <= 0) {
             return;
         }
 
-        $accountsPayable = $this->getOrCreateAccount('2100', 'Accounts Payable', 'liability');
-        // The asset account is selected on the voucher
-        $assetAccount = $voucher->account;
+        $purpose = $invoice->purpose ?: 'expense.admin';
+        $value = Money::ofNaira($amount)->toDecimal();
 
-        $journalEntry = JournalEntry::create([
-            'reference' => 'PAY-'.$voucher->voucher_number,
-            'description' => 'Payment Voucher to supplier: '.($voucher->supplier->name ?? 'Unknown'),
-            'transaction_date' => $voucher->paid_at ?? now(),
-            'status' => 'posted',
-            'created_by' => auth()->id() ?? (\App\Models\User::first()->id ?? null),
-            'posted_at' => now(),
-        ]);
+        $this->ledger->post(new JournalPayload(
+            date: $invoice->issue_date ?? now(),
+            memo: 'Supplier bill '.$invoice->reference,
+            lines: [
+                JournalLine::debit($purpose, $value, memo: 'Bill '.$invoice->reference),
+                JournalLine::credit('payable.suppliers', $value, memo: 'Bill '.$invoice->reference),
+            ],
+            idempotencyKey: 'bill.received:'.$invoice->id,
+            source: $invoice,
+            actorId: auth('admin')->id() ?? auth()->id(),
+        ));
+    }
 
-        // Debit Accounts Payable (decreasing liability)
-        LedgerLine::create([
-            'journal_entry_id' => $journalEntry->id,
-            'account_id' => $accountsPayable->id,
-            'type' => 'debit',
-            'amount' => $voucher->amount,
-            'currency' => $voucher->currency ?? 'NGN',
-            'reference_type' => PaymentVoucher::class,
-            'reference_id' => $voucher->id,
-            'balance_after' => 0,
-            'recorded_at' => now(),
-        ]);
+    /**
+     * Debit supplier payables (or an expense purpose), credit the paying account.
+     */
+    public function recordPaymentVoucher(PaymentVoucher $voucher): void
+    {
+        $amount = (float) $voucher->amount;
 
-        // Credit Asset Account (decreasing asset)
-        LedgerLine::create([
-            'journal_entry_id' => $journalEntry->id,
-            'account_id' => $assetAccount->id,
-            'type' => 'credit',
-            'amount' => $voucher->amount,
-            'currency' => $voucher->currency ?? 'NGN',
-            'reference_type' => PaymentVoucher::class,
-            'reference_id' => $voucher->id,
-            'balance_after' => 0,
-            'recorded_at' => now(),
-        ]);
+        if ($amount <= 0) {
+            return;
+        }
+
+        $paidFromPurpose = $this->mappings->purposeForAccount($voucher->account_id);
+        $value = Money::ofNaira($amount)->toDecimal();
+        $isExpense = $voucher->expense_purpose !== null;
+
+        $this->ledger->post(new JournalPayload(
+            date: $voucher->paid_at ?? now(),
+            memo: 'Payment voucher '.$voucher->voucher_number,
+            lines: [
+                JournalLine::debit($isExpense ? $voucher->expense_purpose : 'payable.suppliers', $value),
+                JournalLine::credit($paidFromPurpose, $value),
+            ],
+            idempotencyKey: ($isExpense ? 'voucher.expense:' : 'supplier.payment:').$voucher->id,
+            source: $voucher,
+            actorId: auth('admin')->id() ?? auth()->id(),
+        ));
     }
 }

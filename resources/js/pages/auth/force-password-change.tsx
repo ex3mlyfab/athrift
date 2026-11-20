@@ -2,7 +2,13 @@ import { Head, useForm, Link } from '@inertiajs/react';
 import { Lock, LogOut, ShieldCheck } from 'lucide-react';
 import AuthLayout from '@/layouts/auth-layout';
 
-export default function ForcePasswordChange() {
+export default function ForcePasswordChange({
+    updateUrl = '/portal/force-password-change',
+    logoutUrl = '/portal/logout',
+}: {
+    updateUrl?: string;
+    logoutUrl?: string;
+}) {
     const { data, setData, post, processing, errors } = useForm({
         password: '',
         password_confirmation: '',
@@ -10,46 +16,67 @@ export default function ForcePasswordChange() {
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
-        post('/portal/force-password-change');
+        post(updateUrl);
     };
 
     return (
-        <AuthLayout title="Update Password" description="For security reasons, you must change your default password before continuing.">
+        <AuthLayout
+            title="Update Password"
+            description="For security reasons, you must change your default password before continuing."
+        >
             <Head title="Update Password" />
 
             <div className="mb-6 flex justify-center">
-                <div className="p-3 bg-emerald-100 text-emerald-600 rounded-full">
+                <div className="rounded-full bg-emerald-100 p-3 text-emerald-600">
                     <ShieldCheck size={32} />
                 </div>
             </div>
 
             <form onSubmit={submit} className="space-y-6">
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">New Password</label>
+                    <label className="mb-1 block text-sm font-medium text-gray-700">
+                        New Password
+                    </label>
                     <div className="relative">
-                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                        <Lock
+                            className="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400"
+                            size={18}
+                        />
                         <input
                             type="password"
                             required
                             value={data.password}
-                            onChange={(e) => setData('password', e.target.value)}
-                            className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                            onChange={(e) =>
+                                setData('password', e.target.value)
+                            }
+                            className="w-full rounded-lg border border-gray-300 py-2.5 pr-4 pl-10 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500"
                             placeholder="Enter a strong password"
                         />
                     </div>
-                    {errors.password && <p className="mt-1 text-sm text-red-600">{errors.password}</p>}
+                    {errors.password && (
+                        <p className="mt-1 text-sm text-red-600">
+                            {errors.password}
+                        </p>
+                    )}
                 </div>
 
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Confirm Password</label>
+                    <label className="mb-1 block text-sm font-medium text-gray-700">
+                        Confirm Password
+                    </label>
                     <div className="relative">
-                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                        <Lock
+                            className="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400"
+                            size={18}
+                        />
                         <input
                             type="password"
                             required
                             value={data.password_confirmation}
-                            onChange={(e) => setData('password_confirmation', e.target.value)}
-                            className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                            onChange={(e) =>
+                                setData('password_confirmation', e.target.value)
+                            }
+                            className="w-full rounded-lg border border-gray-300 py-2.5 pr-4 pl-10 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500"
                             placeholder="Confirm your new password"
                         />
                     </div>
@@ -59,16 +86,18 @@ export default function ForcePasswordChange() {
                     <button
                         type="submit"
                         disabled={processing}
-                        className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 disabled:opacity-50"
+                        className="flex w-full justify-center rounded-lg border border-transparent bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-emerald-700 focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:outline-none disabled:opacity-50"
                     >
-                        {processing ? 'Updating...' : 'Update Password & Continue'}
+                        {processing
+                            ? 'Updating...'
+                            : 'Update Password & Continue'}
                     </button>
-                    
+
                     <Link
-                        href="/portal/logout"
+                        href={logoutUrl}
                         method="post"
                         as="button"
-                        className="w-full flex justify-center items-center gap-2 py-2.5 px-4 border border-gray-300 rounded-lg shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500"
+                        className="flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:outline-none"
                     >
                         <LogOut size={16} />
                         Logout

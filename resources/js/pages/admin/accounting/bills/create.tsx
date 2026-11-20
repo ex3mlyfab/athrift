@@ -1,13 +1,19 @@
-import React from 'react';
 import { Head, useForm, Link } from '@inertiajs/react';
-import AdminLayout from '@/layouts/AdminLayout';
+import { ArrowLeft } from 'lucide-react';
+import React from 'react';
+import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft } from 'lucide-react';
-import InputError from '@/components/input-error';
+import AdminLayout from '@/layouts/AdminLayout';
 
 interface Supplier {
     id: string;
@@ -16,15 +22,17 @@ interface Supplier {
 
 interface Props {
     suppliers: Supplier[];
+    purposes: Record<string, string>;
 }
 
-export default function CreateBill({ suppliers }: Props) {
+export default function CreateBill({ suppliers, purposes }: Props) {
     const { data, setData, post, processing, errors } = useForm({
         supplier_id: '',
         reference: '',
         issue_date: new Date().toISOString().split('T')[0],
         due_date: '',
         amount: '',
+        purpose: 'expense.admin',
         notes: '',
     });
 
@@ -38,23 +46,31 @@ export default function CreateBill({ suppliers }: Props) {
             <Head title="Enter Bill" />
 
             <div className="mb-6">
-                <Link href="/admin/accounting/bills" className="text-sm text-muted-foreground flex items-center hover:text-primary">
+                <Link
+                    href="/admin/accounting/bills"
+                    className="flex items-center text-sm text-muted-foreground hover:text-primary"
+                >
                     <ArrowLeft className="mr-1 h-4 w-4" /> Back to Bills
                 </Link>
             </div>
 
-            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 max-w-3xl mx-auto">
+            <div className="mx-auto max-w-3xl rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
                 <form onSubmit={submit} className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                         <div className="space-y-2">
                             <Label>Supplier</Label>
-                            <Select value={data.supplier_id} onValueChange={v => setData('supplier_id', v)}>
+                            <Select
+                                value={data.supplier_id}
+                                onValueChange={(v) => setData('supplier_id', v)}
+                            >
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select Supplier" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {suppliers.map(sup => (
-                                        <SelectItem key={sup.id} value={sup.id}>{sup.name}</SelectItem>
+                                    {suppliers.map((sup) => (
+                                        <SelectItem key={sup.id} value={sup.id}>
+                                            {sup.name}
+                                        </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
@@ -62,11 +78,40 @@ export default function CreateBill({ suppliers }: Props) {
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="reference">Reference / Invoice No (Optional)</Label>
+                            <Label>Post To</Label>
+                            <Select
+                                value={data.purpose}
+                                onValueChange={(v) => setData('purpose', v)}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select account purpose" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {Object.entries(purposes).map(
+                                        ([value, label]) => (
+                                            <SelectItem
+                                                key={value}
+                                                value={value}
+                                            >
+                                                {label}
+                                            </SelectItem>
+                                        ),
+                                    )}
+                                </SelectContent>
+                            </Select>
+                            <InputError message={errors.purpose} />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="reference">
+                                Reference / Invoice No (Optional)
+                            </Label>
                             <Input
                                 id="reference"
                                 value={data.reference}
-                                onChange={e => setData('reference', e.target.value)}
+                                onChange={(e) =>
+                                    setData('reference', e.target.value)
+                                }
                                 placeholder="Auto-generated if left blank"
                             />
                             <InputError message={errors.reference} />
@@ -78,7 +123,9 @@ export default function CreateBill({ suppliers }: Props) {
                                 id="issue_date"
                                 type="date"
                                 value={data.issue_date}
-                                onChange={e => setData('issue_date', e.target.value)}
+                                onChange={(e) =>
+                                    setData('issue_date', e.target.value)
+                                }
                             />
                             <InputError message={errors.issue_date} />
                         </div>
@@ -89,7 +136,9 @@ export default function CreateBill({ suppliers }: Props) {
                                 id="due_date"
                                 type="date"
                                 value={data.due_date}
-                                onChange={e => setData('due_date', e.target.value)}
+                                onChange={(e) =>
+                                    setData('due_date', e.target.value)
+                                }
                             />
                             <InputError message={errors.due_date} />
                         </div>
@@ -101,24 +150,28 @@ export default function CreateBill({ suppliers }: Props) {
                                 type="number"
                                 step="0.01"
                                 value={data.amount}
-                                onChange={e => setData('amount', e.target.value)}
+                                onChange={(e) =>
+                                    setData('amount', e.target.value)
+                                }
                             />
                             <InputError message={errors.amount} />
                         </div>
-                        
+
                         <div className="space-y-2 md:col-span-2">
                             <Label htmlFor="notes">Notes / Description</Label>
                             <Textarea
                                 id="notes"
                                 value={data.notes}
-                                onChange={e => setData('notes', e.target.value)}
+                                onChange={(e) =>
+                                    setData('notes', e.target.value)
+                                }
                                 rows={3}
                             />
                             <InputError message={errors.notes} />
                         </div>
                     </div>
 
-                    <div className="pt-4 flex justify-end">
+                    <div className="flex justify-end pt-4">
                         <Button type="submit" disabled={processing}>
                             Save Bill
                         </Button>
@@ -129,9 +182,6 @@ export default function CreateBill({ suppliers }: Props) {
     );
 }
 
-
 CreateBill.layout = (page: any) => (
-    <AdminLayout title="Enter New Bill">
-        {page}
-    </AdminLayout>
+    <AdminLayout title="Enter New Bill">{page}</AdminLayout>
 );

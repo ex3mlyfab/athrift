@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\BatchStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +28,7 @@ class ProductBatch extends Model
         'unit_cost' => 'decimal:4',
         'unit_price' => 'decimal:4',
         'expiry_date' => 'date',
+        'status' => BatchStatus::class,
     ];
 
     public function product(): BelongsTo

@@ -2,14 +2,23 @@
 
 namespace App\Http\Controllers\Admin\Accounting;
 
+use App\Accounting\AccountMappingResolver;
+use App\Accounting\Exceptions\ClosedPeriodException;
+use App\Accounting\Exceptions\NonPostableAccountException;
+use App\Accounting\Exceptions\UnbalancedJournalException;
+use App\Accounting\Exceptions\UnmappedPurposeException;
+use App\Accounting\JournalLine;
+use App\Accounting\JournalPayload;
+use App\Accounting\LedgerService;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\JournalEntry;
-use App\Models\LedgerLine;
+use Athrift\Shared\Domain\Money;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
+use InvalidArgumentException;
 
 class JournalEntryController extends Controller
 {
@@ -53,16 +62,19 @@ class JournalEntryController extends Controller
 
     public function create()
     {
-        $accounts = Account::where('is_active', true)->orderBy('code')->get();
+        $accounts = Account::where('is_active', true)
+            ->where('is_postable', true)
+            ->orderBy('code')
+            ->get();
 
         return Inertia::render('admin/accounting/journals/create', [
             'accounts' => $accounts,
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, LedgerService $ledger, AccountMappingResolver $mappings)
     {
-        $request->validate([
+        $validated = $request->validate([
             'description' => 'required|string|max:255',
             'transaction_date' => 'required|date',
             'lines' => 'required|array|min:2',
@@ -71,49 +83,26 @@ class JournalEntryController extends Controller
             'lines.*.amount' => 'required|numeric|min:0.01',
         ]);
 
-        $debits = collect($request->lines)->where('type', 'debit')->sum('amount');
-        $credits = collect($request->lines)->where('type', 'credit')->sum('amount');
+        try {
+            $lines = collect($validated['lines'])->map(function (array $line) use ($mappings): JournalLine {
+                $purpose = $mappings->purposeForAccount($line['account_id']);
+                $amount = Money::ofNaira($line['amount'])->toDecimal();
 
-        if (round($debits, 2) !== round($credits, 2)) {
-            return back()->withErrors(['lines' => 'Total debits must equal total credits.']);
+                return $line['type'] === 'debit'
+                    ? JournalLine::debit($purpose, $amount)
+                    : JournalLine::credit($purpose, $amount);
+            })->all();
+
+            $ledger->post(new JournalPayload(
+                date: Carbon::parse($validated['transaction_date']),
+                memo: $validated['description'],
+                lines: $lines,
+                idempotencyKey: 'journal.manual:'.Str::ulid(),
+                actorId: auth('admin')->id() ?? auth()->id(),
+            ));
+        } catch (UnbalancedJournalException|ClosedPeriodException|NonPostableAccountException|UnmappedPurposeException|InvalidArgumentException $exception) {
+            return back()->withErrors(['lines' => $exception->getMessage()]);
         }
-
-        DB::transaction(function () use ($request) {
-            $journal = JournalEntry::create([
-                'reference' => 'JRN-'.strtoupper(Str::random(6)),
-                'description' => $request->description,
-                'transaction_date' => $request->transaction_date,
-                'status' => 'posted',
-                'created_by' => auth('admin')->id() ?? auth()->id(),
-                'posted_at' => now(),
-            ]);
-
-            foreach ($request->lines as $line) {
-                $account = Account::find($line['account_id']);
-                $latestLine = LedgerLine::where('account_id', $account->id)->latest('recorded_at')->first();
-                $currentBalance = $latestLine ? $latestLine->balance_after : 0;
-
-                $isDebitIncrease = in_array($account->type, ['asset', 'expense']);
-
-                if ($line['type'] === 'debit') {
-                    $change = $isDebitIncrease ? $line['amount'] : -$line['amount'];
-                } else {
-                    $change = $isDebitIncrease ? -$line['amount'] : $line['amount'];
-                }
-
-                $balanceAfter = $currentBalance + $change;
-
-                LedgerLine::create([
-                    'journal_entry_id' => $journal->id,
-                    'account_id' => $account->id,
-                    'type' => $line['type'],
-                    'amount' => $line['amount'],
-                    'currency' => 'NGN',
-                    'balance_after' => $balanceAfter,
-                    'recorded_at' => now(),
-                ]);
-            }
-        });
 
         return redirect()->route('admin.accounting.journals.index')->with('success', 'Journal entry created successfully.');
     }

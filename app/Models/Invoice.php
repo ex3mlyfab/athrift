@@ -17,6 +17,7 @@ class Invoice extends Model
         'issue_date',
         'due_date',
         'amount',
+        'purpose',
         'currency',
         'status',
         'notes',

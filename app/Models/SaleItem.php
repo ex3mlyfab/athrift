@@ -16,11 +16,13 @@ class SaleItem extends Model
         'batch_id',
         'quantity',
         'unit_price',
+        'cost_at_sale',
         'subtotal',
     ];
 
     protected $casts = [
         'unit_price' => 'decimal:4',
+        'cost_at_sale' => 'decimal:4',
         'subtotal' => 'decimal:4',
     ];
 

@@ -4,11 +4,11 @@ namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
 use App\Models\RecurringDebit;
-use App\Models\SavingsContribution;
 use App\Models\SavingsPlan;
 use App\Models\UserSavingsAccount;
+use App\Services\SavingsService;
+use DomainException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class SavingsController extends Controller
@@ -61,69 +61,61 @@ class SavingsController extends Controller
         return redirect()->back()->with('success', 'Savings account created successfully.');
     }
 
-    public function deposit(Request $request, UserSavingsAccount $account)
+    public function deposit(Request $request, UserSavingsAccount $account, SavingsService $savings)
     {
-        if ($account->user_id !== $request->user()->id) {
-            abort(403);
-        }
+        abort_unless($account->user_id === $request->user()->id, 404);
 
         $validated = $request->validate([
-            'amount' => 'required|numeric|min:1',
+            'amount' => ['required', 'numeric', 'min:1'],
+            'idempotency_key' => ['nullable', 'string', 'max:100'],
         ]);
 
-        // Note: In a real app, this would involve a payment gateway or internal wallet deduction.
-        // We'll simulate a direct successful deposit for now.
+        try {
+            $savings->deposit(
+                $account,
+                (float) $validated['amount'],
+                $validated['idempotency_key'] ?? null,
+                $request->user()->id,
+            );
+        } catch (DomainException $e) {
+            return redirect()->back()->withErrors(['amount' => $e->getMessage()]);
+        }
 
-        SavingsContribution::create([
-            'user_savings_account_id' => $account->id,
-            'amount' => $validated['amount'],
-            'type' => 'deposit',
-            'status' => 'completed',
-            'reference' => 'DEP-'.strtoupper(Str::random(8)),
-        ]);
-
-        $account->increment('balance', $validated['amount']);
-
-        return redirect()->back()->with('success', 'Deposit successful.');
+        return redirect()->back()->with('success', 'Deposit recorded and posted to the ledger.');
     }
 
-    public function withdraw(Request $request, UserSavingsAccount $account)
+    public function withdraw(Request $request, UserSavingsAccount $account, SavingsService $savings)
     {
-        if ($account->user_id !== $request->user()->id) {
-            abort(403);
-        }
+        abort_unless($account->user_id === $request->user()->id, 404);
+
+        abort_unless(
+            (bool) config('savings.member_withdrawals_enabled'),
+            403,
+            'Member withdrawals are temporarily disabled while accounting controls are finalised.',
+        );
 
         $validated = $request->validate([
-            'amount' => 'required|numeric|min:1',
+            'amount' => ['required', 'numeric', 'min:1'],
+            'idempotency_key' => ['nullable', 'string', 'max:100'],
         ]);
 
-        if ($account->maturity_date && $account->maturity_date->isFuture()) {
-            return redirect()->back()->withErrors(['amount' => 'Account has not yet matured.']);
+        try {
+            $savings->withdraw(
+                $account,
+                (float) $validated['amount'],
+                $validated['idempotency_key'] ?? null,
+                $request->user()->id,
+            );
+        } catch (DomainException $e) {
+            return redirect()->back()->withErrors(['amount' => $e->getMessage()]);
         }
 
-        $minBalance = $account->savingsPlan->minimum_balance;
-        if (($account->balance - $validated['amount']) < $minBalance) {
-            return redirect()->back()->withErrors(['amount' => 'Withdrawal exceeds minimum balance requirement.']);
-        }
-
-        SavingsContribution::create([
-            'user_savings_account_id' => $account->id,
-            'amount' => -$validated['amount'],
-            'type' => 'withdrawal',
-            'status' => 'completed',
-            'reference' => 'WD-'.strtoupper(Str::random(8)),
-        ]);
-
-        $account->decrement('balance', $validated['amount']);
-
-        return redirect()->back()->with('success', 'Withdrawal successful.');
+        return redirect()->back()->with('success', 'Withdrawal recorded and posted to the ledger.');
     }
 
     public function updateCommitment(Request $request, UserSavingsAccount $account)
     {
-        if ($account->user_id !== $request->user()->id) {
-            abort(403);
-        }
+        abort_unless($account->user_id === $request->user()->id, 404);
 
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0',
@@ -144,9 +136,7 @@ class SavingsController extends Controller
 
     public function show(Request $request, UserSavingsAccount $account)
     {
-        if ($account->user_id !== $request->user()->id) {
-            abort(403);
-        }
+        abort_unless($account->user_id === $request->user()->id, 404);
 
         $account->load(['savingsPlan', 'recurringDebits']);
 

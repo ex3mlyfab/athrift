@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
-use App\Http\Controllers\Portal\Auth\ForcePasswordChangeController;
+use App\Http\Controllers\Admin\ImpersonationController;
+use App\Http\Controllers\Auth\ForcePasswordChangeController;
 use App\Http\Controllers\Portal\Auth\LoginController;
 use App\Http\Controllers\Portal\Auth\LogoutController;
 use App\Http\Controllers\Portal\DashboardController;
 use App\Http\Controllers\Portal\KycController;
 use App\Http\Controllers\Portal\LoanController;
 use App\Http\Controllers\Portal\SavingsController;
+use App\Http\Controllers\Portal\ShopController;
 use App\Http\Controllers\Portal\StatementController;
 use App\Http\Controllers\Portal\TransactionController;
 use App\Http\Middleware\MemberActive;
@@ -35,7 +37,9 @@ Route::prefix('portal')->name('portal.')->group(function (): void {
     // -------------------------------------------------------------------------
     Route::middleware('guest')->group(function (): void {
         Route::get('/login', [LoginController::class, 'create'])->name('login');
-        Route::post('/login', [LoginController::class, 'store'])->name('login.attempt');
+        Route::post('/login', [LoginController::class, 'store'])
+            ->middleware(['audit', 'throttle:5,1'])
+            ->name('login.attempt');
     });
 
     // Account pending activation (accessible while logged in but not active)
@@ -46,6 +50,10 @@ Route::prefix('portal')->name('portal.')->group(function (): void {
     Route::middleware('auth')->group(function (): void {
         Route::get('/force-password-change', [ForcePasswordChangeController::class, 'create'])->name('password.change');
         Route::post('/force-password-change', [ForcePasswordChangeController::class, 'store'])->name('password.change.store');
+
+        // Member-facing exit from an admin impersonation session.
+        Route::post('/impersonation/stop', [ImpersonationController::class, 'stopFromPortal'])
+            ->name('impersonation.stop');
     });
 
     // -------------------------------------------------------------------------
@@ -85,5 +93,23 @@ Route::prefix('portal')->name('portal.')->group(function (): void {
                 Route::post('/repayments/{repayment}/pay', [LoanController::class, 'pay'])->name('repayments.pay');
                 Route::get('/{loan}/statement', [StatementController::class, 'loanStatement'])->name('statement');
             });
+
+            // Marketplace
+            Route::prefix('shop')->name('shop.')->group(function (): void {
+                Route::get('/', [ShopController::class, 'index'])->name('index');
+                Route::get('/cart', [ShopController::class, 'cart'])->name('cart');
+                Route::post('/cart', [ShopController::class, 'updateCart'])->name('cart.update');
+                Route::delete('/cart/{product}', [ShopController::class, 'removeFromCart'])->name('cart.remove');
+                Route::post('/checkout', [ShopController::class, 'checkout'])
+                    ->middleware('throttle:10,1')
+                    ->name('checkout');
+                Route::get('/{product}', [ShopController::class, 'show'])->name('show');
+            });
+
+            Route::get('/orders', [ShopController::class, 'orders'])->name('orders.index');
+            Route::post('/orders/{sale}/returns', [ShopController::class, 'requestReturn'])
+                ->middleware('throttle:10,1')
+                ->name('orders.returns.store');
+            Route::get('/orders/{sale}', [ShopController::class, 'order'])->name('orders.show');
         });
 });

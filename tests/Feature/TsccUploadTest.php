@@ -5,6 +5,8 @@ use App\Models\Role;
 use App\Models\TsccUpload;
 use App\Models\TsccUploadRow;
 use App\Models\User;
+use Database\Seeders\AccountMappingSeeder;
+use Database\Seeders\ChartOfAccountsSeeder;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -14,6 +16,7 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->seed(RbacSeeder::class);
+    $this->seed([ChartOfAccountsSeeder::class, AccountMappingSeeder::class]);
 });
 
 it('uploads and processes a TSCC repayment file end to end', function () {

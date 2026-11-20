@@ -1,0 +1,308 @@
+<?php
+
+use App\Commerce\OrderService;
+use App\Enums\BatchStatus;
+use App\Models\Account;
+use App\Models\JournalEntry;
+use App\Models\LedgerLine;
+use App\Models\Product;
+use App\Models\ProductBatch;
+use App\Models\Role;
+use App\Models\Sale;
+use App\Models\SaleReturn;
+use App\Models\SavingsPlan;
+use App\Models\User;
+use App\Models\UserSavingsAccount;
+use Database\Seeders\AccountMappingSeeder;
+use Database\Seeders\ChartOfAccountsSeeder;
+use Database\Seeders\RbacSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->seed(RbacSeeder::class);
+    $this->seed([ChartOfAccountsSeeder::class, AccountMappingSeeder::class]);
+});
+
+function mkt07Admin(): User
+{
+    $admin = User::factory()->admin()->create();
+    $admin->roles()->attach(Role::where('name', 'admin')->firstOrFail());
+    app('auth')->guard('admin')->setUser($admin);
+
+    return $admin;
+}
+
+function mkt07Product(int $stock = 5): Product
+{
+    $product = Product::factory()->create([
+        'price' => 2000,
+        'is_inventory_tracked' => true,
+    ]);
+
+    ProductBatch::create([
+        'product_id' => $product->id,
+        'quantity_received' => $stock,
+        'quantity_current' => $stock,
+        'unit_cost' => 1500,
+        'status' => BatchStatus::Active,
+    ]);
+
+    return $product;
+}
+
+function mkt07FulfilledOrder(Product $product, int $quantity, ?User $member = null, string $saleType = 'CASH'): Sale
+{
+    $order = app(OrderService::class)->placePosOrder(
+        $member,
+        [['product' => $product, 'quantity' => $quantity]],
+        $saleType,
+        ['payment_method' => 'cash'],
+    );
+
+    $admin = User::factory()->admin()->create();
+    $admin->roles()->attach(Role::where('name', 'admin')->firstOrFail());
+
+    app(OrderService::class)->markReady($order, $admin);
+    app(OrderService::class)->fulfil($order, $admin);
+
+    return $order->refresh();
+}
+
+function mkt07SavingsAccount(User $member, float $balance = 0): UserSavingsAccount
+{
+    $plan = SavingsPlan::create([
+        'name' => 'Regular Savings',
+        'type' => 'regular',
+        'interest_rate' => 0,
+        'minimum_balance' => 0,
+        'is_default' => true,
+    ]);
+
+    return UserSavingsAccount::create([
+        'user_id' => $member->id,
+        'savings_plan_id' => $plan->id,
+        'balance' => $balance,
+        'status' => 'active',
+    ]);
+}
+
+function mkt07Lines(Sale $order, int $quantity): array
+{
+    return [['sale_item_id' => $order->items()->first()->id, 'quantity' => $quantity]];
+}
+
+function mkt07Line(JournalEntry $journal, string $code): ?LedgerLine
+{
+    $accountId = Account::where('code', $code)->value('id');
+
+    return $journal->lines->firstWhere('account_id', $accountId);
+}
+
+it('processes a full return that restocks, reverses revenue and refunds the order', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 2, $member);
+    $admin = mkt07Admin();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Items arrived damaged',
+        'refund_method' => 'cash',
+        'items' => mkt07Lines($order, 2),
+    ])->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+
+    expect($return->status)->toBe('requested')
+        ->and((float) $return->refund_amount)->toBe(4000.0)
+        ->and($return->requested_by)->toBe($admin->id);
+
+    $this->post(route('admin.commerce.returns.approve', $return))->assertSessionHasNoErrors();
+
+    $return->refresh();
+    $order->refresh();
+    $revenue = JournalEntry::where('idempotency_key', 'sale.return:'.$order->id.':return:'.$return->id)->firstOrFail();
+    $inventory = JournalEntry::where('idempotency_key', 'sale.return:'.$order->id.':return:'.$return->id.':inventory')->firstOrFail();
+
+    expect($return->status)->toBe('completed')
+        ->and($return->refund_method)->toBe('cash')
+        ->and($return->approved_by)->toBe($admin->id)
+        ->and($order->status)->toBe('refunded')
+        ->and($order->payment_status)->toBe('refunded')
+        ->and($product->fresh()->batches()->sum('quantity_current'))->toBe(5)
+        ->and(mkt07Line($revenue, '4300')->type)->toBe('debit')
+        ->and((string) mkt07Line($revenue, '4300')->amount)->toBe('4000.0000')
+        ->and(mkt07Line($revenue, '1000')->type)->toBe('credit')
+        ->and(mkt07Line($inventory, '1400')->type)->toBe('debit')
+        ->and((string) mkt07Line($inventory, '1400')->amount)->toBe('3000.0000')
+        ->and(mkt07Line($inventory, '5300')->type)->toBe('credit');
+});
+
+it('supports partial returns and refunds the order only when everything is back', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 3, $member);
+    mkt07Admin();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'One item faulty',
+        'refund_method' => 'cash',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasNoErrors();
+
+    $first = SaleReturn::sole();
+    $this->post(route('admin.commerce.returns.approve', $first))->assertSessionHasNoErrors();
+
+    expect($order->fresh()->status)->toBe('fulfilled')
+        ->and((float) $first->fresh()->refund_amount)->toBe(2000.0)
+        ->and($product->fresh()->batches()->sum('quantity_current'))->toBe(3);
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Remaining items returned',
+        'refund_method' => 'cash',
+        'items' => mkt07Lines($order, 2),
+    ])->assertSessionHasNoErrors();
+
+    $second = SaleReturn::where('id', '!=', $first->id)->sole();
+    $this->post(route('admin.commerce.returns.approve', $second))->assertSessionHasNoErrors();
+
+    expect($order->fresh()->status)->toBe('refunded')
+        ->and($product->fresh()->batches()->sum('quantity_current'))->toBe(5)
+        ->and((float) SaleReturn::sum('refund_amount'))->toBe(6000.0);
+});
+
+it('rejects a return that exceeds the sold quantity', function () {
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 2);
+    mkt07Admin();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Over return',
+        'refund_method' => 'cash',
+        'items' => mkt07Lines($order, 3),
+    ])->assertSessionHasErrors('order');
+
+    expect(SaleReturn::count())->toBe(0);
+});
+
+it('credits a savings account when the refund method is savings', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 2, $member);
+    $account = mkt07SavingsAccount($member, 0);
+
+    $admin = mkt07Admin();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Returned to savings',
+        'refund_method' => 'savings',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+    $this->post(route('admin.commerce.returns.approve', $return))->assertSessionHasNoErrors();
+
+    $reversal = JournalEntry::where('idempotency_key', 'sale.return:'.$order->id.':return:'.$return->id)->firstOrFail();
+
+    expect((float) $account->fresh()->balance)->toBe(2000.0)
+        ->and($return->fresh()->refund_method)->toBe('savings')
+        ->and($return->fresh()->approved_by)->toBe($admin->id)
+        ->and($reversal->lines->sum(fn ($line) => $line->type === 'debit' ? (float) $line->amount : 0))
+        ->toEqual($reversal->lines->sum(fn ($line) => $line->type === 'credit' ? (float) $line->amount : 0));
+});
+
+it('uses a credit note against the member receivable for credit sales', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 1, $member, 'CREDIT');
+    mkt07Admin();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Item unsuitable',
+        'refund_method' => 'credit_note',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+    $this->post(route('admin.commerce.returns.approve', $return))->assertSessionHasNoErrors();
+
+    $journal = JournalEntry::where('idempotency_key', 'sale.return:'.$order->id.':return:'.$return->id)->firstOrFail();
+
+    expect($return->fresh()->status)->toBe('completed')
+        ->and(mkt07Line($journal, '4300')->type)->toBe('debit')
+        ->and(mkt07Line($journal, '1200')->type)->toBe('credit')
+        ->and(mkt07Line($journal, '1200')->member_id)->toBe($member->id);
+});
+
+it('refuses a return after the return window closes', function () {
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 1);
+    Sale::whereKey($order->id)->update(['fulfilled_at' => now()->subDays(10)]);
+    mkt07Admin();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Late return',
+        'refund_method' => 'cash',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasErrors('order');
+
+    expect(SaleReturn::count())->toBe(0);
+});
+
+it('rejects a requested return without moving stock or posting entries', function () {
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 2);
+    mkt07Admin();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Changed mind',
+        'refund_method' => 'cash',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+    $stockAfterSale = $product->fresh()->batches()->sum('quantity_current');
+
+    $this->post(route('admin.commerce.returns.reject', $return), ['note' => 'Outside policy'])->assertSessionHasNoErrors();
+
+    expect($return->fresh()->status)->toBe('rejected')
+        ->and($product->fresh()->batches()->sum('quantity_current'))->toBe($stockAfterSale)
+        ->and(JournalEntry::where('idempotency_key', 'like', 'sale.return:%')->exists())->toBeFalse();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Second attempt',
+        'refund_method' => 'cash',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasNoErrors();
+
+    expect(SaleReturn::where('status', 'requested')->count())->toBe(1);
+});
+
+it('lets a member request a return on their own fulfilled order only', function () {
+    $member = User::factory()->create();
+    $outsider = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 2, $member);
+
+    $this->actingAs($outsider)
+        ->post(route('portal.orders.returns.store', $order), [
+            'reason' => 'Not mine',
+            'items' => mkt07Lines($order, 1),
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($member)
+        ->post(route('portal.orders.returns.store', $order), [
+            'reason' => 'Arrived cracked',
+            'items' => mkt07Lines($order, 1),
+        ])
+        ->assertRedirect(route('portal.orders.show', $order))
+        ->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+
+    expect($return->status)->toBe('requested')
+        ->and($return->requested_by)->toBe($member->id)
+        ->and($return->refund_method)->toBeNull();
+});

@@ -7,7 +7,13 @@ use App\Models\Role;
 use App\Models\SavingsPlan;
 use App\Models\User;
 use App\Models\UserSavingsAccount;
+use Database\Seeders\AccountMappingSeeder;
+use Database\Seeders\ChartOfAccountsSeeder;
 use Illuminate\Support\Facades\Gate;
+
+beforeEach(function () {
+    $this->seed([ChartOfAccountsSeeder::class, AccountMappingSeeder::class]);
+});
 
 it('allows admin to create savings plan', function () {
     $admin = User::factory()->create([
@@ -114,6 +120,8 @@ it('processes recurring debits correctly', function () {
 });
 
 it('prevents withdrawal if balance is insufficient', function () {
+    config(['savings.member_withdrawals_enabled' => true]);
+
     $user = User::factory()->create();
     $plan = SavingsPlan::create([
         'name' => 'Basic Save',
@@ -134,13 +142,15 @@ it('prevents withdrawal if balance is insufficient', function () {
         'amount' => 600,
     ]);
 
-    $response->assertSessionHasErrors(['amount' => 'Withdrawal exceeds minimum balance requirement.']);
+    $response->assertSessionHasErrors(['amount' => 'Insufficient available balance for this withdrawal.']);
 
     $account->refresh();
     expect((float) $account->balance)->toEqual(1000.0);
 });
 
 it('prevents withdrawal if fixed savings maturity date is in the future', function () {
+    config(['savings.member_withdrawals_enabled' => true]);
+
     $user = User::factory()->create();
     $plan = SavingsPlan::create([
         'name' => 'Fixed Save',
@@ -161,13 +171,15 @@ it('prevents withdrawal if fixed savings maturity date is in the future', functi
         'amount' => 1000,
     ]);
 
-    $response->assertSessionHasErrors(['amount' => 'Account has not yet matured.']);
+    $response->assertSessionHasErrors(['amount' => 'This account has not yet matured.']);
 
     $account->refresh();
     expect((float) $account->balance)->toEqual(5000.0);
 });
 
 it('allows withdrawal if maturity date is in the past and sufficient balance', function () {
+    config(['savings.member_withdrawals_enabled' => true]);
+
     $user = User::factory()->create();
     $plan = SavingsPlan::create([
         'name' => 'Fixed Save',

@@ -3,112 +3,103 @@
 use App\Models\Account;
 use App\Models\JournalEntry;
 use App\Models\PaymentVoucher;
+use App\Models\Sale;
 use App\Models\Supplier;
 use App\Models\User;
-use Athrift\Accounting\Application\Services\AccountingService;
+use App\Services\AccountingService;
+use Database\Seeders\AccountMappingSeeder;
+use Database\Seeders\ChartOfAccountsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-it('can post a balanced journal entry', function () {
-    $service = new AccountingService;
-
-    $account1 = Account::create(['code' => 'TEST1', 'name' => 'Asset', 'type' => 'asset']);
-    $account2 = Account::create(['code' => 'TEST2', 'name' => 'Liability', 'type' => 'liability']);
-
-    $journal = JournalEntry::create([
-        'reference' => 'JRN-001',
-        'description' => 'Test Journal',
-        'transaction_date' => now()->toDateString(),
-        'status' => 'draft',
-    ]);
-
-    $journal->lines()->create([
-        'account_id' => $account1->id,
-        'type' => 'debit',
-        'amount' => 1000,
-        'recorded_at' => now(),
-    ]);
-
-    $journal->lines()->create([
-        'account_id' => $account2->id,
-        'type' => 'credit',
-        'amount' => 1000,
-        'recorded_at' => now(),
-    ]);
-
-    $service->postJournal($journal);
-
-    $journal->refresh();
-    expect($journal->status)->toBe('posted');
-    expect($journal->posted_at)->not->toBeNull();
-
-    foreach ($journal->lines as $line) {
-        expect($line->recorded_at)->not->toBeNull();
-    }
+beforeEach(function () {
+    $this->seed([ChartOfAccountsSeeder::class, AccountMappingSeeder::class]);
 });
 
-it('prevents posting an unbalanced journal entry', function () {
-    $service = new AccountingService;
+it('posts a cash sale and its cost of goods sold', function () {
+    $member = User::factory()->create();
 
-    $account1 = Account::create(['code' => 'TEST1', 'name' => 'Asset', 'type' => 'asset']);
-    $account2 = Account::create(['code' => 'TEST2', 'name' => 'Liability', 'type' => 'liability']);
-
-    $journal = JournalEntry::create([
-        'reference' => 'JRN-002',
-        'description' => 'Unbalanced Journal',
-        'transaction_date' => now()->toDateString(),
-        'status' => 'draft',
+    $sale = Sale::create([
+        'member_id' => $member->id,
+        'sale_type' => 'CASH',
+        'total_amount' => 5000,
+        'status' => 'completed',
+        'sale_date' => now(),
     ]);
 
-    $journal->lines()->create([
-        'account_id' => $account1->id,
-        'type' => 'debit',
-        'amount' => 1000,
-        'recorded_at' => now(),
-    ]);
+    app(AccountingService::class)->recordSale($sale, 3200);
 
-    $journal->lines()->create([
-        'account_id' => $account2->id,
-        'type' => 'credit',
-        'amount' => 500, // Unbalanced
-        'recorded_at' => now(),
-    ]);
+    $saleEntry = JournalEntry::where('idempotency_key', 'sale:'.$sale->id)->sole();
 
-    expect(fn () => $service->postJournal($journal))->toThrow(Exception::class);
+    expect($saleEntry->status)->toBe('posted')
+        ->and($saleEntry->lines()->where('type', 'debit')->sole()->account->code)->toBe('1000')
+        ->and($saleEntry->lines()->where('type', 'credit')->sole()->account->code)->toBe('4300');
 
-    $journal->refresh();
-    expect($journal->status)->toBe('draft');
+    $cogsEntry = JournalEntry::where('idempotency_key', 'sale:'.$sale->id.':cogs')->sole();
+
+    expect($cogsEntry->lines()->where('type', 'debit')->sole()->account->code)->toBe('5300')
+        ->and($cogsEntry->lines()->where('type', 'credit')->sole()->account->code)->toBe('1400');
 });
 
-it('can pay an approved voucher', function () {
-    $service = new AccountingService;
+it('debits loan receivable for an itemized loan sale', function () {
+    $member = User::factory()->create();
 
-    $user = User::create(['first_name' => 'Admin', 'last_name' => 'User', 'email' => 'admin@test.com', 'password' => 'password', 'type' => 'admin']);
+    $sale = Sale::create([
+        'member_id' => $member->id,
+        'sale_type' => 'LOAN',
+        'total_amount' => 7500,
+        'status' => 'completed',
+        'sale_date' => now(),
+    ]);
+
+    app(AccountingService::class)->recordSale($sale, 0);
+
+    $journal = JournalEntry::where('idempotency_key', 'sale:'.$sale->id)->sole();
+
+    expect($journal->lines()->where('type', 'debit')->sole()->account->code)->toBe('1300')
+        ->and($journal->lines()->where('type', 'credit')->sole()->account->code)->toBe('4300');
+});
+
+it('does not double post a sale or its cost', function () {
+    $sale = Sale::create([
+        'sale_type' => 'CASH',
+        'customer_name' => 'Walk-in',
+        'total_amount' => 2000,
+        'status' => 'completed',
+        'sale_date' => now(),
+    ]);
+
+    $service = app(AccountingService::class);
+    $service->recordSale($sale, 1200);
+    $service->recordSale($sale, 1200);
+
+    expect(JournalEntry::whereIn('idempotency_key', ['sale:'.$sale->id, 'sale:'.$sale->id.':cogs'])->count())->toBe(2);
+});
+
+it('posts a paid voucher against supplier payables', function () {
+    $admin = User::factory()->admin()->create();
     $supplier = Supplier::create(['name' => 'Test Supplier']);
-    $expenseAccount = Account::create(['code' => 'EXP1', 'name' => 'Expense', 'type' => 'expense']);
-    $cashAccount = Account::create(['code' => 'CASH1', 'name' => 'Bank', 'type' => 'asset']);
+    $cash = Account::where('code', '1000')->firstOrFail();
 
     $voucher = PaymentVoucher::create([
         'voucher_number' => 'PV-001',
         'supplier_id' => $supplier->id,
-        'account_id' => $expenseAccount->id,
+        'account_id' => $cash->id,
         'amount' => 5000,
         'currency' => 'NGN',
         'description' => 'Test Payment',
-        'status' => 'approved',
-        'prepared_by' => $user->id,
+        'status' => 'paid',
+        'prepared_by' => $admin->id,
+        'paid_at' => now(),
     ]);
 
-    $service->payVoucher($voucher, $cashAccount->id);
+    app(AccountingService::class)->recordPaymentVoucher($voucher);
 
-    $voucher->refresh();
-    expect($voucher->status)->toBe('paid');
-    expect($voucher->paid_at)->not->toBeNull();
+    $journal = JournalEntry::where('idempotency_key', 'supplier.payment:'.$voucher->id)->sole();
 
-    // Verify journal entry was created
-    $journal = JournalEntry::where('reference', 'PAY-PV-001')->first();
-    expect($journal)->not->toBeNull();
-    expect($journal->status)->toBe('posted');
-    expect($journal->lines)->toHaveCount(2);
+    expect($journal->status)->toBe('posted')
+        ->and($journal->lines)->toHaveCount(2)
+        ->and($journal->lines()->where('type', 'debit')->sole()->account->code)->toBe('2000')
+        ->and($journal->lines()->where('type', 'credit')->sole()->account->code)->toBe('1000');
 });

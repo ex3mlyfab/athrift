@@ -1,5 +1,13 @@
 import { Link } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid, PiggyBank, Briefcase } from 'lucide-react';
+import {
+    BookOpen,
+    FolderGit2,
+    LayoutGrid,
+    PiggyBank,
+    Briefcase,
+    Receipt,
+    Store,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -13,8 +21,8 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import type { NavItem } from '@/types';
 import { dashboard } from '@/routes/portal';
+import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
     {
@@ -31,6 +39,16 @@ const mainNavItems: NavItem[] = [
         title: 'My Loans',
         href: '/portal/loans',
         icon: Briefcase,
+    },
+    {
+        title: 'Shop',
+        href: '/portal/shop',
+        icon: Store,
+    },
+    {
+        title: 'My Orders',
+        href: '/portal/orders',
+        icon: Receipt,
     },
 ];
 

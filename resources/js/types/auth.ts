@@ -1,6 +1,10 @@
 export type User = {
     id: number;
     name: string;
+    first_name?: string;
+    middle_name?: string | null;
+    last_name?: string;
+    ippis_no?: string | null;
     email: string;
     avatar?: string;
     email_verified_at: string | null;

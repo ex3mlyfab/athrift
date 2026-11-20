@@ -1,8 +1,12 @@
-import AdminLayout from '@/layouts/AdminLayout';
 import { Head, useForm } from '@inertiajs/react';
-import { FormEventHandler } from 'react';
+import type { FormEventHandler } from 'react';
+import AdminLayout from '@/layouts/AdminLayout';
 
-export default function SettingsEdit({ settings }: { settings: Record<string, string> }) {
+export default function SettingsEdit({
+    settings,
+}: {
+    settings: Record<string, string>;
+}) {
     const { data, setData, post, processing, errors } = useForm({
         cooperative_name: settings.cooperative_name || '',
         registration_number: settings.registration_number || '',
@@ -23,97 +27,161 @@ export default function SettingsEdit({ settings }: { settings: Record<string, st
     return (
         <>
             <Head title="Settings" />
-            
-            <div className="max-w-2xl bg-white rounded-xl border border-gray-200 p-6">
+
+            <div className="max-w-2xl rounded-xl border border-gray-200 bg-white p-6">
                 <form onSubmit={submit} className="space-y-6">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Cooperative Name</label>
+                            <label className="mb-1 block text-sm font-medium text-gray-700">
+                                Cooperative Name
+                            </label>
                             <input
                                 type="text"
                                 className="w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                                 value={data.cooperative_name}
-                                onChange={e => setData('cooperative_name', e.target.value)}
+                                onChange={(e) =>
+                                    setData('cooperative_name', e.target.value)
+                                }
                             />
-                            {errors.cooperative_name && <p className="text-sm text-red-600 mt-1">{errors.cooperative_name}</p>}
+                            {errors.cooperative_name && (
+                                <p className="mt-1 text-sm text-red-600">
+                                    {errors.cooperative_name}
+                                </p>
+                            )}
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Registration Number</label>
+                            <label className="mb-1 block text-sm font-medium text-gray-700">
+                                Registration Number
+                            </label>
                             <input
                                 type="text"
                                 className="w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                                 value={data.registration_number}
-                                onChange={e => setData('registration_number', e.target.value)}
+                                onChange={(e) =>
+                                    setData(
+                                        'registration_number',
+                                        e.target.value,
+                                    )
+                                }
                             />
-                            {errors.registration_number && <p className="text-sm text-red-600 mt-1">{errors.registration_number}</p>}
+                            {errors.registration_number && (
+                                <p className="mt-1 text-sm text-red-600">
+                                    {errors.registration_number}
+                                </p>
+                            )}
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Contact Email</label>
+                            <label className="mb-1 block text-sm font-medium text-gray-700">
+                                Contact Email
+                            </label>
                             <input
                                 type="email"
                                 className="w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                                 value={data.contact_email}
-                                onChange={e => setData('contact_email', e.target.value)}
+                                onChange={(e) =>
+                                    setData('contact_email', e.target.value)
+                                }
                             />
-                            {errors.contact_email && <p className="text-sm text-red-600 mt-1">{errors.contact_email}</p>}
+                            {errors.contact_email && (
+                                <p className="mt-1 text-sm text-red-600">
+                                    {errors.contact_email}
+                                </p>
+                            )}
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Contact Phone</label>
+                            <label className="mb-1 block text-sm font-medium text-gray-700">
+                                Contact Phone
+                            </label>
                             <input
                                 type="text"
                                 className="w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                                 value={data.contact_phone}
-                                onChange={e => setData('contact_phone', e.target.value)}
+                                onChange={(e) =>
+                                    setData('contact_phone', e.target.value)
+                                }
                             />
-                            {errors.contact_phone && <p className="text-sm text-red-600 mt-1">{errors.contact_phone}</p>}
-                        </div>
-                        
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Currency</label>
-                            <select
-                                className="w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                                value={data.currency}
-                                onChange={e => setData('currency', e.target.value)}
-                            >
-                                <option value="NGN">NGN (Nigerian Naira)</option>
-                                <option value="USD">USD (US Dollar)</option>
-                            </select>
-                            {errors.currency && <p className="text-sm text-red-600 mt-1">{errors.currency}</p>}
+                            {errors.contact_phone && (
+                                <p className="mt-1 text-sm text-red-600">
+                                    {errors.contact_phone}
+                                </p>
+                            )}
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Default GRN Markup (%)</label>
+                            <label className="mb-1 block text-sm font-medium text-gray-700">
+                                Currency
+                            </label>
+                            <select
+                                className="w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                                value={data.currency}
+                                onChange={(e) =>
+                                    setData('currency', e.target.value)
+                                }
+                            >
+                                <option value="NGN">
+                                    NGN (Nigerian Naira)
+                                </option>
+                                <option value="USD">USD (US Dollar)</option>
+                            </select>
+                            {errors.currency && (
+                                <p className="mt-1 text-sm text-red-600">
+                                    {errors.currency}
+                                </p>
+                            )}
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-sm font-medium text-gray-700">
+                                Default GRN Markup (%)
+                            </label>
                             <input
                                 type="number"
                                 step="0.1"
                                 className="w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                                 value={data.default_markup_percentage}
-                                onChange={e => setData('default_markup_percentage', e.target.value)}
+                                onChange={(e) =>
+                                    setData(
+                                        'default_markup_percentage',
+                                        e.target.value,
+                                    )
+                                }
                             />
-                            {errors.default_markup_percentage && <p className="text-sm text-red-600 mt-1">{errors.default_markup_percentage}</p>}
-                            <p className="text-xs text-gray-500 mt-1">Applied to unit cost when confirming a GRN.</p>
+                            {errors.default_markup_percentage && (
+                                <p className="mt-1 text-sm text-red-600">
+                                    {errors.default_markup_percentage}
+                                </p>
+                            )}
+                            <p className="mt-1 text-xs text-gray-500">
+                                Applied to unit cost when confirming a GRN.
+                            </p>
                         </div>
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Address</label>
+                        <label className="mb-1 block text-sm font-medium text-gray-700">
+                            Address
+                        </label>
                         <textarea
                             rows={3}
                             className="w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                             value={data.address}
-                            onChange={e => setData('address', e.target.value)}
+                            onChange={(e) => setData('address', e.target.value)}
                         />
-                        {errors.address && <p className="text-sm text-red-600 mt-1">{errors.address}</p>}
+                        {errors.address && (
+                            <p className="mt-1 text-sm text-red-600">
+                                {errors.address}
+                            </p>
+                        )}
                     </div>
 
-                    <div className="flex justify-end pt-4 border-t">
-                        <button 
+                    <div className="flex justify-end border-t pt-4">
+                        <button
                             type="submit"
                             disabled={processing}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"
+                            className="rounded-lg bg-emerald-600 px-6 py-2 font-medium text-white transition-colors hover:bg-emerald-700"
                         >
                             Save Settings
                         </button>
@@ -124,9 +192,6 @@ export default function SettingsEdit({ settings }: { settings: Record<string, st
     );
 }
 
-
 SettingsEdit.layout = (page: any) => (
-    <AdminLayout title="Cooperative Settings">
-        {page}
-    </AdminLayout>
+    <AdminLayout title="Cooperative Settings">{page}</AdminLayout>
 );

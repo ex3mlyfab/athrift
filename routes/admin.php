@@ -16,13 +16,17 @@ use App\Http\Controllers\Admin\CommerceController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\LoanController;
+use App\Http\Controllers\Admin\MarketplaceReportController;
 use App\Http\Controllers\Admin\MemberController;
+use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\Rbac\PermissionController;
 use App\Http\Controllers\Admin\Rbac\RoleController;
 use App\Http\Controllers\Admin\ReportingController;
 use App\Http\Controllers\Admin\SavingsController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Auth\ForcePasswordChangeController;
 use App\Http\Controllers\Commerce\GoodsReceivedNoteController;
+use App\Http\Controllers\Commerce\POSController;
 use App\Http\Controllers\Uploads\TscaUploadController;
 use App\Http\Controllers\Uploads\TsccUploadController;
 use App\Http\Middleware\AdminGuard;
@@ -51,7 +55,9 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
 
     Route::middleware('guest:admin')->group(function (): void {
         Route::get('/login', [AdminLoginController::class, 'create'])->name('login');
-        Route::post('/login', [AdminLoginController::class, 'store'])->name('login.attempt');
+        Route::post('/login', [AdminLoginController::class, 'store'])
+            ->middleware(['audit', 'throttle:5,1'])
+            ->name('login.attempt');
     });
 
     // -------------------------------------------------------------------------
@@ -62,62 +68,141 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
 
             Route::post('/logout', [AdminLogoutController::class, 'destroy'])->name('logout');
 
+            // Forced password change — reachable while the flag is set.
+            Route::get('/force-password-change', [ForcePasswordChangeController::class, 'create'])
+                ->name('password.change');
+            Route::post('/force-password-change', [ForcePasswordChangeController::class, 'store'])
+                ->name('password.change.store');
+
             // Dashboard
-            Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-            Route::get('/', fn () => redirect()->route('admin.dashboard'));
+            Route::get('/dashboard', [DashboardController::class, 'index'])
+                ->name('dashboard')
+                ->middleware('can:reports.view');
+            Route::get('/', fn () => redirect()->route('admin.dashboard'))->name('home');
 
             // ---------------------------------------------------------------
             // RBAC Management
             // ---------------------------------------------------------------
             Route::prefix('rbac')->name('rbac.')->group(function (): void {
-                Route::resource('roles', RoleController::class);
-                Route::resource('permissions', PermissionController::class)->only(['index']);
+                Route::resource('roles', RoleController::class)
+                    ->except(['show'])
+                    ->middleware('can:rbac.roles.manage');
+                Route::resource('permissions', PermissionController::class)
+                    ->only(['index'])
+                    ->middleware('can:rbac.permissions.view');
                 Route::post('roles/{role}/permissions', [RoleController::class, 'syncPermissions'])
-                    ->name('roles.permissions.sync');
+                    ->name('roles.permissions.sync')
+                    ->middleware('can:rbac.roles.manage');
                 Route::post('roles/{role}/users/{user}', [RoleController::class, 'assignToUser'])
-                    ->name('roles.users.assign');
+                    ->name('roles.users.assign')
+                    ->middleware('can:rbac.roles.manage');
                 Route::delete('roles/{role}/users/{user}', [RoleController::class, 'removeFromUser'])
-                    ->name('roles.users.remove');
+                    ->name('roles.users.remove')
+                    ->middleware('can:rbac.roles.manage');
             });
 
             // ---------------------------------------------------------------
             // Cooperative Members
             // ---------------------------------------------------------------
-            Route::get('/members', [MemberController::class, 'index'])->name('members.index');
-            Route::post('/members', [MemberController::class, 'store'])->name('members.store');
-            Route::post('/members/import', [MemberController::class, 'import'])->name('members.import');
-            Route::get('/members/{member}', [MemberController::class, 'show'])->name('members.show');
-            Route::post('/members/{member}/kyc', [MemberController::class, 'verifyKyc'])->name('members.verifyKyc');
+            Route::get('/members', [MemberController::class, 'index'])
+                ->name('members.index')
+                ->middleware('can:members.view');
+            Route::post('/members', [MemberController::class, 'store'])
+                ->name('members.store')
+                ->middleware('can:members.create');
+            Route::post('/members/import', [MemberController::class, 'import'])
+                ->name('members.import')
+                ->middleware('can:members.create');
+            Route::get('/members/{member}', [MemberController::class, 'show'])
+                ->name('members.show')
+                ->middleware('can:members.view');
+            Route::get('/members/{member}/documents/{type}', [MemberController::class, 'document'])
+                ->name('members.documents.show')
+                ->middleware('can:members.kyc.verify')
+                ->whereIn('type', ['identification', 'guarantors']);
+            Route::post('/members/{member}/kyc', [MemberController::class, 'verifyKyc'])
+                ->name('members.verifyKyc')
+                ->middleware('can:members.kyc.verify');
 
             // ---------------------------------------------------------------
             // Cooperative Settings
             // ---------------------------------------------------------------
-            Route::get('/settings', [SettingController::class, 'edit'])->name('settings.edit');
-            Route::post('/settings', [SettingController::class, 'update'])->name('settings.update');
+            Route::get('/settings', [SettingController::class, 'edit'])
+                ->name('settings.edit')
+                ->middleware('can:settings.view');
+            Route::post('/settings', [SettingController::class, 'update'])
+                ->name('settings.update')
+                ->middleware('can:settings.edit');
 
             // ---------------------------------------------------------------
             // Accounting & ERP
             // ---------------------------------------------------------------
             Route::prefix('accounting')->name('accounting.')->group(function (): void {
-                Route::get('/', [App\Http\Controllers\Admin\Accounting\DashboardController::class, 'index'])->name('dashboard');
-                Route::resource('journals', JournalEntryController::class);
-                Route::get('petty-cash', [PettyCashController::class, 'index'])->name('petty-cash.index');
-                Route::resource('bills', BillController::class);
+                Route::get('/', [App\Http\Controllers\Admin\Accounting\DashboardController::class, 'index'])
+                    ->name('dashboard')
+                    ->middleware('can:accounting.dashboard.view');
 
-                Route::resource('suppliers', SupplierController::class);
-                Route::resource('accounts', AccountController::class);
-                Route::resource('vouchers', PaymentVoucherController::class);
-                Route::get('ledger', [LedgerController::class, 'index'])->name('ledger.index');
+                Route::resource('journals', JournalEntryController::class)
+                    ->only(['index', 'create', 'store'])
+                    ->middlewareFor('index', 'can:accounting.journals.view')
+                    ->middlewareFor(['create', 'store'], 'can:accounting.journals.manage');
+
+                Route::get('petty-cash', [PettyCashController::class, 'index'])
+                    ->name('petty-cash.index')
+                    ->middleware('can:accounting.petty-cash.view');
+
+                Route::post('petty-cash/fund', [PettyCashController::class, 'fund'])
+                    ->name('petty-cash.fund')
+                    ->middleware('can:accounting.petty-cash.manage');
+
+                Route::post('petty-cash/expenses', [PettyCashController::class, 'disburse'])
+                    ->name('petty-cash.expenses.store')
+                    ->middleware('can:accounting.petty-cash.manage');
+
+                Route::resource('bills', BillController::class)
+                    ->only(['index', 'create', 'store', 'show'])
+                    ->middlewareFor(['index', 'show'], 'can:accounting.bills.view')
+                    ->middlewareFor(['create', 'store'], 'can:accounting.bills.manage');
+
+                Route::resource('suppliers', SupplierController::class)
+                    ->only(['index', 'create', 'store'])
+                    ->middleware('can:accounting.suppliers.manage');
+                Route::resource('accounts', AccountController::class)
+                    ->only(['index', 'update'])
+                    ->middleware('can:accounting.accounts.manage');
+                Route::resource('vouchers', PaymentVoucherController::class)
+                    ->only(['index', 'create', 'store'])
+                    ->middleware('can:accounting.vouchers.manage');
+                Route::get('ledger', [LedgerController::class, 'index'])
+                    ->name('ledger.index')
+                    ->middleware('can:accounting.ledger.view');
             });
 
             // ---------------------------------------------------------------
             // Reporting
             // ---------------------------------------------------------------
             Route::prefix('reports')->name('reports.')->group(function (): void {
-                Route::get('/', [ReportingController::class, 'index'])->name('index');
-                Route::get('/trial-balance', [ReportingController::class, 'trialBalance'])->name('trial-balance');
-                Route::get('/income-statement', [ReportingController::class, 'incomeStatement'])->name('income-statement');
-                Route::get('/balance-sheet', [ReportingController::class, 'balanceSheet'])->name('balance-sheet');
+                Route::get('/', [ReportingController::class, 'index'])
+                    ->name('index')
+                    ->middleware('can:reports.view');
+                Route::get('/trial-balance', [ReportingController::class, 'trialBalance'])
+                    ->name('trial-balance')
+                    ->middleware('can:reports.financial');
+                Route::get('/income-statement', [ReportingController::class, 'incomeStatement'])
+                    ->name('income-statement')
+                    ->middleware('can:reports.financial');
+                Route::get('/balance-sheet', [ReportingController::class, 'balanceSheet'])
+                    ->name('balance-sheet')
+                    ->middleware('can:reports.financial');
+                Route::get('/trial-balance/export', [ReportingController::class, 'exportTrialBalance'])
+                    ->name('trial-balance.export')
+                    ->middleware('can:reports.export');
+                Route::get('/income-statement/export', [ReportingController::class, 'exportIncomeStatement'])
+                    ->name('income-statement.export')
+                    ->middleware('can:reports.export');
+                Route::get('/balance-sheet/export', [ReportingController::class, 'exportBalanceSheet'])
+                    ->name('balance-sheet.export')
+                    ->middleware('can:reports.export');
             });
 
             // ---------------------------------------------------------------
@@ -133,17 +218,82 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
 
             // Commerce Module
             Route::prefix('commerce')->name('commerce.')->group(function (): void {
-                Route::get('/pos', [CommerceController::class, 'pos'])
+                Route::get('/pos', [POSController::class, 'index'])
                     ->name('pos')
+                    ->middleware('can:commerce.sales.process');
+
+                Route::post('/pos/checkout', [POSController::class, 'checkout'])
+                    ->name('pos.checkout')
                     ->middleware('can:commerce.sales.process');
 
                 Route::get('/sales', [CommerceController::class, 'sales'])
                     ->name('sales')
                     ->middleware('can:commerce.sales.view');
 
+                // Orders
+                Route::get('/orders', [OrderController::class, 'index'])
+                    ->name('orders.index')
+                    ->middleware('can:commerce.orders.view');
+
+                Route::get('/returns', [OrderController::class, 'returns'])
+                    ->name('returns.index')
+                    ->middleware('can:commerce.returns.manage');
+
+                Route::get('/orders/{sale}', [OrderController::class, 'show'])
+                    ->name('orders.show')
+                    ->middleware('can:commerce.orders.view');
+
+                Route::post('/orders/{sale}/confirm-payment', [OrderController::class, 'confirmPayment'])
+                    ->name('orders.confirm-payment')
+                    ->middleware('can:commerce.orders.manage');
+
+                Route::post('/orders/{sale}/cancel', [OrderController::class, 'cancel'])
+                    ->name('orders.cancel')
+                    ->middleware('can:commerce.orders.manage');
+
+                Route::post('/orders/{sale}/ready', [OrderController::class, 'markReady'])
+                    ->name('orders.ready')
+                    ->middleware('can:commerce.orders.manage');
+
+                Route::post('/orders/{sale}/dispatch', [OrderController::class, 'dispatch'])
+                    ->name('orders.dispatch')
+                    ->middleware('can:commerce.orders.manage');
+
+                Route::post('/orders/{sale}/fulfil', [OrderController::class, 'fulfil'])
+                    ->name('orders.fulfil')
+                    ->middleware('can:commerce.orders.manage');
+
+                Route::post('/orders/{sale}/refund', [OrderController::class, 'refund'])
+                    ->name('orders.refund')
+                    ->middleware('can:commerce.orders.approve');
+
+                Route::post('/orders/{sale}/returns', [OrderController::class, 'requestReturn'])
+                    ->name('orders.returns.store')
+                    ->middleware('can:commerce.orders.manage');
+
+                Route::post('/returns/{saleReturn}/approve', [OrderController::class, 'approveReturn'])
+                    ->name('returns.approve')
+                    ->middleware('can:commerce.orders.approve');
+
+                Route::post('/returns/{saleReturn}/reject', [OrderController::class, 'rejectReturn'])
+                    ->name('returns.reject')
+                    ->middleware('can:commerce.orders.approve');
+
                 Route::get('/inventory', [CommerceController::class, 'inventory'])
                     ->name('inventory')
                     ->middleware('can:commerce.inventory.manage');
+
+                Route::post('/inventory/adjust', [CommerceController::class, 'adjustStock'])
+                    ->name('inventory.adjust')
+                    ->middleware('can:commerce.stock.adjust');
+
+                Route::get('/reports', [MarketplaceReportController::class, 'index'])
+                    ->name('reports.index')
+                    ->middleware('can:reports.view');
+
+                Route::get('/reports/export', [MarketplaceReportController::class, 'export'])
+                    ->name('reports.export')
+                    ->middleware('can:reports.export');
 
                 // GRN Sub-Module
                 Route::prefix('grn')->name('grn.')->middleware('can:commerce.inventory.manage')->group(function (): void {
@@ -193,6 +343,10 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                     ->name('products.store')
                     ->middleware('can:loans.apply');
 
+                Route::post('/repayments/{repayment}/record', [LoanController::class, 'recordRepayment'])
+                    ->name('repayments.record')
+                    ->middleware('can:loans.repayments.record');
+
                 Route::post('/{loan}/approve', [LoanController::class, 'approve'])
                     ->name('approve')
                     ->middleware('can:loans.approve');
@@ -204,6 +358,18 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                 Route::post('/{loan}/disburse', [LoanController::class, 'disburse'])
                     ->name('disburse')
                     ->middleware('can:loans.disburse');
+
+                Route::post('/{loan}/penalties', [LoanController::class, 'chargePenalty'])
+                    ->name('penalties.store')
+                    ->middleware('can:loans.repayments.record');
+
+                Route::post('/{loan}/write-off', [LoanController::class, 'writeOff'])
+                    ->name('write-off')
+                    ->middleware('can:loans.approve');
+
+                Route::post('/{loan}/recoveries', [LoanController::class, 'recordRecovery'])
+                    ->name('recoveries.store')
+                    ->middleware('can:loans.repayments.record');
             });
             // Uploads Module
             Route::prefix('uploads')->name('uploads.')->group(function (): void {

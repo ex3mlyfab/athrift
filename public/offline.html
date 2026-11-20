@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#4f46e5">
+    <title>Offline — Athrift</title>
+    <style>
+        :root {
+            color-scheme: light dark;
+            --brand: #4f46e5;
+            --brand-soft: #eef2ff;
+            --background: #ffffff;
+            --foreground: #0f172a;
+            --muted: #475569;
+            --card: #f8fafc;
+            --border: #e2e8f0;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --brand: #818cf8;
+                --brand-soft: #1e1b4b;
+                --background: #020617;
+                --foreground: #f1f5f9;
+                --muted: #94a3b8;
+                --card: #0f172a;
+                --border: #1e293b;
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100dvh;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            background: var(--background);
+            color: var(--foreground);
+            font-family: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+            line-height: 1.6;
+        }
+
+        main {
+            width: 100%;
+            max-width: 420px;
+            padding: 32px 28px;
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            background: var(--card);
+            text-align: center;
+        }
+
+        .mark {
+            width: 72px;
+            height: 72px;
+            margin: 0 auto 20px;
+            display: grid;
+            place-items: center;
+            border-radius: 18px;
+            background: var(--brand);
+            color: #ffffff;
+        }
+
+        .mark svg {
+            width: 42px;
+            height: 42px;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: 1.375rem;
+            letter-spacing: -0.01em;
+        }
+
+        p {
+            margin: 0 0 24px;
+            color: var(--muted);
+            font-size: 0.9375rem;
+        }
+
+        .actions {
+            display: grid;
+            gap: 10px;
+        }
+
+        button,
+        a {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 44px;
+            padding: 0 18px;
+            border-radius: 12px;
+            font-size: 0.9375rem;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        button {
+            border: 0;
+            background: var(--brand);
+            color: #ffffff;
+        }
+
+        a {
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--foreground);
+        }
+
+        button:focus-visible,
+        a:focus-visible {
+            outline: 2px solid var(--brand);
+            outline-offset: 3px;
+        }
+
+        .status {
+            margin: 18px 0 0;
+            font-size: 0.8125rem;
+            color: var(--muted);
+        }
+
+        .status[data-online="true"] {
+            color: var(--brand);
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <div class="mark" aria-hidden="true">
+            <svg viewBox="0 0 40 42" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path fill-rule="evenodd" clip-rule="evenodd" d="M20 1.5 31.5 8v9.5L40 22v9l-8.5 4.9V36L20 42.5 0 31V8l20-6.5Zm0 5.3L5 12v16.5l15 8.7 15-8.7V12L20 6.8Zm0 6.1 11 6.4v4.6l-6-3.5v7.2l-5 2.9-5-2.9v-7.2l-6 3.5v-4.6l11-6.4Z" fill="currentColor"/>
+            </svg>
+        </div>
+
+        <h1>You are offline</h1>
+        <p>Your connection dropped. Athrift will reconnect automatically as soon as you are back online.</p>
+
+        <div class="actions">
+            <button type="button" onclick="window.location.reload()">Try again</button>
+            <a href="/portal/dashboard">Go to dashboard</a>
+        </div>
+
+        <p class="status" id="status" role="status">Waiting for a network connection…</p>
+    </main>
+
+    <script>
+        (function () {
+            const status = document.getElementById('status');
+
+            function render() {
+                const online = navigator.onLine;
+                status.dataset.online = String(online);
+                status.textContent = online
+                    ? 'Connection restored. Reloading…'
+                    : 'Waiting for a network connection…';
+
+                if (online) {
+                    window.setTimeout(function () {
+                        window.location.reload();
+                    }, 600);
+                }
+            }
+
+            window.addEventListener('online', render);
+            window.addEventListener('offline', render);
+            render();
+        })();
+    </script>
+</body>
+</html>

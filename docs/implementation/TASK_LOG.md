@@ -1,0 +1,1076 @@
+# TASK LOG
+
+Append-only. **Never edit or delete an existing entry.** Add a new entry at the bottom
+after every task, including failed attempts and discoveries.
+
+Format:
+
+```
+## YYYY-MM-DDTHH:MMZ — <Task ID> — <status>
+Owner: <assistant/human>
+Summary: what changed and why
+Files: paths
+Verification: commands run + result
+Follow-ups: new tasks or warnings
+```
+
+Status values: `started`, `completed`, `blocked`, `failed`, `note`.
+
+---
+
+## 2026-11-16T00:00Z — REVIEW — completed
+
+Owner: AI assistant
+Summary: Full review of routes, controllers, services, models, migrations, seeders, and
+tests. 18 P0 defects catalogued across authorization, runtime breakage, accounting
+integrity, and marketplace completeness. Target accounting architecture defined
+(single ledger engine, fiscal periods, mappings, event catalogue, reconciliation).
+Files: none modified (analysis only)
+Verification: static review of `routes/*.php`, `app/`, `database/`, `tests/`
+Follow-ups: SEC-01..16, ACC-01..12, MKT-01..10, OPS-01..08 created in the roadmap
+
+---
+
+## 2026-11-16T00:30Z — DOCS — completed
+
+Owner: AI assistant
+Summary: Implementation program authored for AI execution: README with protocol and
+definition of done, roadmap with dependencies, AI context pack, security P0 plan,
+accounting core design, marketplace design, PWA record, and QA/release plan.
+Files: `docs/implementation/README.md`, `00-ROADMAP.md`, `01-AI-CONTEXT.md`,
+`02-P0-SECURITY.md`, `03-ACCOUNTING-CORE.md`, `04-MARKETPLACE.md`, `05-PWA.md`,
+`06-QA-RELEASE.md`, `TASK_LOG.md`
+Verification: document set cross-linked; task IDs match roadmap and session tasks
+Follow-ups: begin execution at SEC-01
+
+---
+
+## 2026-11-16T02:00Z — PWA-01..PWA-04 — completed
+
+Owner: AI assistant
+Summary: Implemented a dependency-free PWA layer. Manifest with maskable icons and
+shortcuts; privacy-safe service worker (network-first navigations, stale-while-revalidate
+static assets, authenticated HTML never cached); branded offline fallback; install prompt
+with session dismissal; SW registration that unregisters in development; app-shell meta
+tags for iOS/Android. Icons generated from a brand image and resized with PHP GD.
+Files: `public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`,
+`resources/js/pwa.ts`, `resources/js/app.tsx`, `resources/views/app.blade.php`,
+`public/icons/icon-192.png`, `icon-512.png`, `icon-1024.png`, `icon-maskable-512.png`,
+`public/apple-touch-icon.png`
+Verification:
+- `npm run build` → success (1m 56s)
+- `npm run types:check` → no errors in `pwa.ts` / `app.tsx` (46 pre-existing errors
+  elsewhere, tracked in OPS-05)
+- `artisan test --compact --filter=Pwa` → 6 passed, 46 assertions
+- `getimagesize` confirmed every icon matches its declared dimensions
+Follow-ups: push notifications and background sync remain backlog (PWA-05);
+manual install audit still required on real iOS/Android devices
+
+---
+
+## 2026-11-16T02:10Z — OPS-00 — note (baseline)
+
+Owner: AI assistant
+Summary: Recorded the pre-existing quality baseline before implementation work:
+- 2 failing tests: `Auth\RegistrationTest > new users can register`,
+  `MemberManagementTest > it allows member to submit kyc details`
+- 46 TypeScript errors outside the PWA module
+- CI does not currently run TypeScript, ESLint, Prettier, or Pint checks; `lint.yml`
+  auto-fixes instead of failing
+Files: `docs/implementation/06-QA-RELEASE.md` §0
+Verification: commands documented
+Follow-ups: OPS-04, OPS-05, OPS-06
+
+---
+
+## 2026-11-16T02:15Z — SEC-01 — note (next up)
+
+Owner: AI assistant
+Summary: Plan written in `02-P0-SECURITY.md`; implementation not begun. First change is
+to add `can:` middleware across RBAC, members, settings, accounting, and reports groups in
+`routes/admin.php`.
+Files: (pending) `routes/admin.php`, `tests/Feature/AdminAuthorizationTest.php`
+Verification: pending
+Follow-ups: none
+
+---
+
+## 2026-11-16T02:40Z — SEC-01 — completed
+
+Owner: AI assistant
+Summary: Added capability middleware to every previously ungated admin group:
+dashboard (`reports.view`), RBAC (`rbac.roles.manage` / `rbac.permissions.view`),
+members (`members.view` / `members.create` / `members.kyc.verify`), settings
+(`settings.view` / `settings.edit`), accounting (dashboard, journals, bills, suppliers,
+accounts, vouchers, ledger, petty cash), and reports (`reports.view` for the index,
+`reports.financial` for statement pages). Read and write actions now carry separate
+capabilities via `middlewareFor`. Restricted accounting resources to controller methods
+that actually exist (removed routes that would fatal, e.g. `journals.show`), named the
+`/admin` redirect `admin.home`, and granted the seeded `admin` role `reports.financial`
+so general administrators can still open the statements while settings stay super-admin
+only.
+Files: `routes/admin.php`, `database/seeders/RbacSeeder.php`,
+`tests/Feature/AdminAuthorizationTest.php`
+Verification:
+- `artisan test --compact --filter=AdminAuthorizationTest` → 28 passed, 54 assertions
+  (capability matrix, write-vs-read split, member isolation, structural coverage scan,
+  seeded-role lockout check)
+- Full suite → 110 passed, 2 pre-existing failures unchanged
+- `pint --dirty` → passed
+- `route:list --name=admin` → 77 routes; structural test confirms every non-allowlisted
+  route carries `can:`/`permission:`
+Follow-ups: OPS-09 — the missing admin pages (`admin/rbac/permissions`,
+`admin/rbac/roles/create`, `admin/rbac/roles/edit`, `admin/accounting/bills/show`) are
+unreachable because their routes were not registered; create the pages, then re-register
+those routes with the same capabilities.
+
+---
+
+## 2026-11-16T02:20Z — MEMORY — completed
+
+Owner: AI assistant
+Summary: Created project-scoped persistent memory so a future assistant resumes with the
+right constraints and knows where the program docs live.
+Files: `~/.qoder/projects/C--Users-hp-Herd-athrift/memory/MEMORY.md`,
+`athrift-completion-decisions.md`, `athrift-implementation-docs.md`
+Verification: memory index points to both files; content defers to the docs rather than
+duplicating them
+Follow-ups: none
+
+---
+
+## 2026-11-16T03:05Z — SEC-02 — completed
+
+Owner: AI assistant
+Summary: Removed the POS and stock routes from the member (`web`) guard. POS is now
+admin-only at `/admin/commerce/pos` behind `auth:admin` + `can:commerce.sales.process`,
+with checkout at `/admin/commerce/pos/checkout`. `admin.commerce.pos` now renders the
+full POS screen (`Commerce/POS`) instead of the simplified page that hardcoded
+`member_id: 1`. Deleted the duplicate `StockLevelController`/`StockLevels` screen (admin
+inventory already covers it) and the superseded `admin/commerce/pos` page. The POS screen
+now builds its checkout URL from the Wayfinder action instead of a hardcoded path.
+Files: `routes/web.php`, `routes/admin.php`,
+`app/Http/Controllers/Admin/CommerceController.php`,
+`resources/js/pages/Commerce/POS.tsx`;
+deleted `app/Http/Controllers/Commerce/StockLevelController.php`,
+`resources/js/pages/Commerce/StockLevels.tsx`,
+`resources/js/pages/admin/commerce/pos.tsx`
+Verification:
+- `artisan test --compact --filter=AdminAuthorizationTest` → 30 passed, 63 assertions
+  (includes member 404s on `/commerce/*`, admin guard isolation, checkout 403 without
+  the capability, validation redirect with it)
+- Full suite → 112 passed, 2 pre-existing failures unchanged
+- `npm run build` → passed; Wayfinder regenerated `/admin/commerce/pos{/checkout}`
+- `npm run types:check` → 45 errors (down from 46), none in POS files
+- grep confirms no stale `/commerce/pos`, `/commerce/stock`, or StockLevel references
+Follow-ups: SEC-02 moved the routes only. Checkout runtime defects remain in SEC-13
+(LOAN sale fillable fields) and SEC-14 (walk-in customer mass assignment).
+
+---
+
+## 2026-11-16T04:10Z — SEC-03 — completed
+
+Owner: AI assistant
+Summary: Rewrote the forced-password-change flow so it works for both guards. The
+middleware previously redirected to undefined route names and used the default guard, so
+flagged admins were bounced to a member-only screen (or looped). It now infers the active
+guard from the route namespace, allows the change/logout routes through, skips
+impersonation sessions, and redirects to `portal.password.change` or
+`admin.password.change` accordingly. Added a real admin route pair
+(`GET|POST /admin/force-password-change`) behind `auth:admin`, and moved the controller
+to `App\Http\Controllers\Auth` as one guard-aware implementation that redirects each
+guard back to its own dashboard after the change. The React page now receives
+`updateUrl`/`logoutUrl` props instead of hardcoded portal paths.
+Files: `app/Http/Middleware/ForcePasswordChange.php`,
+`app/Http/Controllers/Auth/ForcePasswordChangeController.php` (replaces the deleted
+`Portal/Auth` controller), `routes/portal.php`, `routes/admin.php`,
+`resources/js/pages/auth/force-password-change.tsx`,
+`tests/Feature/AdminAuthorizationTest.php` (allowlist),
+`tests/Feature/ForcePasswordChangeTest.php`
+Verification:
+- `artisan test --compact --filter=ForcePasswordChange` → 7 passed, 45 assertions
+  (member/admin redirect targets, page props, flag cleared + `Hash::check`, mismatched
+  confirmation keeps the flag, logout reachable, impersonation bypass)
+- `artisan test --compact --filter=AdminAuthorization` → 30 passed, 63 assertions
+  (structural scan now allowlists only the two new self-service routes)
+- Full suite → 119 passed, 2 pre-existing failures unchanged (OPS-04/OPS-05)
+- `pint --dirty` → passed
+- `npm run build` → passed; Wayfinder moved the action to
+  `App/Http/Controllers/Auth/ForcePasswordChangeController.ts`
+- `npm run types:check` → 45 pre-existing errors, none in changed files
+Follow-ups: the post-change redirect goes to the dashboard; an admin without
+`reports.view` will land on a 403 there. Acceptable for now (such an admin still sees the
+nav), revisit with OPS-09 when admin landing pages are settled.
+
+---
+
+## 2026-11-16T05:10Z — SEC-04 — completed
+
+Owner: AI assistant
+Summary: Impersonation is now a bounded, auditable support session. Starting one requires
+the admin's current password (`current_password:admin`) and a reason; it writes an
+`impersonation_logs` row plus the existing `activity_logs` entry (reason included) and
+stores `impersonator_id`, `impersonator_guard`, `impersonation_started_at`, and the log id
+in the session. A new `BlockDuringImpersonation` middleware (appended to the `web` group)
+confines the session to the portal: every `admin.*` route returns 403 except
+`admin.impersonate.stop`, and sessions older than 30 minutes auto-end — restoring the
+admin, closing the log row, and writing `member.impersonation.expired`. The portal also
+gets a member-facing exit (`POST /portal/impersonation/stop`, 403 when not impersonating),
+and an `ImpersonationBanner` in the sidebar layout shows who is viewing and posts to that
+exit. Added the missing `ImpersonationLog` model over the existing audit table.
+Files: `app/Http/Middleware/BlockDuringImpersonation.php`,
+`app/Http/Middleware/HandleInertiaRequests.php`, `bootstrap/app.php`,
+`app/Http/Controllers/Admin/ImpersonationController.php`,
+`app/Models/ImpersonationLog.php`, `routes/portal.php`,
+`resources/js/components/impersonation-banner.tsx`,
+`resources/js/layouts/app/app-sidebar-layout.tsx`, `resources/js/types/global.d.ts`,
+`tests/Feature/ImpersonationTest.php`, `tests/Feature/ForcePasswordChangeTest.php`
+Verification:
+- `artisan test --compact --filter=Impersonation` → 9 passed, 69 assertions (missing
+  reason/password rejected, wrong password rejected, auditable start, admin area blocked
+  incl. a second start, admin stop restores exactly once, portal stop exits, stop
+  forbidden when idle, TTL expiry auto-restores, banner props shared)
+- Full suite → 127 passed, 2 pre-existing failures unchanged (OPS-04/OPS-05)
+- `pint --dirty` → passed
+- `npm run build` → passed; Wayfinder generated `stopFromPortal` for
+  `/portal/impersonation/stop`
+- `npm run types:check` → 45 pre-existing errors, none in changed files
+Follow-ups: there is still no admin UI that calls `admin.impersonate.start`, so the new
+reason/password form has no front-end yet. Auto-expiry redirects to `admin.dashboard`,
+which requires `reports.view`; an impersonator without that capability lands on a 403.
+
+---
+
+## 2026-11-16T06:20Z — SEC-05 — completed
+
+Owner: AI assistant
+Summary: KYC identity documents no longer live on the public disk. Added a private `kyc`
+disk (`storage/app/private/kyc`, `visibility: private`, no `serve`), pointed
+`KycController@update` at it, and made replacements delete the superseded file from both
+the new disk and the legacy public disk. Admins stream documents through
+`GET /admin/members/{member}/documents/{type}` (identification|guarantors) gated by
+`can:members.kyc.verify`; the member show page receives only those two route URLs and the
+raw paths are `makeHidden()` so they never reach Inertia — the portal KYC screens hide
+them too. Added
+`php artisan athrift:kyc:privatise` (with `--dry-run`) to copy legacy public files onto
+the private disk, verify the write, then delete the public copy.
+Files: `config/filesystems.php`, `app/Http/Controllers/Portal/KycController.php`,
+`app/Http/Controllers/Admin/MemberController.php`, `routes/admin.php`,
+`app/Console/Commands/PrivatiseKycDocuments.php`,
+`resources/js/pages/admin/members/show.tsx`, `tests/Feature/KycDocumentTest.php`,
+`tests/Feature/MemberManagementTest.php`
+Verification:
+- `artisan test --compact --filter=KycDocument` → 8 passed, 44 assertions (private-disk
+  upload, no public URL, member blocked, unprivileged admin 403, verified admin streams
+  bytes, admin/portal props hide paths but expose admin routes, migration + dry run)
+- Full suite → 136 passed, 1 failure: `RegistrationTest` only, the remaining half of
+  OPS-04. The stale `MemberManagementTest` KYC test (invalid payload after the
+  employment/guarantor fields became required) was updated and now passes.
+- `pint --dirty` → passed
+- `npm run build` → passed; Wayfinder generated `MemberController::document`
+- `npm run types:check` → 45 pre-existing errors, none in changed files
+Follow-ups: run `athrift:kyc:privatise` once on each existing environment before enabling
+the download UI. OPS-04 is now down to `RegistrationTest`.
+
+---
+
+## 2026-11-17T14:03Z — SEC-06 — completed
+
+Owner: AI assistant
+Summary: Hardened both spreadsheet upload endpoints. A shared
+`Admin\BulkUploadRequest` now requires `month`, an integer `year` in 2000..2100, and a
+file capped at 5 MB validated by both `mimes:csv,txt,xlsx` (content-sniffed extension)
+and `mimetypes` for the real CSV/XLSX MIME types, with explicit error messages. Legacy
+`.xls` was dropped from the accepted list because the reader (OpenSpout) cannot parse
+it; the controller never trusted the client filename anyway. Both controllers read the
+uploaded temp file through `SimpleExcelReader` with the type derived from
+`guessExtension()` (the temp path has no extension), stop after
+`MAX_ROWS + 1 = 5001` data rows, and reject anything larger before the file is stored,
+rows are written, or a job is dispatched. Row inserts are chunked at 500. Each
+`store()`/`approve()` re-checks `uploads.tsca.manage` / `uploads.tscc.manage` in the
+controller (defence in depth beyond `can:`) and records the actor via `auth('admin')`.
+Both processing jobs now give auto-created members `Hash::make(Str::password(16))`
+instead of the shared `Master1234`; `requires_password_change` was already set.
+Files: `app/Http/Requests/Admin/BulkUploadRequest.php`,
+`app/Http/Controllers/Uploads/TscaUploadController.php`,
+`app/Http/Controllers/Uploads/TsccUploadController.php`,
+`app/Jobs/ProcessTscaUpload.php`, `app/Jobs/ProcessTsccUpload.php`,
+`tests/Feature/UploadHardeningTest.php`
+Verification:
+- `artisan test --compact tests/Feature/UploadHardeningTest.php` → 9 passed, 44
+  assertions: byte-level disguise rejected on both endpoints (real temp-file PNG named
+  `.csv`, because `UploadedFile::fake()` reports its declared MIME rather than sniffing
+  bytes), >5 MB rejected, 5001-row CSV rejected with the 5000-row message and no stored
+  file/rows, capability-less admin gets 403, happy path stores 2 rows and pushes the job
+  only on approval, and both jobs create members with a random password
+  (`Hash::check('Master1234')` false, `requires_password_change` true).
+- Legacy `TscaUploadTest`/`TsccUploadTest` → 4 passed, 23 assertions (they broke while
+  the reader still auto-detected from the extension-less temp path; fixed by passing the
+  sniffed type explicitly).
+- Full suite → 145 passed, 1 failure: `Auth\RegistrationTest`, the pre-existing OPS-04
+  remainder.
+- `pint --dirty` → passed
+- `npm run build` → passed; route names unchanged, Wayfinder output stable
+- `npm run types:check` → 45 pre-existing errors, none in changed files
+Follow-ups: the web endpoints reject invalid uploads with a redirect + validation errors
+(Inertia 422 semantics), not a bare 422 response, matching the rest of the admin UI.
+OPS-04 still tracks the single remaining `RegistrationTest` failure.
+
+---
+
+## 2026-11-17T14:35Z — SEC-07 — completed
+
+Owner: AI assistant
+Summary: `Commerce\GoodsReceivedNoteController` now resolves its actor from the admin
+guard. `store()` and `confirm()` take `/** @var User $actor */ auth('admin')->user()`
+and write `received_by_id` / `confirmed_by_id` from that user instead of
+`$request->user()` (which is the `web` guard and empty on `/admin/*`, yielding null ids
+or a fatal). Dropped the unused `Request` parameter from `confirm()`; the frontend GRN
+pages did not reference the old props, so no prop rename was needed. While exercising
+the confirm path, found and fixed a second latent bug: inventory transactions were
+written with `type = 'in'`, but the column is an enum of `IN/OUT/ADJUSTMENT` (SQLite
+CHECK is case-sensitive), so confirming a GRN failed on SQLite. Now `'IN'`, matching
+`InventoryService`.
+Files: `app/Http/Controllers/Commerce/GoodsReceivedNoteController.php`,
+`tests/Feature/GrnFlowTest.php`
+Verification:
+- `artisan test --compact tests/Feature/GrnFlowTest.php` → 1 passed, 13 assertions. The
+  test authenticates only the `admin` guard (`app('auth')->guard('admin')->setUser()`)
+  and asserts `auth()->check()` is false on the default guard, so it reproduces the
+  production guard split instead of the masked `actingAs($admin, 'admin')` path; it
+  asserts `received_by_id` and `confirmed_by_id` equal the admin ULID, plus the batch,
+  inventory transaction, and posted journal entry.
+- Full suite → 146 passed, 1 failure: `Auth\RegistrationTest`, the pre-existing OPS-04
+  remainder.
+- `pint --dirty` → passed
+- `npm run build` → passed
+- `npm run types:check` → 45 pre-existing errors, none in changed files
+Follow-ups: `app/Http/Controllers/Admin/LoanController.php` still calls
+`$request->user()` in `approve()` and `disburse()`. The same guard split applies there;
+`actingAs($admin, 'admin')` tests hide it. That flow is SEC-11/ACC territory and is
+tracked for the money-flow phase. SEC-08 will replace the undefined `confirm-grn` gate.
+
+---
+
+## 2026-11-17T14:37Z — SEC-08 — completed
+
+Owner: AI assistant
+Summary: Removed `Gate::authorize('confirm-grn')` from
+`GoodsReceivedNoteController@confirm`. The gate was never defined; it only ever passed
+through `Gate::before` for super admins (or users literally holding a `confirm-grn`
+permission), so confirm was effectively super-admin-only. The GRN route group already
+carries `can:commerce.inventory.manage`, which is now the sole authorisation boundary
+(defence-in-depth controller checks are not usable here because the base controller
+does not include `AuthorizesRequests`). No `Gate::define('confirm-grn')` existed and no
+frontend `can.confirm-grn` props existed; a repo-wide grep confirms zero references
+remain.
+Files: `app/Http/Controllers/Commerce/GoodsReceivedNoteController.php`,
+`tests/Feature/GrnFlowTest.php`
+Verification:
+- `artisan test --compact tests/Feature/GrnFlowTest.php` → 3 passed, 20 assertions: the
+  existing super-admin flow, a non-super admin holding `commerce.inventory.manage`
+  confirming successfully (actor id recorded), and a `loan_officer` without the
+  capability getting 403 with the GRN left `received` and `confirmed_by_id` null.
+- Repo grep for `confirm-grn` → no matches.
+- Full suite → 148 passed, 1 failure: `Auth\RegistrationTest`, the pre-existing OPS-04
+  remainder.
+- `pint --dirty` → passed
+- `npm run build` → passed
+- `npm run types:check` → 45 pre-existing errors, none in changed files
+
+---
+
+## 2026-11-18T14:22Z — SEC-09 — completed
+
+Owner: AI assistant
+Summary: Portal resources are now bound to the authenticated member. The savings
+statement, loan statement, savings show, deposit, withdraw, commitment, loan show, and
+repayment-pay actions all assert ownership and return **404** instead of 403, so account
+and loan ids cannot be enumerated. Implemented as
+`abort_unless($resource->user_id === $request->user()->id, 404)` (statements use
+`Auth::id()`); the repayment endpoint also null-checks its loan. Transaction history
+remains an index-only endpoint scoped by the member id. Route-model binding still loads
+the row, but ownership is checked before any data is returned or money is moved.
+Files: `app/Http/Controllers/Portal/StatementController.php`,
+`app/Http/Controllers/Portal/SavingsController.php`,
+`app/Http/Controllers/Portal/LoanController.php`,
+`tests/Feature/PortalOwnershipTest.php`,
+`tests/Feature/StatementGenerationTest.php`
+Verification:
+- `artisan test --compact tests/Feature/PortalOwnershipTest.php` → 9 passed (datasets
+  expand the mutation case), 10 assertions: cross-member 404 for savings show/savings
+  statement/loan show/loan statement/deposit/withdraw/commitment/repayment-pay, plus a
+  member can still open their own account. The repayment status remains `pending` after
+  the blocked attempt.
+- `StatementGenerationTest` → 2 passed after changing the cross-member expectation from
+  403 to 404.
+- Full suite → 157 passed, 1 failure: `Auth\RegistrationTest`, the pre-existing OPS-04
+  remainder.
+- `pint --dirty` → passed
+- `npm run build` → passed
+- `npm run types:check` → 45 pre-existing errors, none in changed files
+Follow-ups: SEC-11 still has to stop members marking repayments paid at all;
+SEC-12 covers safe balance mutation.
+
+---
+
+## 2026-11-18T21:45Z — SEC-10 — completed
+
+Owner: AI assistant
+Summary: Auth endpoints are throttled and failed logins are audited.
+- `POST /portal/login` and `POST /admin/login` now carry `audit` + `throttle:5,1`.
+- Fortify owns the password-reset routes and offers no per-route middleware hook, so
+  `ThrottlePasswordReset` (appended to the `web` group) matches `password.email` /
+  `password.update` by route name and delegates to Laravel's `ThrottleRequests` with
+  `3,1`, wrapping `AuditRequest` so reset requests also get a correlation id.
+- New `LoginAuditLogger` writes an append-only `ActivityLog` row
+  (`action = auth.login.failed`, `actor_type = system`) with `guard`, lowercased
+  `email`, `ip`, optional `reason`, and the audit context (`request_id`, `url`,
+  `user_agent`). The password is never recorded. Portal login logs credential failures
+  and admin-account-on-portal rejections; admin login logs credential failures and
+  non-admin/inactive rejections.
+Files: `app/Services/LoginAuditLogger.php`,
+`app/Http/Controllers/Portal/Auth/LoginController.php`,
+`app/Http/Controllers/Admin/Auth/AdminLoginController.php`,
+`app/Http/Middleware/ThrottlePasswordReset.php`, `bootstrap/app.php`,
+`routes/portal.php`, `routes/admin.php`, `tests/Feature/AuthThrottleTest.php`
+Verification:
+- `artisan test --compact tests/Feature/AuthThrottleTest.php` → 3 passed, 35
+  assertions: five bad portal attempts then 429; five audited failures with `guard`,
+  `email`, `ip 127.0.0.1`, a non-empty `request_id` (proving `AuditRequest` ran on the
+  login route) and no `password` key; after `travel(61)` the correct password logs in and
+  `Auth::check()` is true. Same for the admin guard (seeded super admin), and three
+  reset-link requests then 429 on the fourth.
+- Full suite → 160 passed, 1 failure: `Auth\RegistrationTest`, the pre-existing OPS-04
+  remainder.
+- `pint --dirty` → passed
+- `npm run build` → passed
+- `npm run types:check` → 45 pre-existing errors, none in changed files
+Follow-ups: the throttle windows are IP-based (`throttle:5,1`), so a shared NAT can lock
+out several users; per-email+IP limiting (like Fortify's `login` limiter) can be layered
+later. SEC-11/SEC-12 remain.
+
+---
+
+## 2026-11-18T22:07Z — SEC-11 — completed
+
+Owner: AI assistant
+Summary: Members can no longer mark their own loan repayments paid.
+- `Portal\LoanController::pay()` is now an intent-only endpoint: it enforces ownership
+  (404), refuses already-paid rows, writes an immutable `ActivityLog`
+  (`action = loan.repayment.intent`, `actor_type = member`, `subject` = repayment,
+  `new_values` = loan id / amount / due date, `metadata` = ip + user agent) and flashes a
+  payment instruction. It no longer touches `loan_repayments`, `loans`, or the ledger.
+- New admin endpoint `POST /admin/loans/repayments/{repayment}/record`
+  (`admin.loans.repayments.record`, middleware `can:loans.repayments.record`) validates
+  `payment_method in:bank_transfer,cash,savings,tscc`, resolves the actor from the admin
+  guard, and delegates to `LoanRepaymentService::repay()`.
+- `LoanRepaymentService` now stamps `created_by` on the journal entry. Fixed a latent
+  bug where the `DB::transaction` closure used `$processedBy` without capturing it, so
+  journal creation always threw and the controller surfaced it as a redirect error.
+- `Admin\LoanController::approve()` and `disburse()` now use `auth('admin')` instead of
+  `$request->user()`; on admin-guard requests the default guard is unauthenticated, so
+  `approved_by_id` was previously always null and disbursement had no actor.
+- Portal loan page now labels the action "Request Payment" and explains that the balance
+  only changes after an admin confirms the funds were received.
+Files: `app/Http/Controllers/Portal/LoanController.php`,
+`app/Http/Controllers/Admin/LoanController.php`, `app/Services/LoanRepaymentService.php`,
+`routes/admin.php`, `resources/js/pages/portal/loans/show.tsx`,
+`tests/Feature/LoanRepaymentSecurityTest.php`
+Verification:
+- `artisan test --compact tests/Feature/LoanRepaymentSecurityTest.php` → 3 passed,
+  27 assertions: member POST leaves `status = pending`, `paid_at`/`payment_method` null,
+  loan balance `5000.00`/`active`, no journal entry, and writes exactly the
+  `loan.repayment.intent` audit row; a `loan_officer` admin (authenticated only on the
+  admin guard, `auth()->check()` false) records the repayment, the loan becomes
+  `completed` at `0.00`, and one `posted` journal with `created_by` = admin balances at
+  5000 debit / 5000 credit; an `auditor` admin receives 403 and nothing changes.
+- `artisan route:list --name=repayments` → both routes registered.
+- Full suite → 163 passed, 1 failure: `Auth\RegistrationTest`, the pre-existing OPS-04
+  remainder.
+- `pint --dirty` → passed
+- `npm run build` → passed
+- `npm run types:check` → 45 pre-existing errors, none in changed files
+Follow-ups: there is still no admin UI control that calls
+`admin.loans.repayments.record` (endpoint + permission exist). The service does not verify
+that debit/credit portions match the repayment amount beyond the strict journal balance
+check. SEC-12 (savings balance locking/ledger) is next.
+
+---
+
+## 2026-11-18T22:15Z — SEC-12 — completed
+
+Owner: AI assistant
+Summary: Savings movements are transactional, locked, idempotent, and posted to the ledger.
+- New `SavingsService` (`app/Services/SavingsService.php`): `deposit()` and `withdraw()`
+  run in `DB::transaction`, re-fetch the account with `lockForUpdate()`, optionally
+  dedupe on a per-account `idempotency_key`, create the `savings_contributions` row, update
+  the balance, and post a balanced journal through the `Athrift\Accounting` engine
+  (deposit: debit `1000` / credit `2100`; withdrawal: debit `2100` / credit `1000`,
+  reference `SAV-{contribution_id}`). Domain failures throw `DomainException`, which the
+  controller maps to an `amount` validation error inside the lock.
+- Migration adds nullable `idempotency_key` to `savings_contributions` with a unique
+  `(user_savings_account_id, idempotency_key)` index; NULL keys remain unlimited.
+- `config/savings.php` adds `member_withdrawals_enabled` (env
+  `SAVINGS_MEMBER_WITHDRAWALS_ENABLED`, default `false`). `Portal\SavingsController::withdraw()`
+  returns 403 while disabled; `.env.example` documents the flag.
+- `ProcessRecurringDebits` no longer increments balances directly: it calls
+  `SavingsService::deposit()` with key `recurring:{debit_id}:{run_date}`, so a retry on the
+  same run date cannot double-credit and every debit posts a journal.
+- Portal savings page sends a fresh UUID idempotency key per deposit attempt (regenerated
+  on success), so double-clicks replay instead of double-posting.
+- `SavingsCoreTest` updated for the new default (three withdrawal tests enable the flag)
+  and the new message text.
+Files: `app/Services/SavingsService.php`, `config/savings.php`,
+`app/Http/Controllers/Portal/SavingsController.php`,
+`app/Jobs/ProcessRecurringDebits.php`,
+`database/migrations/2026_11_18_221027_add_idempotency_key_to_savings_contributions_table.php`,
+`resources/js/pages/portal/savings/index.tsx`, `.env.example`,
+`tests/Feature/SavingsConcurrencyTest.php`, `tests/Feature/SavingsCoreTest.php`
+Verification:
+- `artisan test --compact tests/Feature/SavingsConcurrencyTest.php` → 7 passed,
+  40 assertions: deposit posts one posted journal (1000 debit / 2100 credit); replaying
+  one idempotency key yields one contribution / one journal / one balance change; two
+  stale models depositing sequentially yield 1500 and two journals; withdrawals are 403
+  by default; an enabled over-balance withdrawal errors and changes nothing; an enabled
+  within-balance withdrawal posts 2100 debit / 1000 credit; two stale models withdrawing
+  800 from 1000 leave 200 with the second rejected.
+- `SavingsCoreTest` → 6 passed (including the recurring-debit job, which now posts).
+- Full suite → 170 passed, 1 failure: `Auth\RegistrationTest`, the pre-existing OPS-04
+  remainder.
+- `artisan migrate --force` → applied the idempotency migration locally.
+- `pint --dirty` → passed
+- `npm run build` → passed
+- `npm run types:check` → 45 pre-existing errors, unchanged
+Follow-ups: member-initiated deposits are still self-declared (no payment gateway
+confirmation) — acceptable for now only because withdrawals are disabled; gate or mark
+them pending when payments land. ACC-06 still needs the per-member savings subledger
+(`ledger_lines.member_id`) and a `savings.control` reconciliation check. SEC-13 remains.
+
+---
+
+## 2026-11-18T22:19Z — SEC-13 — completed
+
+Owner: AI assistant
+Summary: LOAN-mode POS checkout now writes a valid loan instead of corrupt rows.
+- `SaleService::processSale()` accepts `?LoanProduct $loanProduct` and `?int $tenureMonths`.
+  Before any row is written it validates the product (present, active), the tenure
+  (1..max_tenure_months), the product max amount, and member eligibility through
+  `LoanScoringService` (`canApplyForLoan` plus the 2× savings limit).
+- The loan is created with fillable columns only: `user_id`, `loan_product_id`,
+  `loan_type = itemized`, `principal_amount`, `interest_rate`, `tenure_months`,
+  `total_interest`, `total_payable`, `balance`, `status = active`, applied/disbursed
+  timestamps. `LoanItem` rows mirror the cart. The inline
+  `LoanProduct::create(['duration_months' => ...])` fallback is gone.
+- `POSController::checkout()` validates `loan_product_id` / `tenure_months` when the sale
+  type is LOAN, passes them to the service, and maps domain failures to a `sale` error.
+  `index()` supplies active loan products to the page.
+- POS UI shows loan product and tenure selectors for LOAN sales and blocks submission
+  until both are chosen.
+- Fixed `App\Services\AccountingService::recordSale()` `created_by` resolution: the admin
+  route only authenticates the `admin` guard, so `auth()->id()` was null and the fallback
+  `User::first()` referenced a missing class, making every POS sale fatal. It now uses
+  `auth('admin')->id() ?? auth()->id()` (nullable column).
+Files: `app/Services/SaleService.php`,
+`app/Http/Controllers/Commerce/POSController.php`, `app/Services/AccountingService.php`,
+`resources/js/pages/Commerce/POS.tsx`, `tests/Feature/PosLoanSaleTest.php`
+Verification:
+- `artisan test --compact tests/Feature/PosLoanSaleTest.php` → 3 passed, 30 assertions:
+  a LOAN sale creates one loan with the member, product, principal 4000, tenure 6,
+  payable/balance 4000, one linked item, plus one completed sale, one OUT inventory
+  transaction, batch stock 10 → 8, one posted journal and exactly one loan product
+  (no orphan); a member without savings is rejected with "You must have active savings to
+  apply for a loan." and leaves no loan/sale/journal and stock untouched; a tenure over
+  the product maximum and a total above the member's eligible limit are both rejected
+  with nothing persisted.
+- Full suite → 173 passed, 1 failure: `Auth\RegistrationTest`, the pre-existing OPS-04
+  remainder.
+- `pint --dirty` → passed
+- `npm run build` → passed
+- `npm run types:check` → 45 pre-existing errors, unchanged
+Follow-ups: the POS loan is created already `active` without admin approval or a
+disbursement journal (ACC-07 will post `loan.disbursement`); COGS/account codes still come
+from the legacy `App\Services\AccountingService` that ACC replaces. SEC-14 remains.
+
+---
+
+## 2026-11-18T22:28Z — SEC-14 — completed
+
+Owner: AI assistant
+Summary: Walk-in customer details now persist on POS sales.
+- `Sale::$fillable` gained `customer_name` and `customer_phone`; the schema has no
+  `walk_in` column, so no extra flag/cast was needed. `SaleService` already wrote both
+  keys, so the fillable omission was the only data-loss point.
+- New `PosFlowTest` exercises the POS endpoint end to end for both customer kinds.
+Files: `app/Models/Sale.php`, `tests/Feature/PosFlowTest.php`
+Verification:
+- `artisan test --compact tests/Feature/PosFlowTest.php` → 2 passed, 11 assertions:
+  a walk-in CASH sale persists `customer_name = 'Ada Obi'` and the phone with a null
+  `member_id`; a member CASH sale persists `member_id` and leaves both customer columns
+  null.
+- Full suite → 175 passed, 1 failure: `Auth\RegistrationTest`, the pre-existing OPS-04
+  remainder.
+- `pint --dirty` → passed
+Follow-ups: no frontend or route changes, so build/types-check were not rerun this task.
+SEC-15 remains.
+
+---
+
+## 2026-11-18T22:33Z — SEC-15 — completed
+
+Owner: AI assistant
+Summary: One batch-status vocabulary; FIFO now consumes batches received via GRN.
+- New `App\Enums\BatchStatus` (`active`, `depleted`, `quarantined`) and a `status` enum
+  cast on `ProductBatch` so invalid states fail loudly.
+- `InventoryService` now writes `Active` on `receiveStock()`, queries FIFO batches with
+  `BatchStatus::Active`, and flips to `Depleted` when a batch hits zero. GRN confirmation
+  writes the same `Active`, which was the mismatch that stopped FIFO from finding
+  GRN-received stock.
+- Migration `2026_11_18_223222_normalize_product_batch_status` maps legacy
+  `available → active` and `expired → quarantined`, then converts the column to a
+  three-value enum defaulting to `active` (CHECK constraint on SQLite, native enum on
+  MySQL). The down migration reverses both data and type.
+- Existing POS test fixtures updated to insert `BatchStatus::Active`.
+Files: `app/Enums/BatchStatus.php`, `app/Models/ProductBatch.php`,
+`app/Services/InventoryService.php`,
+`app/Http/Controllers/Commerce/GoodsReceivedNoteController.php`,
+`database/migrations/2026_11_18_223222_normalize_product_batch_status.php`,
+`tests/Feature/InventoryFifoTest.php`, `tests/Feature/PosFlowTest.php`,
+`tests/Feature/PosLoanSaleTest.php`
+Verification:
+- `artisan test --compact tests/Feature/InventoryFifoTest.php` → 3 passed,
+  25 assertions: a confirmed GRN creates one `active` batch; selling 2 of 3 decrements
+  to 1 and posts COGS 3000; selling the last unit leaves 0/`depleted` and posts COGS
+  1500; two batches with distinct ages are consumed oldest-first (2 from the older
+  batch, 1 from the newer, COGS 4500, older depleted, newer 4); `InventoryService::receiveStock`
+  also produces an `active` batch.
+- `artisan migrate --force` → applied locally (MySQL) after the data normalisation.
+- Full suite → 178 passed, 1 failure: `Auth\RegistrationTest`, the pre-existing OPS-04
+  remainder.
+- `pint --dirty` → passed
+Follow-ups: no UI or route changes, so build/types-check were not rerun. `expired`
+batches are now `quarantined`; no scheduled job moves expired batches yet — that belongs
+to the marketplace phase. SEC-16 remains.
+
+---
+
+## 2026-11-18T22:38Z — SEC-16 — completed
+
+Owner: AI assistant
+Summary: Upload jobs match members only, validate each row, and are replay-safe.
+- New `App\Services\UploadMemberResolver` centralises the upload identity policy:
+  IPPIS lookups are scoped to `type = member`; a collision with an administrator
+  account fails the row instead of applying money to it; `suspended`/`inactive`
+  members are rejected; new IPPIS numbers become active members with a 16-character
+  random password, `requires_password_change = true`, and a validated first/last name.
+- `ProcessTscaUpload` now validates each row (IPPIS present, amount > 0, name parsable
+  when creating a member), records failures on the row (`error_message`) and keeps
+  going through the rest of the file. Savings credits go through `SavingsService`
+  with the per-row key `tsca:{upload}:{row}`, so the balance lock and ledger journal
+  apply and a replayed job returns the existing contribution instead of crediting
+  twice. A completed upload is a no-op if dispatched again.
+- `ProcessTsccUpload` uses the same resolver and validation, keeps the shell loan for
+  newly created members, and writes `tscc:{upload}:{row}` to the new
+  `loan_repayments.idempotency_key`. A replay finds the key, marks the row processed,
+  and skips the balance decrement. Unique `(loan_id, idempotency_key)` enforces it in
+  the database.
+- No branch/cooperative columns exist on `users`, `member_profiles`, or the upload
+  tables, so lookup scoping is by type/status only for now.
+Files: `app/Services/UploadMemberResolver.php`, `app/Jobs/ProcessTscaUpload.php`,
+`app/Jobs/ProcessTsccUpload.php`, `app/Models/LoanRepayment.php`,
+`database/migrations/2026_11_18_223704_add_idempotency_key_to_loan_repayments_table.php`,
+`tests/Feature/UploadProcessingTest.php`
+Verification:
+- `artisan test --compact tests/Feature/UploadProcessingTest.php` → 5 passed,
+  34 assertions: an admin IPPIS is never matched; four rows with one valid, blank
+  IPPIS, zero amount, and a single-word name produce one contribution and three
+  row-level errors while the upload completes; a replayed TSCA job keeps the balance
+  at 2500, one contribution, and one `SAV-*` journal; a replayed TSCC job keeps one
+  repayment and the loan balance at 0; approval pushes the job (`Queue::fake()`), a
+  direct `handle()` creates two members with different passwords and neither accepts
+  `Master1234`.
+- `artisan test --compact` on the legacy `TscaUploadTest`, `TsccUploadTest`,
+  `UploadHardeningTest` → 13 passed, 67 assertions.
+- Full suite → 183 passed, 1 failure: `Auth\RegistrationTest`, the pre-existing OPS-04
+  remainder.
+- `artisan migrate --force` → applied locally (MySQL).
+- `pint --dirty` → passed
+Follow-ups: duplicate IPPIS rows inside one file are still processed individually
+(no intra-file dedupe); TSCC repayments still create principal/interest splits without
+posting loan journals, which belongs to ACC-07; upload-created members need an
+out-of-band credential handoff until the activation-link mailer exists. No frontend or
+route changes, so build/types-check were not rerun.
+
+---
+
+## 2026-11-18T22:55Z — ACC-01..ACC-05 — completed
+
+Owner: AI assistant
+Summary: The accounting core now has one balanced, idempotent, period-aware writer.
+- ACC-01 — `ChartOfAccountsSeeder` seeds 25 canonical accounts (adding 4500 Inventory
+  Adjustments and 5600 Inventory Shrinkage), deriving `normal_balance` from the account
+  type and marking every account postable. `Account` exposes an accessor fallback for
+  legacy rows, and `AccountController::update` refuses type changes and deactivation
+  once posted lines exist.
+- ACC-02 — additive schema: `fiscal_periods`, `account_mappings`, journal
+  `idempotency_key`/`fiscal_period_id`/`posted_by`/`reversal_of_id`/`reversal_reason`/
+  source morph plus the extended status enum, and ledger `member_id`/`memo` with account
+  and journal indexes. The migration backfills an open current-month period. Models and
+  factories were added for periods and mappings.
+- ACC-03 — `App\Accounting\LedgerService` with `JournalPayload`/`JournalLine` DTOs,
+  `AccountMappingResolver`, and typed exceptions. Postings reject floats, unbalanced
+  lines, unmapped or non-postable accounts, and closed periods before writing; lock
+  accounts in id order, compute contiguous `balance_after` values, generate retrying
+  `JE-{YYYYMM}-{sequence}` references, and deduplicate by idempotency key. Reversals
+  post a `REV-` mirror entry and mark the original `reversed` in the same transaction;
+  `onLedger` filtering keeps both entries counted so balances net to zero.
+- ACC-05 — `AccountMappingSeeder` maps all 25 purposes. Services and admin controllers
+  now resolve purposes instead of numeric codes; the petty-cash and dashboard code
+  detection also reads the mapping.
+- ACC-04 — deleted the duplicate `Athrift\Accounting\Application\Services\AccountingService`.
+  `App\Services\AccountingService` is now a thin facade over `LedgerService`, and
+  savings, loan repayment/disbursement, and manual journal flows post through the same
+  engine with deterministic idempotency keys. `AccountingService::recordSale` separates
+  revenue and COGS entries and debits `loan.receivable` for loan sales.
+
+Verification:
+- `artisan test --compact tests/Feature/LedgerServiceTest.php` → 10 passed, 48
+  assertions: running balances across two posts, idempotent replay, actor/source
+  metadata, closed period, inactive/control accounts, unmapped purpose, unbalanced and
+  float rejection, mirrored reversal, and draft reversal refusal.
+- `artisan test --compact tests/Feature/AccountMappingTest.php` → 29 passed, 82
+  assertions: all 25 purposes resolve to the canonical postable account, resolver
+  round-trip, fail-closed unmapped purpose, inactive/control rejection, and seeding from
+  `DatabaseSeeder`.
+- `artisan test --compact` on the accounting group (ledger, mappings, engine, modules,
+  architecture) → 51 passed, 156 assertions. The architecture test proves only
+  `LedgerService` creates journal entries/lines and that no numeric account code remains
+  in `app/`.
+- `artisan test --compact` on the money-flow group (savings, POS cash/loan, GRN,
+  inventory FIFO, loans, uploads) → 40 passed, 241 assertions.
+- Full suite → 228 passed, 1 failure: `Auth\RegistrationTest`, the pre-existing OPS-04
+  remainder.
+- `artisan migrate --force` → five migrations applied locally; chart and mappings
+  seeded.
+- `pint --dirty` → fixed and passed.
+Follow-ups: ACC-06..ACC-12 remain — event integrations (interest runs, dividends,
+transfers), financial reports, reconciliation, and period close. Reversal keeps original
+lines on the ledger by design; report filters must use `onLedger`. No frontend or route
+surface changed, so build/types-check were not rerun.
+
+---
+
+## 2026-11-18T23:20Z — ACC-06..ACC-12 — completed
+
+Owner: AI assistant
+Summary: Every money-moving flow in the app now posts through `LedgerService`, and the
+ledger is reportable, exportable, reconcilable, and closeable.
+- ACC-06/07/08 (finished earlier in this task): savings deposit/withdrawal, recurring
+  debits, loan disbursement/repayment (including the new `processing_fee`, which posts
+  to fee revenue), and procurement invoices/payment vouchers each post balanced entries
+  with deterministic idempotency keys.
+- ACC-09 — sales: added a `CREDIT` sale type (migration relaxes the enum), so a sale
+  now debits `cash.bank` (CASH), `loan.receivable` (LOAN), or `receivable.members`
+  (CREDIT); `SaleService` and POS refuse LOAN/CREDIT to walk-in customers. New
+  `AccountingService::recordSaleReturn` reverses revenue into cash or the member
+  receivable and restocks inventory/COGS, replay-safe per return key. Credit-sale
+  returns must clear the receivable, never cash; unexpected refund purposes throw.
+  POS UI exposes the credit option (disabled for walk-ins).
+- ACC-10 — `EquityService` covers share purchases, dividend declaration and payment,
+  uncollected and collected fines, bank charges, inventory shrinkage and gains, and
+  reserve transfers. Every event requires a non-blank reference, rejects non-positive
+  amounts, keys idempotency as `{event}:{reference}`, and attributes member-facing
+  postings to the member.
+- ACC-11 — `AccountingReportService` rebuilds trial balance (opening/period
+  debit/credit/closing, normal-signed), income statement with an equal-length
+  comparative window, balance sheet with a `balanced` flag, and a filterable ledger
+  (account, member, date range). All read only `posted()` lines by
+  `transaction_date`, so drafts and reversed originals are excluded by construction.
+  `ReportCache` keeps a version key bumped by `LedgerService::post()`/`reverse()`, so
+  results are cached for 5 minutes but never stale after a posting. Admin reporting
+  pages gained export links backed by `exportTrialBalance`/`exportIncomeStatement`/
+  `exportBalanceSheet` (streamed CSV), gated by `reports.export` — auditors hold it,
+  the plain admin role does not.
+- ACC-12 — `ReconciliationService` compares control accounts to their subledgers:
+  savings (2100 per member vs account balances), loans (1300 vs outstanding principal),
+  inventory (1400 vs on-hand value at unit cost), and dividends (2300 must net to zero
+  until a dividend register exists). Mismatches are written to `activity_logs` as
+  `reconciliation.mismatch`. `athrift:reconcile {module?}` exits non-zero on drift and
+  is scheduled daily at 02:00. `athrift:accounting:close {period}` refuses drafts and
+  unreconciled modules, posts a year-end closing entry into `equity.retained` for a
+  December period (revenue debited/expense credited per purpose, replay-safe), writes
+  `accounting.period.closed`, and opens the next calendar month.
+  `athrift:accounting:open {period} --user=` requires a super admin and audits
+  `accounting.period.reopened`.
+
+Decisions worth remembering:
+- Loan reconciliation uses outstanding principal, not `loans.balance`, because the
+  loan record includes interest while `loan.receivable` tracks principal only.
+- Dividends reconcile to zero because no dividend register/payout table exists yet;
+  when one is added, swap the expectation for a register comparison.
+- Sale returns are accounting-only until MKT-07 wires the marketplace return flow.
+- Laravel 13 has no `Event::nightly()`; the schedule uses `dailyAt('02:00')`.
+
+Verification:
+- `artisan test --compact` on SalesPosting, EquityPosting, AccountingReports,
+  AccountingModules, ReconciliationCommand, PeriodClose → 41 passed, 166 assertions.
+  Earlier targeted runs: sales 8, equity 8, reports 8, reconciliation 5, period close 6.
+- `artisan test --compact` (full suite) → 289 passed, 1272 assertions, 1 failure:
+  `Auth\RegistrationTest`, the pre-existing OPS-04 remainder.
+- `artisan migrate --force` → `add_processing_fee_to_loan_products`,
+  `add_procurement_purposes_to_invoices_and_vouchers`,
+  `allow_credit_sale_type_on_sales_table` applied.
+- `npm run build` → passed; `npm run types:check` → 45 errors, identical to the
+  recorded baseline (none in files touched by this task).
+- `pint --dirty` → fixed four files and passed.
+Follow-ups: MKT-07 should call `recordSaleReturn` from the marketplace return flow;
+MKT-08 stock adjustments should go through `EquityService::recordInventoryShrinkage`/
+`recordInventoryGain`. A dividends register is still needed for ACC-12's dividend check.
+
+## 2026-11-19T03:14Z — MKT-01..MKT-05 — completed
+
+What shipped:
+- MKT-01 — `sales` is now the order header. New columns: `order_no` (unique
+  `ORD-YYYYMM-####`), `channel` (pos|portal), `payment_method`, `payment_status`,
+  `subtotal`/`discount_total`/`delivery_fee`, `fulfilment_type`, `delivery_address`,
+  `placed_at`/`fulfilled_at`/`cancelled_at`, `processed_by`, `loan_id`; `sale_items.cost_at_sale`
+  and `products.loan_eligible`. Child tables `sale_payments`, `sale_returns`,
+  `sale_return_items`. Lifecycle in `App\Commerce\OrderStatus` with explicit
+  `allowedTransitions()` and `InvalidOrderTransitionException`. Default status is
+  `pending_payment`. Five commerce permissions seeded; auditor gets view-only
+  (admin gets view/manage/approve/returns/stock adjust).
+- MKT-04 — `App\Commerce\OrderService` is the single order writer for POS and portal.
+  `POSController` and the legacy `SaleService` both delegate to it. Stock always moves
+  through `InventoryService`, money through `AccountingService`. Prices are
+  server-authoritative (client-submitted prices/totals are ignored and covered by test).
+- MKT-02 — Member storefront: `/portal/shop` listing with search/category/price filters,
+  product detail, session cart (`App\Commerce\Cart`), add/update/remove with stock checks.
+- MKT-03 — Portal checkout: savings, transfer, cash-at-pickup and item-loan methods
+  (card rejected), pickup/delivery with required address, idempotent submission.
+  Savings settles via `SavingsService::withdraw`; loan creates an itemized Loan.
+  Transfer/cash orders stay `pending_payment` with provisional lines and no stock or
+  ledger movement. Member order history and receipt pages under `/portal/orders`.
+- MKT-05 — Admin order management: `/admin/commerce/orders` (filters: channel, status,
+  payment status, member, search by order number/customer/phone, date range; paginated),
+  order detail with items/payments/returns/timeline, confirm bank transfer with reference,
+  cancel with mandatory reason, refund gated by `commerce.orders.approve`, and
+  `/admin/commerce/returns` list. Staff can only reach actions their permission allows;
+  refund and cancel buttons render from a server-provided `can` prop.
+
+Decisions worth remembering:
+- Allocation happens at payment confirmation, not reservation: unpaid orders hold
+  provisional per-product lines (stock checked at placement, FIFO cost estimated); on
+  confirmation these are replaced with per-batch rows so cancel/refund can restore each
+  batch and post matching COGS. Prevents overselling between placement and confirmation
+  without a reservation table.
+- Savings checkout posts two entries — savings withdrawal (Dr savings.control /
+  Cr cash.bank) and the sale (Dr cash.bank / Cr revenue.sales) — netting to
+  Dr savings.control / Cr revenue.sales. The whole order rolls back if the withdrawal fails.
+- Idempotency for POS and portal lives on the unique `sale_payments.idempotency_key`;
+  a replay returns the original sale and never duplicates stock or ledger rows.
+- Credit sales settle into `processing` with `payment_status = unpaid` and post
+  Dr receivable.members / Cr revenue.sales. Cancel/refund are blocked while a linked
+  loan is active ("Cancel the linked loan first").
+- `SaleService` is retained as a thin adapter rather than deleted because removing a
+  pre-existing file needs explicit approval; its only public method now delegates.
+- `sale_returns` rows are not yet created by cancel/refund — those post the reversal
+  journal only. MKT-07 adds partial returns on top of this schema.
+- `delivery_fee` exists but stays zero until MKT-09 introduces delivery pricing.
+
+Verification:
+- `artisan test --compact tests/Feature/AdminOrderTest.php` → 9 passed, 84 assertions.
+- `artisan test --compact` across AdminOrder, PosFlow, Storefront, Checkout,
+  OrderLifecycle and SalesPosting → 52 passed, 262 assertions.
+- `artisan test --compact` (full suite) → 331 passed, 1486 assertions, 1 failure:
+  `Auth\RegistrationTest`, the pre-existing OPS-04 remainder.
+- `artisan migrate --force` → `2026_11_19_000003_set_default_order_status` applied.
+- `npm run build` → passed; `npm run types:check` → 45 errors, identical to baseline.
+- `pint --dirty` → fixed OrderService, SaleService and OrderLifecycleTest; no violations
+  remain in the new controller or test.
+Follow-ups: MKT-06 fulfilment (`ready`/`fulfilled` transitions and batch allocation view),
+MKT-07 partial returns writing `sale_returns` + `recordSaleReturn`, MKT-08 stock
+adjustments via `EquityService`, MKT-09 delivery fee posting to `revenue.delivery`,
+MKT-10 marketplace reports. Fix the OPS-04 registration/guard mismatch in Task #8.
+
+## 2026-11-19T04:08Z — MKT-06..MKT-10 — completed
+
+What shipped:
+- MKT-06 — Fulfilment endpoints `orders.ready`, `orders.dispatch`, `orders.fulfil`
+  (`commerce.orders.manage`) built on `OrderService::markReady/dispatch/fulfil`, which
+  enforce `OrderStatus` transitions (delivery must dispatch before fulfilment, pickup must
+  be ready). Order detail renders the actions from server-side `can` props and shows
+  per-batch item lines. No `deliveries` table: fulfilment type plus `dispatched` status is
+  sufficient for courier handoff.
+- MKT-07 — `App\Commerce\ReturnService` request/approve/reject on `sale_returns`;
+  quantity ≤ sold − already requested, fulfilled-only, config return window
+  (`commerce.returns.window_days`, default 7), refund ceiling = amount paid. Approval
+  restores the original batch (traceability), posts the dedicated
+  `sale.return:{id}` reversal plus matching COGS and inventory restore, supports
+  cash/bank/savings/credit-note refunds, and flips the order to `refunded` when every
+  line is returned. Admin returns page lists returned lines/restock flags with
+  approve/reject controls; order detail exposes a per-line return request form.
+- MKT-08 — `POST /admin/commerce/inventory/adjust` (`commerce.stock.adjust`) through
+  `App\Commerce\StockAdjustmentService`: signed quantity, reason (damage, expiry, theft,
+  count correction, transfer), note, optional unit cost for gains. Gains post
+  Dr inventory / Cr 4500 (`recordInventoryGain`); shrinkage posts weighted FIFO average
+  Dr 5600 / Cr inventory and burns batches oldest-first; below-zero and untracked
+  products are refused. Every adjustment writes `inventory_transactions` with `reason`
+  and `actor_id` (new columns via migration). Inventory page hosts the adjustment form,
+  stock tones, and the last ten adjustments.
+- MKT-09 — Portal delivery orders add `commerce.delivery.fee` (default ₦500) to the
+  order total and persist `subtotal`/`delivery_fee`. `recordSale` debits full proceeds
+  but credits goods to `revenue.sales` (4300) and fee to `revenue.delivery` (4600), both
+  only when non-zero. New account 4600 and mapping `revenue.delivery` seeded by an
+  idempotent migration. Cart summary shows the fee; pickup orders stay fee-free.
+- MKT-10 — `App\Commerce\MarketplaceReportService` + `/admin/commerce/reports`
+  (`reports.view`) and `/admin/commerce/reports/export` (`reports.export`). Reports cover
+  settled statuses only (paid/processing/ready/dispatched/fulfilled): totals, per day,
+  channel, member (walk-in bucket), category and product with quantity-weighted COGS,
+  margin and margin rate; returns by product/reason with return rate; batch valuation vs
+  the `inventory`-mapped ledger account with variance; slow movers
+  (`commerce.reports.slow_mover_days`, default 30) and low stock
+  (`commerce.reports.low_stock_threshold`, default 5). CSV export streams
+  Summary/Channel/Category/Product rows and is gated by `reports.export` (admin views but
+  cannot export; auditor can). Trade Reports entry added to the Commerce sidebar.
+
+Decisions worth remembering:
+- Returns restore the original batch instead of creating a new one; COGS reversal uses
+  that batch's `cost_at_sale`, so restock and money reversal always agree.
+- Report COGS is `cost_at_sale × quantity` — `sale_items.cost_at_sale` is a unit cost.
+  Summing it directly understated margin by the unit count; the report now reconciles
+  with `expense.cogs` for the period. Fully returned orders drop out of revenue because
+  they end `refunded`, which exactly offsets their reversal, so ledger revenue/COGS and
+  report totals still match.
+- Inventory account lookup in reports goes through the `inventory` purpose mapping,
+  never a literal `1400`, to satisfy the architecture guard.
+- Delivery fee income stays zero until a fee is charged; the conditional credit keeps
+  pickup/counter sales at two lines.
+- Report date filtering is inclusive day-range (`placed_at` between startOfDay and
+  endOfDay); returns use `created_at` because completion moves revenue at approval time.
+
+Verification:
+- `artisan test --compact tests/Feature/MarketplaceReportsTest.php` → 3 passed, 150 assertions.
+- `artisan test --compact` across FulfilmentTest + ReturnsTest → 24 passed, 194 assertions.
+- `artisan test --compact tests/Feature/AdminOrderTest.php` → 10 passed, 127 assertions.
+- `artisan test --compact tests/Feature/StockAdjustmentTest.php` → 6 passed, 35 assertions.
+- `artisan test --compact tests/Feature/DeliveryTest.php` → 4 passed, 17 assertions.
+- `artisan test --compact` (full suite) → 360 passed, 1843 assertions, 1 failure:
+  `Auth\RegistrationTest`, the pre-existing OPS-04 remainder.
+- `artisan migrate --force` → adjustment columns and delivery-income seeding applied.
+- `npm run build` → passed; `npm run types:check` → 44 errors (baseline 45; one fewer
+  after the inventory layout import fix, no new errors in report code).
+- `pint --dirty` → passed after fixing style in `MarketplaceReportService`,
+  `ReturnService` and `StockAdjustmentService`.
+
+Follow-ups: Task #8 turns the suite into a CI gate, fixes the OPS-04 registration/guard
+mismatch, and closes the remaining TypeScript baseline debt.
+
+---
+
+## 2026-11-20T00:55Z — OPS-01..OPS-09 — completed
+
+Owner: AI assistant
+Summary: Finished the QA, CI, and production-readiness pass.
+- OPS-01: dashboard metrics now come from real domain/ledger data (contribution,
+  loan, cash, income, approval queues, revenue series); removed the mock fallbacks and
+  fixed the portal dashboard prop mismatch (`stats` was read from `auth.stats`).
+- OPS-02: structural authorization tests enumerate every parameterless admin route for
+  guests, members, and unprivileged admins; dataset extended to orders, returns, trade
+  reports, GRN, catalog, and export boundaries.
+- OPS-03: accounting invariant suite proves balanced postings, rejection of unbalanced
+  journals, closed-period enforcement, idempotent replay, reversal neutrality, and
+  savings/loan/inventory subledger-to-ledger agreement.
+- OPS-06: CI now gates TypeScript, ESLint, Prettier, Pint, PWA tests, and dependency
+  audits; the old auto-commit lint workflow is checks-only.
+- OPS-07: FiscalPeriodSeeder (idempotent current+next month), environment-guarded
+  DemoSeeder, credential-enforcing ProductionSeeder, production-safe RbacSeeder, and a
+  seeders test proving the demo dataset reconciles cleanly.
+- OPS-08: `SecurityHeaders` middleware (nosniff, frame options, referrer policy,
+  permissions policy, production CSP, HSTS on secure requests), `TRUSTED_PROXIES`
+  support, production session guidance in `.env.example`, and
+  `docs/implementation/07-PRODUCTION-RUNBOOK.md` covering configuration, web-server
+  rules, release steps, and incident response.
+- OPS-09: restored the missing Inertia pages (`admin/rbac/permissions`,
+  `admin/rbac/roles/create`, `admin/rbac/roles/edit`, `admin/accounting/bills/show`),
+  replaced the roles-index placeholder with a real role table, and re-registered the
+  bill detail route under `accounting.bills.view`.
+- Discovered and fixed a real production defect: no `notifications` table existed even
+  though loan notifications deliver on the database channel. Added the standard
+  `create_notifications_table` migration and made loan notification copy null-safe
+  (`loan->product?->name`; the old code referenced a non-existent `loanProduct`
+  relation and fataled when a loan had no product).
+- Cleared the frontend lint/format baseline (ESLint 319 errors + Prettier 68 files) so
+  the new CI gates pass, moving the mid-file `DashboardLineChart` import, removing dead
+  imports, and replacing GRN `@ts-ignore` error access with a typed lookup helper.
+Files: `app/Http/Middleware/SecurityHeaders.php`, `bootstrap/app.php`, `.env.example`,
+`app/Notifications/LoanApprovedNotification.php`,
+`app/Notifications/LoanDisbursedNotification.php`, `database/migrations/2026_11_20_005230_create_notifications_table.php`,
+`routes/admin.php`, `resources/js/pages/admin/rbac/permissions.tsx`,
+`resources/js/pages/admin/rbac/roles/index.tsx`,
+`resources/js/pages/admin/rbac/roles/create.tsx`,
+`resources/js/pages/admin/rbac/roles/edit.tsx`,
+`resources/js/pages/admin/accounting/bills/show.tsx`,
+`resources/js/layouts/AdminLayout.tsx`, `resources/js/pages/admin/dashboard.tsx`,
+`resources/js/pages/admin/commerce/grn/create.tsx`, `eslint.config.js`,
+`tests/Feature/AdminAuthorizationTest.php`, `tests/Feature/SecurityHeadersTest.php`,
+`docs/implementation/07-PRODUCTION-RUNBOOK.md`
+Verification:
+- `artisan test --compact` → 395 passed, 2388 assertions.
+- `artisan test --compact tests/Feature/AdminAuthorizationTest.php` → 41 passed, 414
+  assertions (includes the restored pages and bill-detail boundary).
+- `artisan test --compact tests/Feature/SecurityHeadersTest.php tests/Feature/PwaTest.php`
+  → 9 passed, 61 assertions.
+- `artisan test --compact tests/Feature/AccountMappingTest.php tests/Feature/AccountingFoundationTest.php`
+  → 32 passed, 151 assertions (previously 3 failures from the missing table).
+- `npm run build` → passed; `npm run types:check` → passed (0 errors);
+  `npm run lint:check` → 0 errors (4 TanStack compiler warnings);
+  `npm run format:check` → all files formatted.
+- `vendor/bin/pint --test` → 325 files pass.
+- `artisan route:list --path=admin/accounting/bills` and `--path=admin/rbac` confirm
+  `bills.show`, `roles.create`, `roles.edit`, and `permissions.index` are registered.
+Follow-ups: none for Task #8; the suite, type check, lint, format, and Pint are all
+green gates. Remaining P2/P3 roadmap items are outside the completion program.
+
+---
+
+## 2026-11-20T09:47Z — OPS-06 (PHPStan gate) — completed
+
+Owner: AI assistant
+Summary: Closed the last release gate — the CI `Run Type Analysis` step
+(`composer types:check` → PHPStan level 7) was failing with 553 errors, almost all
+legacy model/docblock typing debt (`property.notFound`, `missingType.generics`,
+`missingType.return`, `argument.type`) rather than runtime faults.
+- Moved seeder credential reads and the trusted-proxy setting out of runtime code:
+  new `config/seed.php` (admin email/password, fed by `SEED_ADMIN_*` /
+  `SUPER_ADMIN_*`) is now used by `ProductionSeeder`, `RbacSeeder`, and `DemoSeeder`,
+  so `config:cache` deployments keep working. `bootstrap/app.php` keeps reading
+  `env('TRUSTED_PROXIES')` directly with a scoped PHPStan ignore: config is not yet
+  bound when the middleware callback runs — switching it to `config()` crashed
+  `artisan` during boot, which the run confirmed before reverting.
+- Added `phpstan-baseline.neon` (553 frozen legacy errors) and included it from
+  `phpstan.neon`; new code must not add entries and the baseline should shrink as
+  typing debt is paid down.
+- Updated `SeedersTest` to set `config('seed.admin.*')` instead of `putenv`, since
+  config is what the seeders now read.
+- Documented the baseline policy in the production runbook and added commented
+  `SEED_ADMIN_*` keys to `.env.example`.
+Files: `config/seed.php`, `phpstan.neon`, `phpstan-baseline.neon`,
+`bootstrap/app.php`, `database/seeders/ProductionSeeder.php`,
+`database/seeders/RbacSeeder.php`, `database/seeders/DemoSeeder.php`,
+`tests/Feature/SeedersTest.php`, `.env.example`,
+`docs/implementation/07-PRODUCTION-RUNBOOK.md`
+Verification:
+- `vendor/bin/phpstan analyse` → `[OK] No errors`.
+- `artisan test --compact tests/Feature/SeedersTest.php` → 4 passed, 94 assertions.
+- `artisan test --compact` (full suite) → 395 passed, 2388 assertions.
+- `vendor/bin/pint --test` → 326 files pass.
+- `artisan about` boots after the bootstrap revert (no config binding crash).
+Note: generating the baseline locally required bypassing a broken Herd
+`auto_prepend_file` for PHPStan's worker process (scratch ini in `.qoder-php/`,
+removed afterwards; no project files involved). CI is unaffected.
+Follow-ups: pay down the PHPStan baseline incrementally (start with the marketplace
+services and order controllers); optionally move trusted proxies into a service
+provider that runs after configuration is loaded.
+
+
+

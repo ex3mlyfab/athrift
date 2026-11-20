@@ -22,6 +22,7 @@ class LoanRepayment extends Model
         'status',
         'paid_at',
         'payment_method',
+        'idempotency_key',
     ];
 
     protected function casts(): array

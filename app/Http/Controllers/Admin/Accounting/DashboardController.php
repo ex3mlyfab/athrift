@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Accounting;
 
 use App\Http\Controllers\Controller;
 use App\Models\Account;
+use App\Models\AccountMapping;
 use App\Models\Invoice;
 use App\Models\JournalEntry;
 use Inertia\Inertia;
@@ -13,6 +14,7 @@ class DashboardController extends Controller
     public function index()
     {
         $accounts = Account::select('id', 'type', 'code')
+            ->orderBy('code')
             ->with(['ledgerLines' => function ($query) {
                 $query->latest('recorded_at')->limit(1);
             }])->get();
@@ -23,6 +25,7 @@ class DashboardController extends Controller
         $totalRevenue = 0;
         $totalExpense = 0;
         $pettyCashBalance = 0;
+        $pettyCashAccountId = AccountMapping::where('purpose', 'cash.petty')->value('account_id');
 
         foreach ($accounts as $account) {
             $balance = $account->ledgerLines->first()?->balance_after ?? 0;
@@ -45,7 +48,7 @@ class DashboardController extends Controller
                     break;
             }
 
-            if ($account->code === '1100') {
+            if ($pettyCashAccountId !== null && $account->id === $pettyCashAccountId) {
                 $pettyCashBalance = $balance;
             }
         }

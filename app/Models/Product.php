@@ -23,6 +23,7 @@ class Product extends Model
         'is_inventory_tracked',
         'price',
         'is_active',
+        'loan_eligible',
         'revenue_account_id',
         'cogs_account_id',
         'inventory_account_id',
@@ -31,6 +32,7 @@ class Product extends Model
     protected $casts = [
         'is_active' => 'boolean',
         'is_inventory_tracked' => 'boolean',
+        'loan_eligible' => 'boolean',
         'price' => 'decimal:2',
     ];
 

@@ -13,9 +13,7 @@ class StatementController extends Controller
 {
     public function savingsStatement(UserSavingsAccount $account)
     {
-        if ($account->user_id !== Auth::id()) {
-            abort(403, 'Unauthorized');
-        }
+        abort_unless($account->user_id === Auth::id(), 404);
 
         $account->load('savingsPlan');
         $transactions = SavingsContribution::where('user_savings_account_id', $account->id)
@@ -32,9 +30,7 @@ class StatementController extends Controller
 
     public function loanStatement(Loan $loan)
     {
-        if ($loan->user_id !== Auth::id()) {
-            abort(403, 'Unauthorized');
-        }
+        abort_unless($loan->user_id === Auth::id(), 404);
 
         $loan->load(['product', 'repayments']);
 

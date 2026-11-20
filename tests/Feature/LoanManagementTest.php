@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\SavingsPlan;
 use App\Models\User;
 use App\Models\UserSavingsAccount;
+use Database\Seeders\AccountMappingSeeder;
 use Database\Seeders\ChartOfAccountsSeeder;
 use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -131,8 +132,8 @@ it('handles full loan disbursement and generates repayment schedule', function (
         'status' => 'approved',
     ]);
 
-    // Seed accounting chart of accounts so Ledger logs correctly
-    $this->seed(ChartOfAccountsSeeder::class);
+    // Seed the accounting chart and purpose mappings so the ledger can post
+    $this->seed([ChartOfAccountsSeeder::class, AccountMappingSeeder::class]);
 
     $this->withoutExceptionHandling();
     $response = $this->actingAs($this->admin, 'admin')->post("/admin/loans/{$loan->id}/disburse");

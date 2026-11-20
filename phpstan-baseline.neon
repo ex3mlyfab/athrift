@@ -1,0 +1,2749 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Accounting/AccountMappingResolver.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_postable\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Accounting/AccountMappingResolver.php
+
+		-
+			message: '#^Method App\\Accounting\\AccountMappingResolver\:\:resolve\(\) should return App\\Models\\Account but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Accounting/AccountMappingResolver.php
+
+		-
+			message: '#^Property App\\Accounting\\AccountMappingResolver\:\:\$byPurpose \(array\<string, App\\Models\\Account\>\) does not accept array\<string, Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Accounting/AccountMappingResolver.php
+
+		-
+			message: '#^Instanceof between App\\Accounting\\JournalLine and App\\Accounting\\JournalLine will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: app/Accounting/JournalPayload.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\:\:onLedger\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Accounting/LedgerService.php
+
+		-
+			message: '#^Method App\\Accounting\\LedgerService\:\:assertBalanced\(\) has parameter \$lines with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Accounting/LedgerService.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: App\\Accounting\\JournalLine, Closure\(App\\Models\\LedgerLine\)\: App\\Accounting\\JournalLine given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Accounting/LedgerService.php
+
+		-
+			message: '#^Parameter \$lines of class App\\Accounting\\JournalPayload constructor expects list\<App\\Accounting\\JournalLine\>, array\<int, App\\Accounting\\JournalLine\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Accounting/LedgerService.php
+
+		-
+			message: '#^Parameter \#1 \$string of function md5 expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Accounting/ReportCache.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:recurringDebits\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Actions/Fortify/CreateNewUser.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$stock\.$#'
+			identifier: property.notFound
+			count: 4
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$category\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$first_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$last_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$sku\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\:\:onLedger\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Method App\\Commerce\\MarketplaceReportService\:\:byCategory\(\) should return list\<array\<string, mixed\>\> but returns array\<int, array\{category\: string, units\: int, revenue\: float, margin\: float\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Method App\\Commerce\\MarketplaceReportService\:\:byChannel\(\) should return list\<array\<string, mixed\>\> but returns array\<int, array\{channel\: string, orders\: int, revenue\: float, margin\: float\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Method App\\Commerce\\MarketplaceReportService\:\:byDay\(\) should return list\<array\<string, mixed\>\> but returns array\<int, array\{date\: string, orders\: int, revenue\: float, margin\: float\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Method App\\Commerce\\MarketplaceReportService\:\:byMember\(\) should return list\<array\<string, mixed\>\> but returns array\<int, array\{member\: string, orders\: int, revenue\: float\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Method App\\Commerce\\MarketplaceReportService\:\:byProduct\(\) should return list\<array\<string, mixed\>\> but returns array\<int, array\{product_id\: string, product\: mixed, sku\: mixed, units\: int, revenue\: float, cogs\: float, margin\: float, margin_rate\: float\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Method App\\Commerce\\MarketplaceReportService\:\:lowStock\(\) should return list\<array\<string, mixed\>\> but returns array\<int, array\{product\: string, sku\: string\|null, stock\: int, threshold\: int\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Method App\\Commerce\\MarketplaceReportService\:\:slowMovers\(\) should return list\<array\<string, mixed\>\> but returns array\<int, array\{product\: string, sku\: string\|null, stock\: int\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{sale\: App\\Models\\Sale, item\: App\\Models\\SaleItem, revenue\: float, cogs\: float\}, Closure\(App\\Models\\SaleItem\)\: array\{sale\: App\\Models\\Sale, item\: App\\Models\\SaleItem, revenue\: float, cogs\: float\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<\(int\|string\),Illuminate\\Support\\Collection\<int, array\<string, App\\Models\\Sale\|App\\Models\\SaleItem\|float\>\>\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<\(int\|string\),array\<string, mixed\>\>\:\:sortByDesc\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:sum\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: float\)\|string\|null, Closure\(App\\Models\\SaleItem\)\: float given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Support\\Collection\<\(int\|string\),Illuminate\\Support\\Collection\<int, array\<string, App\\Models\\Sale\|App\\Models\\SaleItem\|float\>\>\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Support\\Collection\<\(int\|string\),array\<string, mixed\>\>\:\:values\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:all\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 3
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>product_id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Commerce/MarketplaceReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$batch\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Commerce/OrderService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$batch_id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Commerce/OrderService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$cost_at_sale\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Commerce/OrderService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$method\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Commerce/OrderService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Commerce/OrderService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Commerce/OrderService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit_price\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Commerce/OrderService.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Commerce/OrderService.php
+
+		-
+			message: '#^Method App\\Commerce\\OrderService\:\:replay\(\) should return App\\Models\\Sale\|null but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Commerce/OrderService.php
+
+		-
+			message: '#^Offset ''idempotency_key'' on array\{payment_method\: string, idempotency_key\: string, savings_account_id\?\: string, loan_product\?\: App\\Models\\LoanProduct, tenure_months\?\: int, fulfilment_type\?\: string, delivery_address\?\: string, notes\?\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Commerce/OrderService.php
+
+		-
+			message: '#^Offset ''payment_method'' on array\{payment_method\: string, idempotency_key\: string, savings_account_id\?\: string, loan_product\?\: App\\Models\\LoanProduct, tenure_months\?\: int, fulfilment_type\?\: string, delivery_address\?\: string, notes\?\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Commerce/OrderService.php
+
+		-
+			message: '#^Offset ''quantity'' on array\{product\: App\\Models\\Product, quantity\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Commerce/OrderService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 7
+			path: app/Commerce/ReturnService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Commerce/ReturnService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 6
+			path: app/Commerce/ReturnService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$restock\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Commerce/ReturnService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$saleItem\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Commerce/ReturnService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit_price\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Commerce/ReturnService.php
+
+		-
+			message: '#^Offset ''quantity'' on array\{sale_item_id\: string, quantity\: int, restock\?\: bool\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Commerce/ReturnService.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between Carbon\\CarbonImmutable and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Commerce/ReturnService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>unit_cost" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Commerce/StockAdjustmentService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:recurringDebits\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Console/Commands/AssignDefaultSavingsPlan.php
+
+		-
+			message: '#^Method App\\Console\\Commands\\AssignDefaultSavingsPlan\:\:handle\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Console/Commands/AssignDefaultSavingsPlan.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\LedgerLine\:\:\$credit_total\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Console/Commands/CloseAccountingPeriod.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\LedgerLine\:\:\$debit_total\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Console/Commands/CloseAccountingPeriod.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>credit_total" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Console/Commands/CloseAccountingPeriod.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>debit_total" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Console/Commands/CloseAccountingPeriod.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between resource\|null and false will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Console/Commands/PrivatiseKycDocuments.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Console/Commands/SendRepaymentReminders.php
+
+		-
+			message: '#^Method App\\Console\\Commands\\SendRepaymentReminders\:\:handle\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Console/Commands/SendRepaymentReminders.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Accounting\\BillController\:\:create\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/BillController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Accounting\\BillController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/BillController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Accounting\\BillController\:\:show\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/BillController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Accounting\\BillController\:\:store\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/BillController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$balance_after\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/DashboardController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Accounting\\DashboardController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/DashboardController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>balance_after" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/DashboardController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Accounting\\JournalEntryController\:\:create\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/JournalEntryController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Accounting\\JournalEntryController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/JournalEntryController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Accounting\\JournalEntryController\:\:store\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/JournalEntryController.php
+
+		-
+			message: '#^Parameter \$actorId of class App\\Accounting\\JournalPayload constructor expects string\|null, int\|string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/JournalEntryController.php
+
+		-
+			message: '#^Parameter \$lines of class App\\Accounting\\JournalPayload constructor expects list\<App\\Accounting\\JournalLine\>, array\<App\\Accounting\\JournalLine\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/JournalEntryController.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/JournalEntryController.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/JournalEntryController.php
+
+		-
+			message: '#^Parameter \#1 \$filters of method App\\Services\\AccountingReportService\:\:ledger\(\) expects array\{account_id\?\: string, member_id\?\: string, start_date\?\: string, end_date\?\: string, limit\?\: int\}, array\{account_id\: non\-empty\-array\|non\-falsy\-string\|null, member_id\: non\-empty\-array\|non\-falsy\-string\|null, start_date\: non\-empty\-array\|non\-falsy\-string\|null, end_date\: non\-empty\-array\|non\-falsy\-string\|null, limit\: int\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/LedgerController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/PaymentVoucherController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit_cost\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/PaymentVoucherController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Accounting\\PaymentVoucherController\:\:store\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/PaymentVoucherController.php
+
+		-
+			message: '#^Property App\\Models\\PaymentVoucher\:\:\$prepared_by \(string\) does not accept int\|string\|null\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/PaymentVoucherController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Accounting\\PettyCashController\:\:disburse\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/PettyCashController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Accounting\\PettyCashController\:\:fund\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/PettyCashController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Accounting\\PettyCashController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/PettyCashController.php
+
+		-
+			message: '#^Parameter \#3 \$actorId of method App\\Services\\PettyCashService\:\:fund\(\) expects string\|null, int\|string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/PettyCashController.php
+
+		-
+			message: '#^Parameter \#4 \$actorId of method App\\Services\\PettyCashService\:\:spend\(\) expects string\|null, int\|string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/PettyCashController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>balance_after" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/PettyCashController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Accounting\\SupplierController\:\:store\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Accounting/SupplierController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Commerce\\CatalogController\:\:categories\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Commerce/CatalogController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Commerce\\CatalogController\:\:products\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Commerce/CatalogController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Commerce\\CatalogController\:\:storeProduct\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Commerce/CatalogController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Commerce\\CatalogController\:\:units\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Commerce/CatalogController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\Commerce\\CatalogController\:\:updateProduct\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/Commerce/CatalogController.php
+
+		-
+			message: '#^Relation ''category'' is not found in App\\Models\\Product model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/Commerce/CatalogController.php
+
+		-
+			message: '#^Relation ''parent'' is not found in App\\Models\\ProductCategory model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/Commerce/CatalogController.php
+
+		-
+			message: '#^Relation ''unitOfMeasure'' is not found in App\\Models\\Product model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/Commerce/CatalogController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Product\>\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/CommerceController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$first_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/CommerceController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$last_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/CommerceController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/CommerceController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$sku\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/CommerceController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\CommerceController\:\:sales\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/CommerceController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\InventoryTransaction\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Admin/CommerceController.php
+
+		-
+			message: '#^Parameter \#1 \$product of method App\\Commerce\\StockAdjustmentService\:\:adjust\(\) expects App\\Models\\Product, App\\Models\\Product\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Product\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/CommerceController.php
+
+		-
+			message: '#^Relation ''category'' is not found in App\\Models\\Product model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/CommerceController.php
+
+		-
+			message: '#^Relation ''unitOfMeasure'' is not found in App\\Models\\Product model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/CommerceController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\InventoryTransaction\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Admin/CommerceController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:values\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Admin/CommerceController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:notify\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/LoanController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\LoanController\:\:approve\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/LoanController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\LoanController\:\:chargePenalty\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/LoanController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\LoanController\:\:disburse\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/LoanController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\LoanController\:\:import\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/LoanController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\LoanController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/LoanController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\LoanController\:\:recordRecovery\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/LoanController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\LoanController\:\:recordRepayment\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/LoanController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\LoanController\:\:reject\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/LoanController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\LoanController\:\:storeProduct\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/LoanController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\LoanController\:\:writeOff\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/LoanController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of function array_map expects \(callable\(string\|null\)\: mixed\)\|null, ''strtolower'' given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/LoanController.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fclose expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Admin/LoanController.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fgetcsv expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Admin/LoanController.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fclose expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/MarketplaceReportController.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fputcsv expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Admin/MarketplaceReportController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$guarantors_document_path\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/MemberController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$identification_document_path\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/MemberController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:recurringDebits\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/MemberController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\MemberController\:\:import\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/MemberController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\MemberController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/MemberController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\MemberController\:\:show\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/MemberController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\MemberController\:\:store\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/MemberController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\MemberController\:\:verifyKyc\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/MemberController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of function array_map expects \(callable\(string\|null\)\: mixed\)\|null, ''strtolower'' given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/MemberController.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fclose expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Admin/MemberController.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fgetcsv expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Admin/MemberController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$balance\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$batch_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$confirmed_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$confirmer\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$first_name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 7
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$last_name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$member\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$method\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$order_no\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reference\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$restock\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$saleItem\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$subtotal\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$total_payable\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit_price\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 3
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\<string, mixed\>, Closure\(App\\Models\\SaleReturn\)\: array\<string, mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 3
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Carbon\\Carbon\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/OrderController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\ReportingController\:\:balanceSheet\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/ReportingController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\ReportingController\:\:incomeStatement\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/ReportingController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\ReportingController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/ReportingController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\ReportingController\:\:trialBalance\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/ReportingController.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fclose expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/ReportingController.php
+
+		-
+			message: '#^Parameter \#1 \$stream of function fputcsv expects resource, resource\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Admin/ReportingController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\SavingsController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/SavingsController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\SavingsController\:\:show\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/SavingsController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\SavingsController\:\:storePlan\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/SavingsController.php
+
+		-
+			message: '#^Parameter \#1 \$num of function abs expects float\|int, float\|int\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/SavingsController.php
+
+		-
+			message: '#^Called ''pluck'' on Laravel collection, but could have been retrieved as a query\.$#'
+			identifier: larastan.noUnnecessaryCollectionCall
+			count: 1
+			path: app/Http/Controllers/Admin/SettingController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\SettingController\:\:edit\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/SettingController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\SettingController\:\:update\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Admin/SettingController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$expiry_date\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Commerce/GoodsReceivedNoteController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product_id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Commerce/GoodsReceivedNoteController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/Commerce/GoodsReceivedNoteController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit_cost\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/Commerce/GoodsReceivedNoteController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Commerce\\GoodsReceivedNoteController\:\:confirm\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Commerce/GoodsReceivedNoteController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Commerce\\GoodsReceivedNoteController\:\:create\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Commerce/GoodsReceivedNoteController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Commerce\\GoodsReceivedNoteController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Commerce/GoodsReceivedNoteController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Commerce\\GoodsReceivedNoteController\:\:show\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Commerce/GoodsReceivedNoteController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Commerce\\GoodsReceivedNoteController\:\:store\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Commerce/GoodsReceivedNoteController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$category\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Commerce/POSController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Commerce\\POSController\:\:checkout\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Commerce/POSController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Commerce\\POSController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Commerce/POSController.php
+
+		-
+			message: '#^Parameter \#1 \$member of method App\\Commerce\\OrderService\:\:placePosOrder\(\) expects App\\Models\\User\|null, App\\Models\\User\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\User\>\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Commerce/POSController.php
+
+		-
+			message: '#^Parameter \#4 \$options of method App\\Commerce\\OrderService\:\:placePosOrder\(\) expects array\{payment_method\?\: string, notes\?\: string, customer_name\?\: string, customer_phone\?\: string, loan_product\?\: App\\Models\\LoanProduct, tenure_months\?\: int, idempotency_key\?\: string, actor\?\: App\\Models\\User\}, array\{payment_method\: mixed, notes\: mixed, customer_name\: mixed, customer_phone\: mixed, idempotency_key\: mixed, actor\: App\\Models\\User\|null, loan_product\: App\\Models\\LoanProduct\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\LoanProduct\>\|null, tenure_months\: int\}\|array\{payment_method\: mixed, notes\: mixed, customer_name\: mixed, customer_phone\: mixed, idempotency_key\: mixed, actor\: App\\Models\\User\|null\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Commerce/POSController.php
+
+		-
+			message: '#^Relation ''category'' is not found in App\\Models\\Product model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Commerce/POSController.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Http/Controllers/Commerce/POSController.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: app/Http/Controllers/Commerce/POSController.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Portal/DashboardController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\LoanRepayment\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Portal/DashboardController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\LoanRepayment\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Portal/DashboardController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$guarantors_document_path\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Portal/KycController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$identification_document_path\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Portal/KycController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:guarantors\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Http/Controllers/Portal/KycController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\KycController\:\:edit\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/KycController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\KycController\:\:printGuarantors\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/KycController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\KycController\:\:update\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/KycController.php
+
+		-
+			message: '#^Parameter \#1 \$profile of method App\\Http\\Controllers\\Portal\\KycController\:\:withoutDocumentPaths\(\) expects App\\Models\\MemberProfile\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Portal/KycController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\LoanProduct\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\LoanProduct\>\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/LoanController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\LoanProduct\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\LoanProduct\>\:\:\$interest_rate\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/LoanController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\LoanProduct\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\LoanProduct\>\:\:\$max_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/LoanController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\LoanProduct\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\LoanProduct\>\:\:\$max_tenure_months\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/LoanController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\LoanProduct\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\LoanProduct\>\:\:\$type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/LoanController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Product\>\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/LoanController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Product\>\:\:\$price\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Portal/LoanController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/LoanController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/LoanController.php
+
+		-
+			message: '#^Cannot call method toDateString\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Portal/LoanController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\LoanController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/LoanController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\LoanController\:\:show\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/LoanController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\LoanController\:\:store\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/LoanController.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type string\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Portal/LoanController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\SavingsController\:\:deposit\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/SavingsController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\SavingsController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/SavingsController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\SavingsController\:\:show\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/SavingsController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\SavingsController\:\:storeAccount\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/SavingsController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\SavingsController\:\:updateCommitment\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/SavingsController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\SavingsController\:\:withdraw\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/SavingsController.php
+
+		-
+			message: '#^Parameter \#1 \$num of function abs expects float\|int, float\|int\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Portal/SavingsController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$category\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Product\>\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Product\>\:\:\$is_active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Product\>\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$confirmed_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$method\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reason\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reference\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$refund_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$return_no\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$subtotal\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit_price\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\ShopController\:\:checkout\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\ShopController\:\:removeFromCart\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\ShopController\:\:updateCart\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\UserSavingsAccount\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 3
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Parameter \#1 \$product of method App\\Services\\InventoryService\:\:availableStock\(\) expects App\\Models\\Product, App\\Models\\Product\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Product\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Parameter \#3 \$options of method App\\Commerce\\OrderService\:\:placePortalOrder\(\) expects array\{payment_method\: string, idempotency_key\: string, savings_account_id\?\: string, loan_product\?\: App\\Models\\LoanProduct, tenure_months\?\: int, fulfilment_type\?\: string, delivery_address\?\: string, notes\?\: string\}, array\{payment_method\: mixed, idempotency_key\: mixed, savings_account_id\: mixed, fulfilment_type\: mixed, delivery_address\: mixed, notes\: mixed, loan_product\: App\\Models\\LoanProduct\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\LoanProduct\>, tenure_months\: int\}\|array\{payment_method\: mixed, idempotency_key\: mixed, savings_account_id\: mixed, fulfilment_type\: mixed, delivery_address\: mixed, notes\: mixed\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Relation ''category'' is not found in App\\Models\\Product model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\UserSavingsAccount\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 3
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:all\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Portal/ShopController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\StatementController\:\:loanStatement\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/StatementController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\StatementController\:\:savingsStatement\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/StatementController.php
+
+		-
+			message: '#^Cannot access property \$timestamp on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Http/Controllers/Portal/TransactionController.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Portal/TransactionController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Portal\\TransactionController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Portal/TransactionController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\LoanRepayment\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Portal/TransactionController.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\LoanRepayment\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Http/Controllers/Portal/TransactionController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Uploads\\TscaUploadController\:\:downloadTemplate\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Uploads/TscaUploadController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Uploads\\TscaUploadController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Uploads/TscaUploadController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Uploads\\TscaUploadController\:\:show\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Uploads/TscaUploadController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Uploads\\TsccUploadController\:\:downloadTemplate\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Uploads/TsccUploadController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Uploads\\TsccUploadController\:\:index\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Uploads/TsccUploadController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Uploads\\TsccUploadController\:\:show\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Http/Controllers/Uploads/TsccUploadController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\User\>\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Middleware/HandleInertiaRequests.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\User\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\User\>\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Middleware/HandleInertiaRequests.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Support\\HigherOrderCollectionProxy\<string, Illuminate\\Database\\Eloquent\\Model, Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\>\>\:\:\$permissions\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Middleware/HandleInertiaRequests.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Middleware/HandleInertiaRequests.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Jobs/ProcessRecurringDebits.php
+
+		-
+			message: '#^Match arm comparison between ''monthly'' and ''monthly'' is always true\.$#'
+			identifier: match.alwaysTrue
+			count: 1
+			path: app/Jobs/ProcessRecurringDebits.php
+
+		-
+			message: '#^Parameter \#1 \$account of method App\\Services\\SavingsService\:\:deposit\(\) expects App\\Models\\UserSavingsAccount, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Jobs/ProcessRecurringDebits.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Jobs/ProcessTscaUpload.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Jobs/ProcessTscaUpload.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$ippis_no\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Jobs/ProcessTscaUpload.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Jobs/ProcessTscaUpload.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Jobs/ProcessTsccUpload.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Jobs/ProcessTsccUpload.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$ippis_no\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Jobs/ProcessTsccUpload.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Jobs/ProcessTsccUpload.php
+
+		-
+			message: '#^Method App\\Jobs\\ProcessTsccUpload\:\:createShellLoan\(\) should return App\\Models\\Loan but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Jobs/ProcessTsccUpload.php
+
+		-
+			message: '#^Method App\\Jobs\\ProcessTsccUpload\:\:matchLoan\(\) should return App\\Models\\Loan\|null but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Jobs/ProcessTsccUpload.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:first\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\Loan\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Jobs/ProcessTsccUpload.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\<TRelatedModel of Illuminate\\Database\\Eloquent\\Model\>\:\:onLedger\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Models/Account.php
+
+		-
+			message: '#^Class App\\Models\\Account uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Account.php
+
+		-
+			message: '#^Method App\\Models\\Account\:\:children\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Account.php
+
+		-
+			message: '#^Method App\\Models\\Account\:\:ledgerLines\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Account.php
+
+		-
+			message: '#^Method App\\Models\\Account\:\:parent\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Account.php
+
+		-
+			message: '#^Method App\\Models\\AccountMapping\:\:account\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/AccountMapping.php
+
+		-
+			message: '#^Class App\\Models\\ActivityLog has PHPDoc tag @property for property \$metadata with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ActivityLog.php
+
+		-
+			message: '#^Class App\\Models\\ActivityLog has PHPDoc tag @property for property \$new_values with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ActivityLog.php
+
+		-
+			message: '#^Class App\\Models\\ActivityLog has PHPDoc tag @property for property \$old_values with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Models/ActivityLog.php
+
+		-
+			message: '#^Method App\\Models\\ActivityLog\:\:actor\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/ActivityLog.php
+
+		-
+			message: '#^Method App\\Models\\FiscalPeriod\:\:closedBy\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/FiscalPeriod.php
+
+		-
+			message: '#^Method App\\Models\\FiscalPeriod\:\:scopeOpen\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/FiscalPeriod.php
+
+		-
+			message: '#^Method App\\Models\\FiscalPeriod\:\:scopeOpen\(\) return type with generic class Illuminate\\Database\\Eloquent\\Builder does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/FiscalPeriod.php
+
+		-
+			message: '#^Method App\\Models\\GoodsReceivedNote\:\:confirmedBy\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/GoodsReceivedNote.php
+
+		-
+			message: '#^Method App\\Models\\GoodsReceivedNote\:\:items\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/GoodsReceivedNote.php
+
+		-
+			message: '#^Method App\\Models\\GoodsReceivedNote\:\:paymentVoucher\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasOne does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/GoodsReceivedNote.php
+
+		-
+			message: '#^Method App\\Models\\GoodsReceivedNote\:\:receivedBy\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/GoodsReceivedNote.php
+
+		-
+			message: '#^Method App\\Models\\GoodsReceivedNote\:\:store\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/GoodsReceivedNote.php
+
+		-
+			message: '#^Method App\\Models\\GoodsReceivedNote\:\:supplier\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/GoodsReceivedNote.php
+
+		-
+			message: '#^Method App\\Models\\GoodsReceivedNoteItem\:\:goodsReceivedNote\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/GoodsReceivedNoteItem.php
+
+		-
+			message: '#^Method App\\Models\\GoodsReceivedNoteItem\:\:product\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/GoodsReceivedNoteItem.php
+
+		-
+			message: '#^Method App\\Models\\Guarantor\:\:memberProfile\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Guarantor.php
+
+		-
+			message: '#^Method App\\Models\\InventoryTransaction\:\:actor\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/InventoryTransaction.php
+
+		-
+			message: '#^Method App\\Models\\InventoryTransaction\:\:batch\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/InventoryTransaction.php
+
+		-
+			message: '#^Method App\\Models\\InventoryTransaction\:\:product\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/InventoryTransaction.php
+
+		-
+			message: '#^Method App\\Models\\InventoryTransaction\:\:reference\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\MorphTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/InventoryTransaction.php
+
+		-
+			message: '#^Method App\\Models\\InventoryTransaction\:\:store\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/InventoryTransaction.php
+
+		-
+			message: '#^Method App\\Models\\Invoice\:\:member\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Invoice.php
+
+		-
+			message: '#^Method App\\Models\\Invoice\:\:supplier\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Invoice.php
+
+		-
+			message: '#^Method App\\Models\\JournalEntry\:\:creator\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/JournalEntry.php
+
+		-
+			message: '#^Method App\\Models\\JournalEntry\:\:fiscalPeriod\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/JournalEntry.php
+
+		-
+			message: '#^Method App\\Models\\JournalEntry\:\:lines\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/JournalEntry.php
+
+		-
+			message: '#^Method App\\Models\\JournalEntry\:\:postedBy\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/JournalEntry.php
+
+		-
+			message: '#^Method App\\Models\\JournalEntry\:\:reversalOf\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/JournalEntry.php
+
+		-
+			message: '#^Method App\\Models\\JournalEntry\:\:reversals\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/JournalEntry.php
+
+		-
+			message: '#^Method App\\Models\\JournalEntry\:\:scopeOnLedger\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/JournalEntry.php
+
+		-
+			message: '#^Method App\\Models\\JournalEntry\:\:scopeOnLedger\(\) return type with generic class Illuminate\\Database\\Eloquent\\Builder does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/JournalEntry.php
+
+		-
+			message: '#^Method App\\Models\\JournalEntry\:\:scopePosted\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/JournalEntry.php
+
+		-
+			message: '#^Method App\\Models\\JournalEntry\:\:scopePosted\(\) return type with generic class Illuminate\\Database\\Eloquent\\Builder does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/JournalEntry.php
+
+		-
+			message: '#^Method App\\Models\\JournalEntry\:\:source\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\MorphTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/JournalEntry.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\:\:onLedger\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Models/LedgerLine.php
+
+		-
+			message: '#^Method App\\Models\\LedgerLine\:\:account\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/LedgerLine.php
+
+		-
+			message: '#^Method App\\Models\\LedgerLine\:\:journalEntry\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/LedgerLine.php
+
+		-
+			message: '#^Method App\\Models\\LedgerLine\:\:member\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/LedgerLine.php
+
+		-
+			message: '#^Method App\\Models\\LedgerLine\:\:reference\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\MorphTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/LedgerLine.php
+
+		-
+			message: '#^Method App\\Models\\LedgerLine\:\:scopePosted\(\) has parameter \$query with generic class Illuminate\\Database\\Eloquent\\Builder but does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/LedgerLine.php
+
+		-
+			message: '#^Method App\\Models\\LedgerLine\:\:scopePosted\(\) return type with generic class Illuminate\\Database\\Eloquent\\Builder does not specify its types\: TModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/LedgerLine.php
+
+		-
+			message: '#^Method App\\Models\\Loan\:\:approvedBy\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Loan.php
+
+		-
+			message: '#^Method App\\Models\\Loan\:\:items\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Loan.php
+
+		-
+			message: '#^Method App\\Models\\Loan\:\:product\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Loan.php
+
+		-
+			message: '#^Method App\\Models\\Loan\:\:repayments\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Loan.php
+
+		-
+			message: '#^Method App\\Models\\Loan\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Loan.php
+
+		-
+			message: '#^Method App\\Models\\LoanItem\:\:loan\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/LoanItem.php
+
+		-
+			message: '#^Method App\\Models\\LoanItem\:\:product\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/LoanItem.php
+
+		-
+			message: '#^Method App\\Models\\LoanRepayment\:\:loan\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/LoanRepayment.php
+
+		-
+			message: '#^Method App\\Models\\MemberProfile\:\:guarantors\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/MemberProfile.php
+
+		-
+			message: '#^Method App\\Models\\MemberProfile\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/MemberProfile.php
+
+		-
+			message: '#^Method App\\Models\\PaymentVoucher\:\:account\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/PaymentVoucher.php
+
+		-
+			message: '#^Method App\\Models\\PaymentVoucher\:\:approver\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/PaymentVoucher.php
+
+		-
+			message: '#^Method App\\Models\\PaymentVoucher\:\:grn\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/PaymentVoucher.php
+
+		-
+			message: '#^Method App\\Models\\PaymentVoucher\:\:preparer\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/PaymentVoucher.php
+
+		-
+			message: '#^Method App\\Models\\PaymentVoucher\:\:supplier\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/PaymentVoucher.php
+
+		-
+			message: '#^Method App\\Models\\Permission\:\:roles\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsToMany does not specify its types\: TRelatedModel, TDeclaringModel, TPivotModel, TAccessor \(2\-4 required\)$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Permission.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Product\:\:\$category\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Product.php
+
+		-
+			message: '#^Method App\\Models\\Product\:\:batches\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Product.php
+
+		-
+			message: '#^Method App\\Models\\Product\:\:category\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Product.php
+
+		-
+			message: '#^Method App\\Models\\Product\:\:unitOfMeasure\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/Product.php
+
+		-
+			message: '#^Method App\\Models\\ProductBatch\:\:product\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/ProductBatch.php
+
+		-
+			message: '#^Method App\\Models\\ProductBatch\:\:store\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/ProductBatch.php
+
+		-
+			message: '#^Method App\\Models\\ProductBatch\:\:supplier\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/ProductBatch.php
+
+		-
+			message: '#^Class App\\Models\\ProductCategory uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/ProductCategory.php
+
+		-
+			message: '#^Method App\\Models\\ProductCategory\:\:children\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/ProductCategory.php
+
+		-
+			message: '#^Method App\\Models\\ProductCategory\:\:parent\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/ProductCategory.php
+
+		-
+			message: '#^Method App\\Models\\ProductCategory\:\:products\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/ProductCategory.php
+
+		-
+			message: '#^Method App\\Models\\RecurringDebit\:\:userSavingsAccount\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/RecurringDebit.php
+
+		-
+			message: '#^Method App\\Models\\Role\:\:permissions\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsToMany does not specify its types\: TRelatedModel, TDeclaringModel, TPivotModel, TAccessor \(2\-4 required\)$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Role.php
+
+		-
+			message: '#^Method App\\Models\\Role\:\:users\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsToMany does not specify its types\: TRelatedModel, TDeclaringModel, TPivotModel, TAccessor \(2\-4 required\)$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Role.php
+
+		-
+			message: '#^Method App\\Models\\Sale\:\:items\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Method App\\Models\\Sale\:\:loan\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Method App\\Models\\Sale\:\:member\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Method App\\Models\\Sale\:\:payments\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Method App\\Models\\Sale\:\:processor\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Method App\\Models\\Sale\:\:returns\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Sale.php
+
+		-
+			message: '#^Method App\\Models\\SaleItem\:\:batch\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SaleItem.php
+
+		-
+			message: '#^Method App\\Models\\SaleItem\:\:product\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SaleItem.php
+
+		-
+			message: '#^Method App\\Models\\SaleItem\:\:sale\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SaleItem.php
+
+		-
+			message: '#^Method App\\Models\\SalePayment\:\:confirmer\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SalePayment.php
+
+		-
+			message: '#^Method App\\Models\\SalePayment\:\:journalEntry\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SalePayment.php
+
+		-
+			message: '#^Method App\\Models\\SalePayment\:\:sale\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SalePayment.php
+
+		-
+			message: '#^Method App\\Models\\SaleReturn\:\:approver\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SaleReturn.php
+
+		-
+			message: '#^Method App\\Models\\SaleReturn\:\:items\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SaleReturn.php
+
+		-
+			message: '#^Method App\\Models\\SaleReturn\:\:requester\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SaleReturn.php
+
+		-
+			message: '#^Method App\\Models\\SaleReturn\:\:sale\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SaleReturn.php
+
+		-
+			message: '#^Method App\\Models\\SaleReturnItem\:\:saleItem\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SaleReturnItem.php
+
+		-
+			message: '#^Method App\\Models\\SaleReturnItem\:\:saleReturn\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SaleReturnItem.php
+
+		-
+			message: '#^Method App\\Models\\SavingsContribution\:\:userSavingsAccount\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/SavingsContribution.php
+
+		-
+			message: '#^Method App\\Models\\Store\:\:manager\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/Store.php
+
+		-
+			message: '#^Method App\\Models\\TscaUpload\:\:approver\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TscaUpload.php
+
+		-
+			message: '#^Method App\\Models\\TscaUpload\:\:rows\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TscaUpload.php
+
+		-
+			message: '#^Method App\\Models\\TscaUpload\:\:uploader\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TscaUpload.php
+
+		-
+			message: '#^Method App\\Models\\TscaUploadRow\:\:tscaUpload\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TscaUploadRow.php
+
+		-
+			message: '#^Method App\\Models\\TsccUpload\:\:approver\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TsccUpload.php
+
+		-
+			message: '#^Method App\\Models\\TsccUpload\:\:rows\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TsccUpload.php
+
+		-
+			message: '#^Method App\\Models\\TsccUpload\:\:uploader\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TsccUpload.php
+
+		-
+			message: '#^Method App\\Models\\TsccUploadRow\:\:tsccUpload\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/TsccUploadRow.php
+
+		-
+			message: '#^Class App\\Models\\UnitOfMeasure uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/UnitOfMeasure.php
+
+		-
+			message: '#^Method App\\Models\\UnitOfMeasure\:\:products\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: app/Models/UnitOfMeasure.php
+
+		-
+			message: '#^Method App\\Models\\User\:\:loans\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Method App\\Models\\User\:\:name\(\) return type with generic class Illuminate\\Database\\Eloquent\\Casts\\Attribute does not specify its types\: TGet, TSet$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Method App\\Models\\User\:\:profile\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasOne does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Method App\\Models\\User\:\:roles\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsToMany does not specify its types\: TRelatedModel, TDeclaringModel, TPivotModel, TAccessor \(2\-4 required\)$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Method App\\Models\\User\:\:savingsAccounts\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:flatMap\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: \(array\<int, Illuminate\\Database\\Eloquent\\Model\>\|Illuminate\\Support\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\>\), Closure\(App\\Models\\Role\)\: Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Method App\\Models\\UserSavingsAccount\:\:contributions\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/UserSavingsAccount.php
+
+		-
+			message: '#^Method App\\Models\\UserSavingsAccount\:\:recurringDebits\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/UserSavingsAccount.php
+
+		-
+			message: '#^Method App\\Models\\UserSavingsAccount\:\:savingsPlan\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/UserSavingsAccount.php
+
+		-
+			message: '#^Method App\\Models\\UserSavingsAccount\:\:user\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
+			identifier: missingType.generics
+			count: 1
+			path: app/Models/UserSavingsAccount.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Notifications/LoanApprovedNotification.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Notifications/LoanApprovedNotification.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 3
+			path: app/Notifications/LoanApprovedNotification.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Notifications/LoanDisbursedNotification.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Notifications/LoanDisbursedNotification.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 3
+			path: app/Notifications/LoanDisbursedNotification.php
+
+		-
+			message: '#^Access to an undefined property object\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Notifications/RepaymentReminderNotification.php
+
+		-
+			message: '#^Cannot call method format\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Notifications/RepaymentReminderNotification.php
+
+		-
+			message: '#^Cannot call method hasPermission\(\) on class\-string\|object\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Providers/AppServiceProvider.php
+
+		-
+			message: '#^Cannot call method hasRole\(\) on class\-string\|object\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Providers/AppServiceProvider.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\:\:onLedger\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Reporting/DashboardMetrics.php
+
+		-
+			message: '#^Method App\\Reporting\\DashboardMetrics\:\:recentActivity\(\) should return list\<array\{id\: string, action\: string, actor\: string, occurred_at\: string\|null\}\> but returns array\<int, array\{id\: string, action\: string, actor\: string, occurred_at\: string\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Reporting/DashboardMetrics.php
+
+		-
+			message: '#^Method App\\Reporting\\DashboardMetrics\:\:revenueByMonth\(\) should return list\<array\{name\: string, revenue\: float\}\> but returns array\<int, array\{name\: string, revenue\: float\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Reporting/DashboardMetrics.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Carbon\\Carbon\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Reporting/DashboardMetrics.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$description\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$first_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$last_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reference\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingReportService.php
+
+		-
+			message: '#^Method App\\Services\\AccountingReportService\:\:buildLedger\(\) should return list\<array\<string, mixed\>\> but returns array\<int, array\{id\: string, recorded_at\: string, reference\: mixed, description\: mixed, account\: array\{code\: mixed, name\: mixed\}, member\: string\|null, type\: ''credit''\|''debit'', amount\: string, \.\.\.\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/AccountingReportService.php
+
+		-
+			message: '#^Method App\\Services\\AccountingReportService\:\:totalsBefore\(\) should return Illuminate\\Support\\Collection\<string, object\> but returns Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\), App\\Models\\LedgerLine\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/AccountingReportService.php
+
+		-
+			message: '#^Method App\\Services\\AccountingReportService\:\:totalsBetween\(\) should return Illuminate\\Support\\Collection\<string, object\> but returns Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\), App\\Models\\LedgerLine\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/AccountingReportService.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\LedgerLine\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Services/AccountingReportService.php
+
+		-
+			message: '#^Parameter \#2 \$parameters of static method App\\Accounting\\ReportCache\:\:key\(\) expects array\<string, mixed\>, array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 3
+			path: app/Services/AccountingReportService.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\LedgerLine\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Services/AccountingReportService.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:all\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: app/Services/AccountingReportService.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Carbon\\CarbonImmutable\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/AccountingReportService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit_cost\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Parameter \$actorId of class App\\Accounting\\JournalPayload constructor expects string\|null, int\|string\|null given\.$#'
+			identifier: argument.type
+			count: 6
+			path: app/Services/AccountingService.php
+
+		-
+			message: '#^Parameter \$actorId of class App\\Accounting\\JournalPayload constructor expects string\|null, int\|string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/EquityService.php
+
+		-
+			message: '#^Method App\\Services\\InventoryService\:\:deductStock\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/InventoryService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/LoanDisbursementService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$processing_fee\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/LoanDisbursementService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:notify\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/LoanDisbursementService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>processing_fee" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/LoanDisbursementService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$balance\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/LoanRepaymentService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/LoanRepaymentService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user_id\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Services/LoanRepaymentService.php
+
+		-
+			message: '#^Method App\\Services\\LoanScoringService\:\:canApplyForLoan\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Services/LoanScoringService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Services/LoanServicingService.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:sum\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: float\)\|string\|null, Closure\(App\\Models\\LoanRepayment\)\: float given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/LoanServicingService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\LedgerLine\:\:\$balance\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/ReconciliationService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\UserSavingsAccount\:\:\$total\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/ReconciliationService.php
+
+		-
+			message: '#^Method App\\Services\\ReconciliationService\:\:check\(\) should return list\<array\{module\: string, subject\: string, expected\: string, actual\: string, difference\: string, message\: string\}\> but returns list\<array\<string, string\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/ReconciliationService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$minimum_balance\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/SavingsService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Services/SavingsService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>minimum_balance" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/SavingsService.php
+
+		-
+			message: '#^Parameter \#2 \$timestamp of function date expects int\|null, int\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: database/migrations/2026_11_19_000001_extend_sales_for_orders.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Console\\Command\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: database/seeders/DemoSeeder.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Console\\Command\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: database/seeders/FiscalPeriodSeeder.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Console\\Command\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: database/seeders/ManualTestSeeder.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Console\\Command\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: database/seeders/ProductionSeeder.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Console\\Command\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: database/seeders/RbacSeeder.php

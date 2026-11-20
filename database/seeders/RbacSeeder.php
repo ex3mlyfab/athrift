@@ -71,6 +71,11 @@ final class RbacSeeder extends Seeder
             'commerce.sales.process' => 'Process Sales',
             'commerce.inventory.manage' => 'Manage Inventory',
             'commerce.catalog.manage' => 'Manage Catalog',
+            'commerce.orders.view' => 'View Orders',
+            'commerce.orders.manage' => 'Manage Orders',
+            'commerce.orders.approve' => 'Approve Order Refunds',
+            'commerce.returns.manage' => 'Manage Returns',
+            'commerce.stock.adjust' => 'Adjust Stock',
         ],
         'accounting' => [
             'accounting.dashboard.view' => 'View Accounting Dashboard',
@@ -120,12 +125,13 @@ final class RbacSeeder extends Seeder
                 'members.view', 'members.create', 'members.edit', 'members.kyc.verify',
                 'savings.plans.view', 'savings.contributions.view', 'savings.contributions.record',
                 'savings.payouts.view', 'loans.view', 'loans.apply',
-                'reports.view', 'audit.view', 'accounting.dashboard.view', 'accounting.suppliers.manage',
+                'reports.view', 'reports.financial', 'audit.view', 'accounting.dashboard.view', 'accounting.suppliers.manage',
                 'accounting.accounts.manage', 'accounting.vouchers.manage', 'accounting.ledger.view',
                 'accounting.petty-cash.view', 'accounting.petty-cash.manage', 'accounting.journals.view',
                 'accounting.journals.manage', 'accounting.bills.view', 'accounting.bills.manage',
                 'commerce.sales.view', 'commerce.sales.process', 'commerce.inventory.manage',
-                'commerce.catalog.manage', 'uploads.tsca.manage', 'uploads.tscc.manage',
+                'commerce.catalog.manage', 'commerce.orders.view', 'commerce.orders.manage',
+                'commerce.orders.approve', 'commerce.returns.manage', 'commerce.stock.adjust', 'uploads.tsca.manage', 'uploads.tscc.manage',
             ],
         ],
         'loan_officer' => [
@@ -148,6 +154,7 @@ final class RbacSeeder extends Seeder
                 'members.view', 'savings.plans.view', 'savings.contributions.view',
                 'savings.payouts.view', 'loans.view', 'reports.view', 'reports.export',
                 'reports.financial', 'audit.view', 'audit.export', 'accounting.ledger.view',
+                'commerce.orders.view',
             ],
         ],
         'member' => [
@@ -206,12 +213,23 @@ final class RbacSeeder extends Seeder
         }
 
         // 3. Seed the initial Super Admin user (if no admin exists).
+        $email = (string) (config('seed.admin.email') ?? 'admin@athrift.local');
+        $password = config('seed.admin.password');
+
+        if ($password === null && app()->environment('production')) {
+            $this->command?->warn('No SEED_ADMIN_PASSWORD/SUPER_ADMIN_PASSWORD set; skipping super admin creation.');
+
+            return;
+        }
+
+        $password = $password ?? 'Admin@12345!';
+
         if (! User::where('type', 'admin')->exists()) {
             $superAdmin = User::create([
                 'first_name' => 'Super',
                 'last_name' => 'Administrator',
-                'email' => env('SUPER_ADMIN_EMAIL', 'admin@athrift.local'),
-                'password' => Hash::make(env('SUPER_ADMIN_PASSWORD', 'Admin@12345!')),
+                'email' => $email,
+                'password' => Hash::make($password),
                 'type' => 'admin',
                 'status' => 'active',
                 'email_verified_at' => now(),

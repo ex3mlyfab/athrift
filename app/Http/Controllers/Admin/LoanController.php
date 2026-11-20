@@ -7,10 +7,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Loan;
 use App\Models\LoanProduct;
+use App\Models\LoanRepayment;
 use App\Models\User;
 use App\Notifications\LoanApprovedNotification;
 use App\Services\LoanDisbursementService;
+use App\Services\LoanRepaymentService;
+use App\Services\LoanServicingService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class LoanController extends Controller
@@ -143,6 +147,7 @@ class LoanController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'type' => ['required', 'string', 'in:cash,itemized'],
             'interest_rate' => ['required', 'numeric', 'min:0'],
+            'processing_fee' => ['nullable', 'numeric', 'min:0'],
             'max_tenure_months' => ['required', 'integer', 'min:1'],
             'max_amount' => ['nullable', 'numeric', 'min:0'],
         ]);
@@ -161,7 +166,7 @@ class LoanController extends Controller
         $loan->update([
             'status' => 'approved',
             'approved_at' => now(),
-            'approved_by_id' => $request->user()->id,
+            'approved_by_id' => auth('admin')->id(),
         ]);
 
         $loan->user->notify(new LoanApprovedNotification($loan));
@@ -182,12 +187,105 @@ class LoanController extends Controller
 
     public function disburse(Request $request, Loan $loan, LoanDisbursementService $service)
     {
+        /** @var User $actor */
+        $actor = auth('admin')->user();
+
         try {
-            $service->disburse($loan, $request->user());
+            $service->disburse($loan, $actor);
 
             return back()->with('success', 'Loan disbursed successfully.');
         } catch (\Exception $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * Record a confirmed repayment. This is the only path that may mark a
+     * repayment paid; the member portal merely records an intent.
+     */
+    public function recordRepayment(Request $request, LoanRepayment $repayment, LoanRepaymentService $service)
+    {
+        $validated = $request->validate([
+            'payment_method' => ['required', 'string', 'in:bank_transfer,cash,savings,tscc'],
+        ]);
+
+        /** @var User $actor */
+        $actor = auth('admin')->user();
+
+        try {
+            $service->repay($repayment, $actor, $validated['payment_method']);
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Repayment recorded and posted to the ledger.');
+    }
+
+    public function chargePenalty(Request $request, Loan $loan, LoanServicingService $service)
+    {
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'collected' => ['nullable', 'boolean'],
+            'idempotency_key' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        /** @var User $actor */
+        $actor = auth('admin')->user();
+
+        try {
+            $service->chargePenalty(
+                $loan,
+                (float) $validated['amount'],
+                $validated['idempotency_key'] ?? (string) Str::ulid(),
+                $actor,
+                (bool) ($validated['collected'] ?? false),
+            );
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Penalty charged and posted to the ledger.');
+    }
+
+    public function writeOff(Request $request, Loan $loan, LoanServicingService $service)
+    {
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        /** @var User $actor */
+        $actor = auth('admin')->user();
+
+        try {
+            $service->writeOff($loan, $validated['reason'], $actor);
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Loan written off and posted to the ledger.');
+    }
+
+    public function recordRecovery(Request $request, Loan $loan, LoanServicingService $service)
+    {
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'idempotency_key' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        /** @var User $actor */
+        $actor = auth('admin')->user();
+
+        try {
+            $service->recordRecovery(
+                $loan,
+                (float) $validated['amount'],
+                $validated['idempotency_key'] ?? (string) Str::ulid(),
+                $actor,
+            );
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Recovery recorded and posted to the ledger.');
     }
 }

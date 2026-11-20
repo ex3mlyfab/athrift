@@ -38,7 +38,7 @@ class LoanDisbursedNotification extends Notification
         return (new MailMessage)
             ->subject('Loan Disbursed')
             ->greeting('Hello '.$notifiable->name.',')
-            ->line('Your loan for '.$this->loan->loanProduct->name.' has been fully disbursed to your account.')
+            ->line('Your loan for '.($this->loan->product?->name ?? 'your loan product').' has been fully disbursed to your account.')
             ->line('Amount Disbursed: NGN '.number_format($this->loan->principal_amount, 2))
             ->action('View Loan Dashboard', route('portal.loans.show', $this->loan->id))
             ->line('Your repayment schedule has started.');
@@ -49,7 +49,7 @@ class LoanDisbursedNotification extends Notification
      */
     public function toTermii(object $notifiable): string
     {
-        return "Hello {$notifiable->name}, your loan for {$this->loan->loanProduct->name} has been disbursed. NGN ".number_format($this->loan->principal_amount, 2).' credited.';
+        return "Hello {$notifiable->name}, your loan for ".($this->loan->product?->name ?? 'your loan product').' has been disbursed. NGN '.number_format($this->loan->principal_amount, 2).' credited.';
     }
 
     /**
@@ -61,7 +61,7 @@ class LoanDisbursedNotification extends Notification
     {
         return [
             'loan_id' => $this->loan->id,
-            'message' => 'Your loan for '.$this->loan->product->name.' has been disbursed.',
+            'message' => 'Your loan for '.($this->loan->product?->name ?? 'your loan product').' has been disbursed.',
         ];
     }
 }

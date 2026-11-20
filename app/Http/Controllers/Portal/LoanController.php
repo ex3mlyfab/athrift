@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Loan;
 use App\Models\LoanProduct;
 use App\Models\LoanRepayment;
 use App\Models\Product;
-use App\Services\LoanRepaymentService;
 use App\Services\LoanScoringService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -137,9 +138,7 @@ class LoanController extends Controller
 
     public function show(Request $request, Loan $loan)
     {
-        if ($loan->user_id !== $request->user()->id) {
-            abort(403);
-        }
+        abort_unless($loan->user_id === $request->user()->id, 404);
 
         $loan->load(['product', 'items.product', 'repayments' => function ($query) {
             $query->orderBy('due_date');
@@ -150,21 +149,44 @@ class LoanController extends Controller
         ]);
     }
 
-    public function pay(Request $request, LoanRepayment $repayment, LoanRepaymentService $service)
+    /**
+     * Record a member's intent to pay an installment.
+     *
+     * Members cannot mark a repayment paid: only an authorised admin may do that
+     * once the money is confirmed (admin.loans.repayments.record). This endpoint
+     * leaves the repayment and loan balance untouched.
+     */
+    public function pay(Request $request, LoanRepayment $repayment): RedirectResponse
     {
         $loan = $repayment->loan;
 
-        if ($loan->user_id !== $request->user()->id) {
-            abort(403);
+        abort_unless($loan !== null && $loan->user_id === $request->user()->id, 404);
+
+        if ($repayment->status === 'paid') {
+            return back()->withErrors(['error' => 'This repayment has already been paid.']);
         }
 
-        try {
-            // Hardcoding 'bank_transfer' for manual portal payments for now
-            $service->repay($repayment, $request->user(), 'bank_transfer');
+        ActivityLog::create([
+            'actor_id' => $request->user()->id,
+            'actor_type' => 'member',
+            'action' => 'loan.repayment.intent',
+            'subject_type' => LoanRepayment::class,
+            'subject_id' => $repayment->id,
+            'new_values' => [
+                'loan_id' => $loan->id,
+                'amount' => (float) $repayment->amount,
+                'due_date' => $repayment->due_date?->toDateString(),
+            ],
+            'metadata' => [
+                'ip' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ],
+            'occurred_at' => now(),
+        ]);
 
-            return back()->with('success', 'Repayment processed successfully.');
-        } catch (\Exception $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
-        }
+        return back()->with(
+            'success',
+            'Payment request recorded. Pay by bank transfer or salary deduction; an admin will confirm and record it once received.',
+        );
     }
 }

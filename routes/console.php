@@ -12,3 +12,5 @@ Artisan::command('inspire', function () {
 Schedule::command('app:send-repayment-reminders')->dailyAt('08:00');
 
 Schedule::job(new ProcessRecurringDebits)->dailyAt('00:01');
+
+Schedule::command('athrift:reconcile')->dailyAt('02:00');

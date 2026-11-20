@@ -1,5 +1,5 @@
+import { router, usePage } from '@inertiajs/react';
 import React from 'react';
-import { router } from '@inertiajs/react';
 import {
     Select,
     SelectContent,
@@ -12,12 +12,16 @@ interface AccountingPeriodFilterProps {
     currentPeriod?: string;
 }
 
-export function AccountingPeriodFilter({ currentPeriod = 'all' }: AccountingPeriodFilterProps) {
+export function AccountingPeriodFilter({
+    currentPeriod = 'all',
+}: AccountingPeriodFilterProps) {
+    const { url } = usePage();
+
     const handlePeriodChange = (value: string) => {
         router.get(
-            route(route().current() as string),
+            url.split('?')[0],
             { period: value },
-            { preserveState: true, preserveScroll: true, replace: true }
+            { preserveState: true, preserveScroll: true, replace: true },
         );
     };
 

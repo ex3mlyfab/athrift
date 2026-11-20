@@ -16,6 +16,8 @@ class InventoryTransaction extends Model
         'batch_id',
         'store_id',
         'type',
+        'reason',
+        'actor_id',
         'quantity',
         'unit_cost',
         'reference_type',
@@ -40,6 +42,11 @@ class InventoryTransaction extends Model
     public function store(): BelongsTo
     {
         return $this->belongsTo(Store::class);
+    }
+
+    public function actor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'actor_id');
     }
 
     public function reference(): MorphTo

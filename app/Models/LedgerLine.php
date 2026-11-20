@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,9 +17,11 @@ class LedgerLine extends Model
     protected $fillable = [
         'journal_entry_id',
         'account_id',
+        'member_id',
         'type',
         'amount',
         'currency',
+        'memo',
         'reference_type',
         'reference_id',
         'balance_after',
@@ -44,5 +47,15 @@ class LedgerLine extends Model
     public function reference(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'member_id');
+    }
+
+    public function scopePosted(Builder $query): Builder
+    {
+        return $query->whereHas('journalEntry', fn (Builder $journal) => $journal->onLedger());
     }
 }

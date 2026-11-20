@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Commerce;
 
+use App\Enums\BatchStatus;
 use App\Http\Controllers\Controller;
 use App\Models\CooperativeSetting;
 use App\Models\GoodsReceivedNote;
@@ -10,10 +11,10 @@ use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\Store;
 use App\Models\Supplier;
+use App\Models\User;
 use App\Services\AccountingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -53,12 +54,15 @@ class GoodsReceivedNoteController extends Controller
             'items.*.expiry_date' => 'nullable|date',
         ]);
 
-        DB::transaction(function () use ($validated, $request) {
+        /** @var User $actor */
+        $actor = auth('admin')->user();
+
+        DB::transaction(function () use ($validated, $actor) {
             $grn = GoodsReceivedNote::create([
                 'supplier_id' => $validated['supplier_id'],
                 'store_id' => $validated['store_id'],
                 'status' => 'received',
-                'received_by_id' => $request->user()->id,
+                'received_by_id' => $actor->id,
                 'received_date' => $validated['received_date'],
                 'notes' => $validated['notes'] ?? null,
             ]);
@@ -85,11 +89,12 @@ class GoodsReceivedNoteController extends Controller
         ]);
     }
 
-    public function confirm(Request $request, GoodsReceivedNote $grn, AccountingService $accountingService)
+    public function confirm(GoodsReceivedNote $grn, AccountingService $accountingService)
     {
-        Gate::authorize('confirm-grn');
+        /** @var User $actor */
+        $actor = auth('admin')->user();
 
-        DB::transaction(function () use ($grn, $request, $accountingService) {
+        DB::transaction(function () use ($grn, $actor, $accountingService) {
             // Lock the row to prevent race conditions
             $grn = GoodsReceivedNote::where('id', $grn->id)->lockForUpdate()->first();
 
@@ -104,7 +109,7 @@ class GoodsReceivedNoteController extends Controller
 
             $grn->update([
                 'status' => 'confirmed',
-                'confirmed_by_id' => $request->user()->id,
+                'confirmed_by_id' => $actor->id,
             ]);
 
             foreach ($grn->items as $item) {
@@ -119,7 +124,7 @@ class GoodsReceivedNoteController extends Controller
                     'unit_cost' => $item->unit_cost,
                     'unit_price' => $item->unit_cost * $markupMultiplier,
                     'expiry_date' => $item->expiry_date,
-                    'status' => 'active',
+                    'status' => BatchStatus::Active,
                 ]);
 
                 // Generate Inventory Transaction
@@ -127,7 +132,7 @@ class GoodsReceivedNoteController extends Controller
                     'product_id' => $item->product_id,
                     'batch_id' => $batch->id,
                     'store_id' => $grn->store_id,
-                    'type' => 'in',
+                    'type' => 'IN',
                     'quantity' => $item->quantity,
                     'unit_cost' => $item->unit_cost,
                     'reference_type' => GoodsReceivedNote::class,
