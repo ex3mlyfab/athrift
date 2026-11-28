@@ -224,6 +224,7 @@ after being updated to the new API.
 | `revenue.advance` | 2200 |
 | `dividend.payable` | 2300 |
 | `payable.members` | 2400 |
+| `dividend.wht_payable` | 2500 |
 | `equity.share_capital` | 3000 |
 | `equity.retained` | 3100 |
 | `equity.reserve` | 3200 |
@@ -351,7 +352,8 @@ invoice-level AR ledger instead of an aggregate member balance.
 | `share.purchase` | `cash.bank` | `equity.share_capital` |
 | `share.refund` | `equity.share_capital` | `cash.bank` |
 | `dividend.declared` | `equity.retained` | `dividend.payable` |
-| `dividend.paid` | `dividend.payable` | `cash.bank` |
+| `dividend.paid` | `dividend.payable` | `cash.bank` (net) + `dividend.wht_payable` (withheld) |
+| `dividend.wht_remitted` | `dividend.wht_payable` | `cash.bank` |
 | `fine.charged` | `receivable.members` / `cash.bank` | `revenue.fines` |
 | `fine.savings` | `savings.control` | `revenue.fines` |
 | `bank.charge` | `expense.bank_charges` | `cash.bank` |
@@ -370,8 +372,11 @@ The equity register (`10-EQUITY.md`) wraps these postings:
   part of the payout payable and cash is credited by `membership.exit.payout` when the
   transfer is confirmed.
 - `DividendService::declare()` writes one `dividends` row plus `dividend_allocations`
-  (largest-remainder, whole kobo) and posts `dividend.declared`; `payAllocation()` posts
-  `dividend.paid` tagged to the member and marks the allocation paid.
+  (largest-remainder, whole kobo) and posts `dividend.declared`; it snapshots
+  `equity.dividend_wht_rate` (default 0) and each allocation's withholding.
+  `payAllocation()` posts `dividend.paid` tagged to the member, paying net cash and
+  accruing withheld tax to `dividend.wht_payable`; `remitWht()` clears that liability
+  once every allocation is paid.
 - `FineService::record()` posts `fine.charged` (cash) or `fine.savings`, which also writes
   a negative `fee` savings contribution and reduces the account balance so the savings
   subledger stays reconciled.
@@ -433,7 +438,8 @@ credits. Balance sheet balances. Date range boundaries are inclusive and timezon
   - savings: per-member subledger vs `user_savings_accounts.balance` vs `2100`
   - loans: `loans.balance` vs `1300`
   - inventory: sum(batch qty × unit cost) vs `1400`
-  - dividends: pending allocations vs `2300`
+  - dividends: pending allocations vs `2300`; withheld tax on paid allocations of
+    dividends not yet remitted vs `2500` (`dividend.wht_payable`)
   - shares: purchases net of refunds vs `3000`
   - exits: approved unpaid `net_payout + share_refund` vs `2400` (`payable.members`)
   - receivables: per-member open `member_receivables` (`amount - settled_amount`) vs `1200`

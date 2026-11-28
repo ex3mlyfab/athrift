@@ -18,8 +18,10 @@ export default function SettingsEdit({
         withdrawal_fee_percentage:
             settings['savings.withdrawal_fee_percentage'] ?? '0',
         member_interest_rate: settings['loans.member_interest_rate'] ?? '',
-        executive_interest_rate: settings['loans.executive_interest_rate'] ?? '',
+        executive_interest_rate:
+            settings['loans.executive_interest_rate'] ?? '',
         share_par_value: settings['equity.share_par_value'] ?? '',
+        dividend_wht_rate: settings['equity.dividend_wht_rate'] ?? '',
     });
 
     const submit: FormEventHandler = (e) => {
@@ -266,6 +268,35 @@ export default function SettingsEdit({
                                 )}
                                 <p className="mt-1 text-xs text-gray-500">
                                     Blank defaults to ₦100 per share.
+                                </p>
+                            </div>
+                            <div>
+                                <label className="mb-1 block text-sm font-medium text-gray-700">
+                                    Dividend WHT (%)
+                                </label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
+                                    className="w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                                    value={data.dividend_wht_rate}
+                                    onChange={(e) =>
+                                        setData(
+                                            'dividend_wht_rate',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                {errors.dividend_wht_rate && (
+                                    <p className="mt-1 text-sm text-red-600">
+                                        {errors.dividend_wht_rate}
+                                    </p>
+                                )}
+                                <p className="mt-1 text-xs text-gray-500">
+                                    Withheld from each dividend payout and
+                                    accrued until remitted. Blank or 0 disables
+                                    withholding.
                                 </p>
                             </div>
                         </div>

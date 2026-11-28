@@ -1,7 +1,7 @@
 # 10 — Equity Module (Shares, Dividends, Fines)
 
-Status: **completed (Phase 1 + EQ-11)** (2026-11-28) — see TASK_LOG entries
-EQ-01…EQ-10 and EQ-11.
+Status: **completed (Phase 1 + EQ-11 + EQ-12)** (2026-11-28) — see TASK_LOG
+entries EQ-01…EQ-12.
 
 Scope: Phase 1 makes the existing equity posting gateway reachable through registers,
 admin screens, reconciliation and RBAC. EQ-11 adds the share-capital refund on
@@ -16,7 +16,7 @@ out of scope (Phase 2 and later).
 | Dividend payout | **Cash only.** Declaring a dividend credits `dividend.payable`; paying an allocation debits it and credits `cash.bank`. |
 | Exit refund of share capital | **Implemented (EQ-11).** Approving a membership exit refunds every remaining share at the member's contributed capital (cost basis), never at the current par value, and posts a separate `share.refund` journal. |
 | Fines | **Core only.** Fines are recorded when collected (cash or savings). No receivable fines, no waivers, no write-offs. |
-| Withholding tax on dividends | **Out of scope.** Gross dividend is posted and paid; WHT is a later module. |
+| Withholding tax on dividends | **Implemented.** The configured rate (`equity.dividend_wht_rate`, blank/0 = off) is snapshotted on each declaration; payouts credit the net to the member and accrue the withheld amount to `dividend.wht_payable` (2500) until remitted. |
 | Dividend basis | Holdings as at the **basis date** (end of day), computed from the share register. |
 | Pro-rata rounding | **Largest remainder** in integer kobo; the sum of allocations always equals the declared total. |
 
@@ -43,12 +43,14 @@ out of scope (Phase 2 and later).
 | `savings.control` | 2100 | Fines collected by savings deduction |
 | `dividend.payable` | 2300 | Dividend liability between declaration and payment |
 | `payable.members` | 2400 | Approved membership exits awaiting bank payout |
+| `dividend.wht_payable` | 2500 | Dividend withholding tax accrued until remitted |
 | `equity.share_capital` | 3000 | Share capital control (credit) |
 | `equity.retained` | 3100 | Dividend declarations (debit) |
 | `equity.reserve` | 3200 | Reserve transfers (year-end close) |
 | `revenue.fines` | 4200 | Fine income |
 
-No new accounts or mappings are required.
+Only `dividend.wht_payable` (2500) was added for withholding tax; no other accounts or
+mappings are required.
 
 ## Target flow
 
@@ -60,9 +62,14 @@ No new accounts or mappings are required.
    pro rata (largest remainder), creates the dividend plus pending allocations, and posts
    `Dr equity.retained / Cr dividend.payable`. Key: `dividend.declared:{reference}`.
 3. **Pay allocations.** Paying one allocation posts
-   `Dr dividend.payable (member) / Cr cash.bank` under
-   `dividend.paid:{allocationId}` and marks it paid; when every allocation is paid the
-   dividend becomes `completed`. "Pay all pending" repeats this per member.
+   `Dr dividend.payable (member, gross)` / `Cr cash.bank (member, net)` plus, when the
+   declaration carried withholding, `Cr dividend.wht_payable (member)` for the withheld
+   amount under `dividend.paid:{allocationId}`, and marks it paid; when every allocation
+   is paid the dividend becomes `completed`. "Pay all pending" repeats this per member. A
+   zero net (100% withholding) omits the cash line.
+   **Remit WHT.** Once every allocation is paid, remitting the withheld tax posts
+   `Dr dividend.wht_payable / Cr cash.bank` under `dividend.wht_remitted:{dividendId}` and
+   stamps `wht_remitted_at`/`wht_remittance_entry_id`.
 4. **Record a fine.** Admin records a fine against a member, choosing cash or savings.
    - Cash: `Dr cash.bank / Cr revenue.fines` (member-tagged).
    - Savings: lock the member's active savings account, assert sufficient balance,
@@ -74,12 +81,17 @@ No new accounts or mappings are required.
 
 ## Data model
 
-### 1. Setting — `equity.share_par_value`
+### 1. Settings — `equity.share_par_value`, `equity.dividend_wht_rate`
 
-`cooperative_settings` key, nullable numeric, default **100**. `SettingController` maps
-the `share_par_value` form field to the dotted key (same pattern as the loan rates). A
-blank value falls back to ₦100 so the module is usable immediately. Validation: numeric,
-minimum 1, maximum 1,000,000.
+`cooperative_settings` key `equity.share_par_value`, nullable numeric, default **100**.
+`SettingController` maps the `share_par_value` form field to the dotted key (same pattern
+as the loan rates). A blank value falls back to ₦100 so the module is usable immediately.
+Validation: numeric, minimum 1, maximum 1,000,000.
+
+`equity.dividend_wht_rate` holds the dividend withholding percentage. Blank or 0 disables
+withholding; otherwise it must be numeric between 0 and 100. The rate is read once at
+declaration and snapshotted on the dividend, so later setting changes only affect new
+declarations.
 
 ### 2. `share_transactions` (new, append-only)
 
@@ -111,6 +123,10 @@ Index `(user_id, created_at)`. Holdings at a date =
 | `basis_date` | date | Holdings date used for the allocation. |
 | `total_amount` | decimal(15,2) | Declared amount. |
 | `total_shares` | unsigned bigint | Shares outstanding at the basis date. |
+| `wht_rate` | decimal(5,2), default 0 | Withholding percentage snapshotted at declaration. |
+| `wht_total` | decimal(15,2), default 0 | Sum of allocation withholding (kobo-exact). |
+| `wht_remitted_at` | timestamp nullable | When the withheld tax was paid over. |
+| `wht_remittance_entry_id` | foreignUlid nullable, null on delete | Journal of the remittance. |
 | `status` | string(20), indexed | `declared` \| `completed`. |
 | `declared_by_id` | foreignUlid nullable (users), null on delete | |
 | `journal_entry_id` | foreignUlid nullable, null on delete | |
@@ -126,6 +142,7 @@ Index `(user_id, created_at)`. Holdings at a date =
 | `user_id` | foreignUlid, cascade delete | |
 | `shares_held` | unsigned bigint | Snapshot. |
 | `amount` | decimal(15,2) | Pro-rata share, kobo-exact. |
+| `wht_amount` | decimal(15,2), default 0 | Withholding on this allocation. |
 | `status` | string(20), indexed | `pending` \| `paid`. |
 | `paid_at` | timestamp nullable | |
 | `journal_entry_id` | foreignUlid nullable, null on delete | |
@@ -163,14 +180,17 @@ allocations, and cash/savings fine states.
 | Share purchase | `cash.bank` | `equity.share_capital` | both lines | `share.purchase:{reference}` |
 | Share refund (exit) | `equity.share_capital` | `cash.bank` | both lines | `share.refund:{exitRequestId}` |
 | Dividend declared | `equity.retained` | `dividend.payable` | none | `dividend.declared:{reference}` |
-| Dividend allocation paid | `dividend.payable` | `cash.bank` | debit line | `dividend.paid:{allocationId}` |
+| Dividend allocation paid | `dividend.payable` (gross) | `cash.bank` (net) + `dividend.wht_payable` (withheld) | all lines | `dividend.paid:{allocationId}` |
+| Dividend WHT remitted | `dividend.wht_payable` | `cash.bank` | none | `dividend.wht_remitted:{dividendId}` |
 | Fine (cash) | `cash.bank` | `revenue.fines` | both lines | `fine.charged:{reference}` |
 | Fine (savings) | `savings.control` | `revenue.fines` | both lines | `fine.savings:{fineId}` |
 
 `EquityService` gains a `JournalEntry` return on every method (existing callers ignore
-it), a `payDividendTo(string $memberId, ...)` method for member-tagged payable debits,
-and a `collectFineFromSavings(string $memberId, ...)` method. Existing method signatures
-and keys are unchanged, so `EquityPostingTest` keeps passing.
+it), a `payDividendTo(string $memberId, ...)` method for member-tagged payable debits
+with an optional withholding amount (the credit is split between `cash.bank` and
+`dividend.wht_payable`, and a zero net omits the cash line), a `remitDividendWht()`
+method, and a `collectFineFromSavings(string $memberId, ...)` method. Existing method
+signatures and keys are unchanged, so `EquityPostingTest` keeps passing.
 
 ## Services
 
@@ -217,14 +237,23 @@ and keys are unchanged, so `EquityPostingTest` keeps passing.
 
 - `declare(string $financialYear, CarbonInterface $basisDate, float $amount, User $admin, ?string $notes): Dividend`
   — validations: unique year, amount > 0, total shares > 0, amount kobo ≥ number of
-  holders (so nobody is allocated ₦0 by rounding alone); allocates with the largest
-  remainder; persists dividend + allocations; posts the declaration journal; logs
-  `equity.dividend.declared`. All inside one DB transaction.
+  holders (so nobody is allocated ₦0 by rounding alone); reads `whtRate()`, snapshots the
+  rate and each allocation's withholding (`round(kobo × rate / 100)`, capped at the
+  allocation), allocates with the largest remainder; persists dividend + allocations;
+  posts the declaration journal; logs `equity.dividend.declared`. All inside one DB
+  transaction.
+- `whtRate(): float` — reads `equity.dividend_wht_rate`, defaults to 0, rejects values
+  outside 0–100.
 - `payAllocation(DividendAllocation $allocation, User $admin): DividendAllocation` —
-  lock; only `pending`; post `payDividendTo`; mark paid; complete the dividend when no
-  pending allocations remain; log `equity.dividend.paid`.
+  lock; only `pending`; post `payDividendTo` with the gross amount and the allocation's
+  withholding; mark paid; complete the dividend when no pending allocations remain; log
+  `equity.dividend.paid`.
 - `payPending(Dividend $dividend, User $admin): int` — pays every pending allocation,
   returns the count.
+- `remitWht(Dividend $dividend, User $admin): Dividend` — requires a non-zero
+  `wht_total`, no prior remittance and no pending allocations; posts
+  `dividend.wht_remitted`; stamps `wht_remitted_at`/`wht_remittance_entry_id`; logs
+  `equity.dividend.wht_remitted`.
 
 Allocation algorithm (integer kobo):
 
@@ -264,7 +293,9 @@ create a ₦0 payable.
   `share_transactions`; actual = `balance('equity.share_capital')`. Report subject
   `control` when they differ.
 - Rewrite `checkDividends()`: expected = `Σ dividend_allocations.amount WHERE status = pending`;
-  actual = `balance('dividend.payable')`. Message names the pending register.
+  actual = `balance('dividend.payable')`. Message names the pending register. A second row
+  compares `Σ paid allocation wht_amount` for dividends not yet remitted against
+  `balance('dividend.wht_payable')`.
 - Update the reconcile command help text and `03-ACCOUNTING-CORE.md` module list.
 - Existing tests that expected dividends to always mismatch are updated to seed or
   expect the register-based comparison (a payable with no register still mismatches,
@@ -324,14 +355,16 @@ services, pagination with `withQueryString()`.
   par value, note).
 - `admin/equity/dividends/index.tsx` — declarations table (year, basis date, total,
   shares, status, paid/pending counts) plus a **Declare dividend** dialog.
-- `admin/equity/dividends/show.tsx` — allocation table (member, shares, amount, status,
-  paid at), **Pay** per pending row and **Pay all pending**, with an allocation summary.
+- `admin/equity/dividends/show.tsx` — allocation table (member, shares, gross, WHT, net,
+  status, paid at), **Pay** per pending row and **Pay all pending**, a WHT summary card,
+  and **Remit WHT** once every allocation is paid, with an allocation summary.
 - `admin/equity/fines.tsx` — fines register with member search, channel filter, totals,
   and a **Record fine** dialog (member, amount, reason, channel; savings shows the
   available balance after selection).
 - `AdminLayout` nav: **Equity** under Accounting (shares, dividends, fines), gated by
   `equity.view`.
-- Settings page: **Equity** section with share par value and helper text.
+- Settings page: **Equity** section with share par value and dividend withholding rate,
+  with helper text.
 
 All pages use the existing vibrant design system (`vibrant-ui`), TanStack `DataTable`
 patterns from `admin/loans/index.tsx`, and Wayfinder actions.
@@ -349,6 +382,10 @@ patterns from `admin/loans/index.tsx`, and Wayfinder actions.
   - declaration posts `Dr 3100 / Cr 2300`; pay posts member-tagged `Dr 2300 / Cr 1000`;
     allocation cannot be paid twice; dividend completes when all are paid;
     `payPending` pays remaining rows only.
+  - WHT: the configured rate snapshots on the declaration and each allocation; payment
+    splits the credit into net cash and `dividend.wht_payable`; a 100% rate omits the cash
+    line; remittance is blocked until every allocation is paid, posts once, and clears the
+    reconciliation row; a tampered withholding amount is reported under subject `wht`.
   - permissions: auditor can view but not declare/pay; admin can; member guard blocked.
 - `FineTest`
   - cash fine posts `Dr 1000 / Cr 4200`; savings fine decrements the account, posts
@@ -357,7 +394,8 @@ patterns from `admin/loans/index.tsx`, and Wayfinder actions.
 - `EquityReconciliationTest`
   - clean register reconciles for shares and dividends; tampering either control account
     produces a mismatch; `athrift:reconcile` exit code reflects both modules.
-- Settings persistence test for `equity.share_par_value` (blank falls back to 100).
+- Settings persistence test for `equity.share_par_value` (blank falls back to 100) and
+  `equity.dividend_wht_rate` (persisted and capped at 100).
 - Existing `EquityPostingTest`, reconciliation command tests and route-permission tests
   updated where they assume dividend mismatches or a fixed module list.
 
@@ -376,12 +414,17 @@ patterns from `admin/loans/index.tsx`, and Wayfinder actions.
 | EQ-09 | RBAC + routes | Seeder matrix correct; every route has `can:` |
 | EQ-10 | Tests, docs, regression sweep | New tests green; full suite, PHPStan 7, Pint, `types:check`, `build` clean |
 | EQ-11 | Share refund on membership exit | Exit refunds contributed capital (cost basis) via a separate `share.refund` journal; share-only exits work; double approval refunds once; portal and admin show the refund and total payout |
+| EQ-12 | Dividend withholding tax | Rate setting snapshots per declaration; payouts post net cash + `dividend.wht_payable`; remittance clears `2500`; detail page shows WHT/net; reconciliation covers both `2300` and `2500` |
 
 ## Deployment
 
-1. `php artisan migrate --force` (four new tables).
-2. `php artisan db:seed --class=RbacSeeder` (equity permissions).
-3. Optionally set `equity.share_par_value` in Settings; blank uses ₦100.
+1. `php artisan migrate --force` (equity tables, exit refund columns and the dividend WHT
+   columns).
+2. `php artisan db:seed --class=ChartOfAccountsSeeder` and `AccountMappingSeeder` (account
+   `2500` and `dividend.wht_payable`); `php artisan db:seed --class=RbacSeeder` (equity
+   permissions).
+3. Optionally set `equity.share_par_value` in Settings; blank uses ₦100. Optionally set
+   `equity.dividend_wht_rate`; blank or 0 pays gross dividends.
 4. `npm run build` (new pages plus Wayfinder actions).
 5. Run `php artisan athrift:reconcile shares` and `dividends` after importing historical
    share capital; a pre-existing `3000`/`2300` balance with no register will be reported
@@ -405,6 +448,9 @@ remain immutable.
 - **Exit refunds at cost basis:** a member is refunded `Σ purchase − Σ refund`, not
   holdings × current par. A later par increase therefore does not over-refund capital,
   and a par decrease does not under-refund it.
-- Non-goals (Phase 2+): share transfers between members, WHT,
+- **Dividend WHT:** the rate is snapshotted at declaration, so a later rate change does
+  not alter existing dividends. Withheld tax sits in `dividend.wht_payable` until
+  **Remit WHT** is used, and remittance requires every allocation to be paid first.
+- Non-goals (Phase 2+): share transfers between members,
   dividends payable by bank file, fines receivable/waivers/installments, revaluation,
   per-post share entitlements.

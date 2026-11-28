@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\ActivityLog;
+use App\Models\CooperativeSetting;
 use App\Models\Dividend;
 use App\Models\DividendAllocation;
 use App\Models\User;
@@ -19,10 +20,34 @@ use Illuminate\Support\Str;
  */
 class DividendService
 {
+    public const WHT_RATE_KEY = 'equity.dividend_wht_rate';
+
+    public const DEFAULT_WHT_RATE = 0.0;
+
     public function __construct(
         private readonly EquityService $equity,
         private readonly ShareService $shares,
     ) {}
+
+    /**
+     * The withholding tax percentage applied to new dividend declarations.
+     */
+    public function whtRate(): float
+    {
+        $value = CooperativeSetting::where('key', self::WHT_RATE_KEY)->value('value');
+
+        if ($value === null || $value === '') {
+            return self::DEFAULT_WHT_RATE;
+        }
+
+        $rate = (float) $value;
+
+        if ($rate < 0 || $rate > 100) {
+            throw new DomainException('The configured dividend withholding tax rate must be between 0 and 100.');
+        }
+
+        return $rate;
+    }
 
     public function declare(
         string $financialYear,
@@ -54,8 +79,18 @@ class DividendService
         }
 
         $allocationKobo = $this->allocate($totalKobo, $holdings);
+        $whtRate = $this->whtRate();
+        $whtKobo = [];
 
-        return DB::transaction(function () use ($financialYear, $basisDate, $totalKobo, $totalShares, $holdings, $allocationKobo, $admin, $notes): Dividend {
+        foreach ($allocationKobo as $userId => $amountKobo) {
+            $whtKobo[$userId] = $whtRate === 0.0
+                ? 0
+                : min($amountKobo, (int) round($amountKobo * $whtRate / 100));
+        }
+
+        $totalWhtKobo = array_sum($whtKobo);
+
+        return DB::transaction(function () use ($financialYear, $basisDate, $totalKobo, $totalShares, $holdings, $allocationKobo, $whtRate, $whtKobo, $totalWhtKobo, $admin, $notes): Dividend {
             if (Dividend::where('financial_year', $financialYear)->exists()) {
                 throw new DomainException('A dividend has already been declared for '.$financialYear.'.');
             }
@@ -66,6 +101,8 @@ class DividendService
                 'basis_date' => $basisDate->toDateString(),
                 'total_amount' => Money::ofKobo($totalKobo)->toDecimal(),
                 'total_shares' => $totalShares,
+                'wht_rate' => $whtRate,
+                'wht_total' => Money::ofKobo($totalWhtKobo)->toDecimal(),
                 'status' => Dividend::STATUS_DECLARED,
                 'declared_by_id' => $admin->id,
                 'notes' => $notes,
@@ -76,6 +113,7 @@ class DividendService
                     'user_id' => $userId,
                     'shares_held' => $holdings[$userId],
                     'amount' => Money::ofKobo($amountKobo)->toDecimal(),
+                    'wht_amount' => Money::ofKobo($whtKobo[$userId])->toDecimal(),
                     'status' => DividendAllocation::STATUS_PENDING,
                 ]);
             }
@@ -95,6 +133,8 @@ class DividendService
                     'basis_date' => $basisDate->toDateString(),
                     'total_amount' => $dividend->total_amount,
                     'total_shares' => $totalShares,
+                    'wht_rate' => $dividend->wht_rate,
+                    'wht_total' => $dividend->wht_total,
                     'members' => count($allocationKobo),
                 ],
                 'occurred_at' => now(),
@@ -120,9 +160,10 @@ class DividendService
 
             $entry = $this->equity->payDividendTo(
                 $locked->user_id,
-                (float) $locked->amount,
+                $locked->amountKobo() / 100,
                 $dividend->reference,
                 'dividend.paid:'.$locked->id,
+                $locked->whtKobo() / 100,
             );
 
             $locked->update([
@@ -145,6 +186,7 @@ class DividendService
                     'dividend_id' => $dividend->id,
                     'member_id' => $locked->user_id,
                     'amount' => $locked->amount,
+                    'wht_amount' => $locked->wht_amount,
                 ],
                 'occurred_at' => now(),
             ]);
@@ -181,6 +223,60 @@ class DividendService
         }
 
         return $paid;
+    }
+
+    /**
+     * Pay the tax withheld from a completed dividend to the tax authority.
+     */
+    public function remitWht(Dividend $dividend, User $admin): Dividend
+    {
+        return DB::transaction(function () use ($dividend, $admin): Dividend {
+            $locked = Dividend::query()
+                ->whereKey($dividend->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $whtKobo = (int) round((float) $locked->wht_total * 100);
+
+            if ($whtKobo <= 0) {
+                throw new DomainException('This dividend has no withholding tax to remit.');
+            }
+
+            if ($locked->wht_remitted_at !== null) {
+                throw new DomainException('The withholding tax on this dividend has already been remitted.');
+            }
+
+            if ($locked->allocations()->where('status', DividendAllocation::STATUS_PENDING)->exists()) {
+                throw new DomainException('Pay every allocation before remitting the withheld tax.');
+            }
+
+            $entry = $this->equity->remitDividendWht(
+                $whtKobo / 100,
+                $locked->reference,
+                'dividend.wht_remitted:'.$locked->id,
+            );
+
+            $locked->update([
+                'wht_remitted_at' => now(),
+                'wht_remittance_entry_id' => $entry->id,
+            ]);
+
+            ActivityLog::create([
+                'actor_id' => $admin->id,
+                'actor_type' => 'admin',
+                'action' => 'equity.dividend.wht_remitted',
+                'subject_type' => Dividend::class,
+                'subject_id' => $locked->id,
+                'new_values' => [
+                    'dividend_id' => $locked->id,
+                    'wht_rate' => $locked->wht_rate,
+                    'wht_total' => $locked->wht_total,
+                ],
+                'occurred_at' => now(),
+            ]);
+
+            return $locked->fresh(['allocations', 'whtRemittanceEntry']);
+        });
     }
 
     /**

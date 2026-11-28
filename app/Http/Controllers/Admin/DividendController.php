@@ -129,4 +129,18 @@ class DividendController extends Controller
 
         return back()->with('success', $paid === 1 ? '1 allocation paid.' : "{$paid} allocations paid.");
     }
+
+    public function remitWht(Dividend $dividend, DividendService $dividends): RedirectResponse
+    {
+        /** @var User $admin */
+        $admin = auth('admin')->user();
+
+        try {
+            $dividends->remitWht($dividend, $admin);
+        } catch (DomainException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Dividend withholding tax remitted.');
+    }
 }

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Account;
+use App\Models\CooperativeSetting;
 use App\Models\Dividend;
 use App\Models\DividendAllocation;
 use App\Models\JournalEntry;
@@ -11,6 +12,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\DividendService;
+use App\Services\ReconciliationService;
 use App\Services\ShareService;
 use Database\Seeders\AccountMappingSeeder;
 use Database\Seeders\ChartOfAccountsSeeder;
@@ -68,6 +70,14 @@ function eq02Shareholders(array $quantities): void
     foreach ($quantities as $memberId => $quantity) {
         $service->purchase(User::findOrFail($memberId), $quantity, $admin);
     }
+}
+
+function eq02SetWhtRate(float $rate): void
+{
+    CooperativeSetting::updateOrCreate(
+        ['key' => DividendService::WHT_RATE_KEY],
+        ['value' => (string) $rate],
+    );
 }
 
 it('declares and allocates a dividend pro rata in whole kobo', function () {
@@ -265,4 +275,166 @@ it('forbids declaring dividends without the manage permission', function () {
             'amount' => 250,
         ])
         ->assertForbidden();
+});
+
+it('withholds tax at the configured rate when declaring', function () {
+    $first = User::factory()->create();
+    $second = User::factory()->create();
+    eq02Shareholders([$first->id => 3, $second->id => 1]);
+    eq02SetWhtRate(10);
+
+    $dividend = app(DividendService::class)
+        ->declare('2026', today(), 1000.0, User::factory()->admin()->create());
+
+    $allocations = $dividend->allocations()->get()->keyBy('user_id');
+
+    expect((string) $dividend->wht_rate)->toBe('10.00')
+        ->and((string) $dividend->wht_total)->toBe('100.00')
+        ->and((string) $allocations[$first->id]->wht_amount)->toBe('75.00')
+        ->and((string) $allocations[$second->id]->wht_amount)->toBe('25.00')
+        ->and(eq02Line($dividend->journalEntry, '2500'))->toBeNull();
+});
+
+it('pays the net dividend and accrues the withheld tax', function () {
+    $member = User::factory()->create();
+    eq02Shareholders([$member->id => 1]);
+    eq02SetWhtRate(10);
+
+    $service = app(DividendService::class);
+    $admin = User::factory()->admin()->create();
+    $dividend = $service->declare('2026', today(), 500.0, $admin);
+    $paid = $service->payAllocation($dividend->allocations()->sole(), $admin);
+
+    $journal = $paid->journalEntry;
+
+    expect((string) $paid->wht_amount)->toBe('50.00')
+        ->and(eq02Line($journal, '2300')->type)->toBe('debit')
+        ->and((string) eq02Line($journal, '2300')->amount)->toBe('500.0000')
+        ->and(eq02Line($journal, '2300')->member_id)->toBe($member->id)
+        ->and(eq02Line($journal, '1000')->type)->toBe('credit')
+        ->and((string) eq02Line($journal, '1000')->amount)->toBe('450.0000')
+        ->and(eq02Line($journal, '2500')->type)->toBe('credit')
+        ->and((string) eq02Line($journal, '2500')->amount)->toBe('50.0000')
+        ->and(eq02Line($journal, '2500')->member_id)->toBe($member->id);
+});
+
+it('omits the cash line when the whole dividend is withheld', function () {
+    $member = User::factory()->create();
+    eq02Shareholders([$member->id => 1]);
+    eq02SetWhtRate(100);
+
+    $service = app(DividendService::class);
+    $admin = User::factory()->admin()->create();
+    $dividend = $service->declare('2026', today(), 500.0, $admin);
+    $paid = $service->payAllocation($dividend->allocations()->sole(), $admin);
+
+    $journal = $paid->journalEntry;
+
+    expect($journal->lines)->toHaveCount(2)
+        ->and(eq02Line($journal, '1000'))->toBeNull()
+        ->and((string) eq02Line($journal, '2500')->amount)->toBe('500.0000');
+});
+
+it('reports withheld tax in reconciliation until it is remitted', function () {
+    $member = User::factory()->create();
+    eq02Shareholders([$member->id => 1]);
+    eq02SetWhtRate(10);
+
+    $service = app(DividendService::class);
+    $admin = User::factory()->admin()->create();
+    $dividend = $service->declare('2026', today(), 500.0, $admin);
+    $allocation = $dividend->allocations()->sole();
+    $service->payAllocation($allocation, $admin);
+
+    $reconciliation = app(ReconciliationService::class);
+
+    expect($reconciliation->check('dividends'))->toBe([]);
+
+    $allocation->update(['wht_amount' => '40.00']);
+
+    $rows = $reconciliation->check('dividends');
+
+    expect($rows)->toHaveCount(1)
+        ->and($rows[0]['subject'])->toBe('wht')
+        ->and($rows[0]['expected'])->toBe('40.00')
+        ->and($rows[0]['actual'])->toBe('50.00');
+});
+
+it('remits withheld tax once every allocation has been paid', function () {
+    $members = User::factory()->count(2)->create();
+    eq02Shareholders([
+        $members[0]->id => 1,
+        $members[1]->id => 1,
+    ]);
+    eq02SetWhtRate(10);
+
+    $service = app(DividendService::class);
+    $admin = User::factory()->admin()->create();
+    $dividend = $service->declare('2026', today(), 1000.0, $admin);
+
+    expect(fn () => $service->remitWht($dividend, $admin))
+        ->toThrow(DomainException::class);
+
+    $service->payPending($dividend, $admin);
+
+    $remitted = $service->remitWht($dividend->fresh(), $admin);
+    $journal = $remitted->whtRemittanceEntry;
+
+    expect($remitted->wht_remitted_at)->not->toBeNull()
+        ->and((string) $remitted->wht_total)->toBe('100.00')
+        ->and(eq02Line($journal, '2500')->type)->toBe('debit')
+        ->and((string) eq02Line($journal, '2500')->amount)->toBe('100.0000')
+        ->and((string) eq02Line($journal, '1000')->amount)->toBe('100.0000')
+        ->and(app(ReconciliationService::class)->check('dividends'))->toBe([]);
+
+    expect(fn () => $service->remitWht($remitted, $admin))
+        ->toThrow(DomainException::class);
+});
+
+it('remits withholding tax through the admin route', function () {
+    eq02Shareholders([User::factory()->create()->id => 1]);
+    eq02SetWhtRate(10);
+
+    $manager = eq02AdminWith(['equity.view', 'equity.dividends.manage']);
+
+    $this->actingAs($manager, 'admin')
+        ->post(route('admin.equity.dividends.store'), [
+            'financial_year' => '2026',
+            'basis_date' => today()->toDateString(),
+            'amount' => 500,
+        ])
+        ->assertSessionHasNoErrors();
+
+    $dividend = Dividend::sole();
+
+    $this->actingAs($manager, 'admin')
+        ->post(route('admin.equity.dividends.pay-pending', $dividend))
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($manager, 'admin')
+        ->post(route('admin.equity.dividends.remit-wht', $dividend))
+        ->assertSessionHasNoErrors();
+
+    expect($dividend->fresh()->wht_remitted_at)->not->toBeNull();
+
+    $viewer = eq02AdminWith(['equity.view']);
+
+    $this->actingAs($viewer, 'admin')
+        ->post(route('admin.equity.dividends.remit-wht', $dividend))
+        ->assertForbidden();
+});
+
+it('persists and validates the dividend withholding rate', function () {
+    $admin = eq02AdminWith(['settings.view', 'settings.edit']);
+
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.settings.update'), ['dividend_wht_rate' => '7.5'])
+        ->assertSessionHasNoErrors();
+
+    expect(CooperativeSetting::find(DividendService::WHT_RATE_KEY)?->value)->toBe('7.5')
+        ->and(app(DividendService::class)->whtRate())->toBe(7.5);
+
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.settings.update'), ['dividend_wht_rate' => '101'])
+        ->assertSessionHasErrors(['dividend_wht_rate']);
 });

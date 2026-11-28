@@ -487,6 +487,10 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                     ->name('dividends.pay-pending')
                     ->middleware('can:equity.dividends.manage');
 
+                Route::post('/dividends/{dividend}/remit-wht', [DividendController::class, 'remitWht'])
+                    ->name('dividends.remit-wht')
+                    ->middleware('can:equity.dividends.manage');
+
                 Route::get('/dividends/{dividend}', [DividendController::class, 'show'])
                     ->name('dividends.show')
                     ->middleware('can:equity.view');

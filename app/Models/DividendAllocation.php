@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $user_id
  * @property int $shares_held
  * @property string $amount
+ * @property string $wht_amount
  * @property string $status 'pending' | 'paid'
  * @property Carbon|null $paid_at
  * @property string|null $journal_entry_id
@@ -40,6 +41,7 @@ class DividendAllocation extends Model
         'user_id',
         'shares_held',
         'amount',
+        'wht_amount',
         'status',
         'paid_at',
         'journal_entry_id',
@@ -50,8 +52,24 @@ class DividendAllocation extends Model
         return [
             'shares_held' => 'integer',
             'amount' => 'decimal:2',
+            'wht_amount' => 'decimal:2',
             'paid_at' => 'datetime',
         ];
+    }
+
+    public function amountKobo(): int
+    {
+        return (int) round((float) $this->amount * 100);
+    }
+
+    public function whtKobo(): int
+    {
+        return (int) round((float) $this->wht_amount * 100);
+    }
+
+    public function netKobo(): int
+    {
+        return max(0, $this->amountKobo() - $this->whtKobo());
     }
 
     /**

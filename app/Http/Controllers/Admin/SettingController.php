@@ -34,17 +34,20 @@ class SettingController extends Controller
             'member_interest_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'executive_interest_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'share_par_value' => ['nullable', 'numeric', 'min:1', 'max:1000000'],
+            'dividend_wht_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
 
         $withdrawalFee = $data['withdrawal_fee_percentage'] ?? 0;
         $memberInterestRate = $data['member_interest_rate'] ?? null;
         $executiveInterestRate = $data['executive_interest_rate'] ?? null;
         $shareParValue = $data['share_par_value'] ?? null;
+        $dividendWhtRate = $data['dividend_wht_rate'] ?? null;
         unset(
             $data['withdrawal_fee_percentage'],
             $data['member_interest_rate'],
             $data['executive_interest_rate'],
             $data['share_par_value'],
+            $data['dividend_wht_rate'],
         );
 
         foreach ($data as $key => $value) {
@@ -83,6 +86,14 @@ class SettingController extends Controller
             [
                 'value' => $shareParValue,
                 'description' => 'Naira value of one whole share. Blank uses the default of ₦100.',
+            ]
+        );
+
+        CooperativeSetting::updateOrCreate(
+            ['key' => 'equity.dividend_wht_rate'],
+            [
+                'value' => $dividendWhtRate,
+                'description' => 'Withholding tax percentage deducted from each dividend payout. Blank or 0 disables withholding.',
             ]
         );
 

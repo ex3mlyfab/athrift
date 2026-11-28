@@ -1828,3 +1828,40 @@ will report members with historical charges until opening register rows are ente
 credit-note return on an unpaid credit sale does not shrink the pending
 `sale_payments.amount`, so confirming the stale full amount can over-credit the receivable
 — needs a payment-adjustment or partial-settlement path.
+
+## 2026-11-28T19:10Z — EQ-12 (dividend withholding tax) — completed
+
+Owner: AI assistant
+Summary: Dividend payouts can now withhold tax. `equity.dividend_wht_rate` (Settings;
+blank or 0 disables) is read once per declaration and snapshotted on the dividend, with
+each allocation's withholding computed in integer kobo and capped at its gross amount.
+Declaration still posts the gross `dividend.declared` entry; paying an allocation now posts
+`Dr dividend.payable (gross)` / `Cr cash.bank (net)` / `Cr dividend.wht_payable (withheld)`
+under the existing member-tagged `dividend.paid` key, omitting the cash line when 100% is
+withheld. A new `dividend.wht_remitted` posting and **Remit WHT** action clear the accrued
+liability once every allocation is paid. Added account `2500` (Withholding Tax Payable)
+mapped to `dividend.wht_payable`, and the `dividends` reconciliation now also compares
+paid-but-unremitted withholding against `2500`. The dividend detail page shows WHT and net
+per allocation plus a WHT summary card and remit button.
+Files: `database/migrations/2026_11_28_180000_add_dividend_withholding_tax.php`,
+`database/seeders/{ChartOfAccounts,AccountMapping}Seeder.php`,
+`app/Models/{Dividend,DividendAllocation}.php`,
+`app/Services/{EquityService,DividendService,ReconciliationService}.php`,
+`app/Http/Controllers/Admin/{DividendController,SettingController}.php`, `routes/admin.php`,
+`resources/js/pages/admin/equity/dividends/show.tsx`,
+`resources/js/pages/admin/settings/edit.tsx`,
+`tests/Feature/{DividendTest,AccountMappingTest}.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,10-EQUITY}.md`.
+Verification:
+- `artisan test --compact tests/Feature/DividendTest.php` → 17 passed (101 assertions)
+- `artisan test --compact` (full suite) → 574 passed (3648 assertions)
+- `vendor/bin/phpstan analyse` (level 7, no baseline) → no errors; `pint --dirty` → clean
+- `npm run types:check` → no errors; `npx prettier --check` on edited pages → clean;
+  `npm run build` → succeeded
+- Browser walkthrough was not exercised (Herd not confirmed running); the WHT card,
+  remit button and settings field are type-checked, built, and covered by service and
+  feature tests.
+Follow-ups: dividends declared before this change keep `wht_rate`/`wht_total` at 0 and
+cannot be retroactively withheld; production must re-run `ChartOfAccountsSeeder` and
+`AccountMappingSeeder` so `2500` and `dividend.wht_payable` exist. Remittance is
+per-dividend only and has no tax-authority receipt reference or batch payout file.

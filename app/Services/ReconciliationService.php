@@ -202,23 +202,43 @@ class ReconciliationService
      */
     private function checkDividends(): array
     {
+        $rows = [];
+
         $expectedKobo = $this->kobo((string) DividendAllocation::query()
             ->where('status', DividendAllocation::STATUS_PENDING)
             ->sum('amount'));
 
         $actualKobo = $this->kobo($this->ledger->balance('dividend.payable'));
 
-        if ($expectedKobo === $actualKobo) {
-            return [];
+        if ($expectedKobo !== $actualKobo) {
+            $rows[] = $this->row(
+                'dividends',
+                'control',
+                $expectedKobo,
+                $actualKobo,
+                'Pending dividend allocations differ from the dividend.payable control balance.',
+            );
         }
 
-        return [$this->row(
-            'dividends',
-            'control',
-            $expectedKobo,
-            $actualKobo,
-            'Pending dividend allocations differ from the dividend.payable control balance.',
-        )];
+        $expectedWhtKobo = $this->kobo((string) DividendAllocation::query()
+            ->where('status', DividendAllocation::STATUS_PAID)
+            ->where('wht_amount', '>', 0)
+            ->whereHas('dividend', fn ($query) => $query->whereNull('wht_remitted_at'))
+            ->sum('wht_amount'));
+
+        $actualWhtKobo = $this->kobo($this->ledger->balance('dividend.wht_payable'));
+
+        if ($expectedWhtKobo !== $actualWhtKobo) {
+            $rows[] = $this->row(
+                'dividends',
+                'wht',
+                $expectedWhtKobo,
+                $actualWhtKobo,
+                'Withheld dividend tax awaiting remittance differs from the dividend.wht_payable control balance.',
+            );
+        }
+
+        return $rows;
     }
 
     /**

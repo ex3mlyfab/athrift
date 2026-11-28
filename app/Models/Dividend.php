@@ -22,6 +22,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property Carbon $basis_date
  * @property string $total_amount
  * @property int $total_shares
+ * @property string $wht_rate
+ * @property string $wht_total
+ * @property Carbon|null $wht_remitted_at
+ * @property string|null $wht_remittance_entry_id
  * @property string $status 'declared' | 'completed'
  * @property string|null $declared_by_id
  * @property string|null $journal_entry_id
@@ -29,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, DividendAllocation> $allocations
  * @property-read User|null $declaredBy
  * @property-read JournalEntry|null $journalEntry
+ * @property-read JournalEntry|null $whtRemittanceEntry
  */
 class Dividend extends Model
 {
@@ -45,6 +50,10 @@ class Dividend extends Model
         'basis_date',
         'total_amount',
         'total_shares',
+        'wht_rate',
+        'wht_total',
+        'wht_remitted_at',
+        'wht_remittance_entry_id',
         'status',
         'declared_by_id',
         'journal_entry_id',
@@ -57,6 +66,9 @@ class Dividend extends Model
             'basis_date' => 'date',
             'total_amount' => 'decimal:2',
             'total_shares' => 'integer',
+            'wht_rate' => 'decimal:2',
+            'wht_total' => 'decimal:2',
+            'wht_remitted_at' => 'datetime',
         ];
     }
 
@@ -82,5 +94,13 @@ class Dividend extends Model
     public function journalEntry(): BelongsTo
     {
         return $this->belongsTo(JournalEntry::class);
+    }
+
+    /**
+     * @return BelongsTo<JournalEntry, $this>
+     */
+    public function whtRemittanceEntry(): BelongsTo
+    {
+        return $this->belongsTo(JournalEntry::class, 'wht_remittance_entry_id');
     }
 }

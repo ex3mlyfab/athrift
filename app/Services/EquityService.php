@@ -56,13 +56,40 @@ class EquityService
 
     /**
      * Pay one member's dividend allocation, tagging the payable debit so the
-     * member-level dividend subledger can be reconciled.
+     * member-level dividend subledger can be reconciled. Withheld tax is
+     * accrued to `dividend.wht_payable` instead of leaving the bank.
      */
-    public function payDividendTo(string $memberId, float $amount, string $reference, ?string $idempotencyKey = null): JournalEntry
+    public function payDividendTo(string $memberId, float $amount, string $reference, ?string $idempotencyKey = null, float $whtAmount = 0.0): JournalEntry
     {
-        return $this->post('dividend.paid', $reference, 'Dividend paid', [
-            JournalLine::debit('dividend.payable', $this->value($amount), $memberId, 'Dividend paid'),
-            JournalLine::credit('cash.bank', $this->value($amount), $memberId, 'Dividend paid'),
+        $gross = round($amount, 2);
+        $wht = round($whtAmount, 2);
+
+        if ($wht < 0 || $wht > $gross) {
+            throw new InvalidArgumentException('The withholding tax must be between zero and the dividend amount.');
+        }
+
+        $net = round($gross - $wht, 2);
+
+        $lines = [
+            JournalLine::debit('dividend.payable', $this->value($gross), $memberId, 'Dividend paid'),
+        ];
+
+        if ($net > 0) {
+            $lines[] = JournalLine::credit('cash.bank', $this->value($net), $memberId, 'Dividend paid');
+        }
+
+        if ($wht > 0) {
+            $lines[] = JournalLine::credit('dividend.wht_payable', $this->value($wht), $memberId, 'Dividend WHT withheld');
+        }
+
+        return $this->post('dividend.paid', $reference, 'Dividend paid', $lines, $idempotencyKey);
+    }
+
+    public function remitDividendWht(float $amount, string $reference, ?string $idempotencyKey = null): JournalEntry
+    {
+        return $this->post('dividend.wht_remitted', $reference, 'Dividend WHT remitted', [
+            JournalLine::debit('dividend.wht_payable', $this->value($amount), memo: 'Dividend WHT remitted'),
+            JournalLine::credit('cash.bank', $this->value($amount), memo: 'Dividend WHT remitted'),
         ], $idempotencyKey);
     }
 

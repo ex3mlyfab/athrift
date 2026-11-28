@@ -8,6 +8,7 @@ interface Allocation {
     id: string;
     shares_held: number;
     amount: string;
+    wht_amount: string;
     status: 'pending' | 'paid';
     paid_at: string | null;
     user: { first_name: string; last_name: string; email: string };
@@ -21,6 +22,9 @@ interface Props {
         basis_date: string;
         total_amount: string;
         total_shares: number;
+        wht_rate: string;
+        wht_total: string;
+        wht_remitted_at: string | null;
         status: 'declared' | 'completed';
         notes: string | null;
         declared_by: { first_name: string; last_name: string } | null;
@@ -70,6 +74,14 @@ export default function DividendShow({ dividend, summary, can }: Props) {
         );
     };
 
+    const remitWht = () => {
+        router.post(
+            `/admin/equity/dividends/${dividend.id}/remit-wht`,
+            {},
+            { preserveScroll: true },
+        );
+    };
+
     return (
         <>
             <Head title={`Dividend ${dividend.financial_year}`} />
@@ -103,14 +115,22 @@ export default function DividendShow({ dividend, summary, can }: Props) {
                         </span>
                         {can.manage && summary.pending_count > 0 && (
                             <Button onClick={payPending}>
-                                <CheckCircle2 className="mr-2 h-4 w-4" /> Pay all
-                                pending
+                                <CheckCircle2 className="mr-2 h-4 w-4" /> Pay
+                                all pending
                             </Button>
                         )}
+                        {can.manage &&
+                            dividend.status === 'completed' &&
+                            Number(dividend.wht_total) > 0 &&
+                            !dividend.wht_remitted_at && (
+                                <Button variant="outline" onClick={remitWht}>
+                                    Remit WHT
+                                </Button>
+                            )}
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
                     <Card>
                         <CardHeader className="pb-2">
                             <CardTitle className="text-sm font-medium text-gray-500">
@@ -167,6 +187,29 @@ export default function DividendShow({ dividend, summary, can }: Props) {
                             </p>
                         </CardContent>
                     </Card>
+                    <Card>
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-sm font-medium text-gray-500">
+                                WHT withheld
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold text-blue-600">
+                                {currency.format(Number(dividend.wht_total))}
+                            </div>
+                            <p className="text-xs text-gray-500">
+                                {Number(dividend.wht_rate) > 0
+                                    ? `${Number(dividend.wht_rate).toFixed(2)}%`
+                                    : 'No withholding'}
+                                {Number(dividend.wht_total) > 0 &&
+                                    (dividend.wht_remitted_at
+                                        ? ` · remitted ${formatDate(
+                                              dividend.wht_remitted_at,
+                                          )}`
+                                        : ' · awaiting remittance')}
+                            </p>
+                        </CardContent>
+                    </Card>
                 </div>
 
                 {dividend.notes && (
@@ -182,6 +225,8 @@ export default function DividendShow({ dividend, summary, can }: Props) {
                                 <th className="px-4 py-3">Member</th>
                                 <th className="px-4 py-3 text-right">Shares</th>
                                 <th className="px-4 py-3 text-right">Amount</th>
+                                <th className="px-4 py-3 text-right">WHT</th>
+                                <th className="px-4 py-3 text-right">Net</th>
                                 <th className="px-4 py-3">Status</th>
                                 <th className="px-4 py-3">Paid at</th>
                                 <th className="px-4 py-3 text-right">
@@ -193,7 +238,7 @@ export default function DividendShow({ dividend, summary, can }: Props) {
                             {dividend.allocations.length === 0 ? (
                                 <tr>
                                     <td
-                                        colSpan={6}
+                                        colSpan={8}
                                         className="px-4 py-10 text-center text-gray-500"
                                     >
                                         <Receipt className="mx-auto mb-2 h-8 w-8 text-gray-300" />
@@ -221,6 +266,26 @@ export default function DividendShow({ dividend, summary, can }: Props) {
                                         <td className="px-4 py-3 text-right font-medium">
                                             {currency.format(
                                                 Number(allocation.amount),
+                                            )}
+                                        </td>
+                                        <td className="px-4 py-3 text-right text-gray-600">
+                                            {Number(allocation.wht_amount) > 0
+                                                ? currency.format(
+                                                      Number(
+                                                          allocation.wht_amount,
+                                                      ),
+                                                  )
+                                                : '—'}
+                                        </td>
+                                        <td className="px-4 py-3 text-right font-medium">
+                                            {currency.format(
+                                                Math.max(
+                                                    0,
+                                                    Number(allocation.amount) -
+                                                        Number(
+                                                            allocation.wht_amount,
+                                                        ),
+                                                ),
                                             )}
                                         </td>
                                         <td className="px-4 py-3">
