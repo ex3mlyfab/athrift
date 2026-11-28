@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Auth\ForcePasswordChangeController;
 use App\Http\Controllers\Portal\Auth\LoginController;
 use App\Http\Controllers\Portal\Auth\LogoutController;
+use App\Http\Controllers\Portal\CreditController;
 use App\Http\Controllers\Portal\DashboardController;
 use App\Http\Controllers\Portal\KycController;
 use App\Http\Controllers\Portal\LoanController;
@@ -125,6 +126,8 @@ Route::prefix('portal')->name('portal.')->group(function (): void {
             Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
 
             Route::get('/orders', [ShopController::class, 'orders'])->name('orders.index');
+            Route::get('/credit', [CreditController::class, 'index'])->name('credit.index');
+            Route::get('/credit/statement', [CreditController::class, 'statement'])->name('credit.statement');
             Route::post('/orders/{sale}/returns', [ShopController::class, 'requestReturn'])
                 ->middleware('throttle:10,1')
                 ->name('orders.returns.store');
