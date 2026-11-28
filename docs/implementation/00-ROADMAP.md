@@ -13,7 +13,7 @@
 | 6. Marketplace operations | #6 | [04-MARKETPLACE.md](04-MARKETPLACE.md) | Fulfilment, returns, stock integrity |
 | 7. PWA | #7 | [05-PWA.md](05-PWA.md) | **Completed** — manifest, SW, offline, install prompt |
 | 8. Release readiness | #8 | [06-QA-RELEASE.md](06-QA-RELEASE.md) | CI gates, seeded demo data, production checklist |
-| 9. Completion gaps | — | [08-COMPLETION-GAPS.md](08-COMPLETION-GAPS.md) | **Planned** — upload dedupe, loan issuance, deposit confirmation, payments, push |
+| 9. Completion gaps | — | [08-COMPLETION-GAPS.md](08-COMPLETION-GAPS.md) | **Completed** — upload dedupe, loan issuance, deposit confirmation, payments, push |
 
 ## Task IDs and dependencies
 
