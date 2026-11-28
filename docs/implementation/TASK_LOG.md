@@ -1891,3 +1891,35 @@ member paying only part of the outstanding amount needs a partial-settlement pat
 `sale_payments.amount` now reflects the collectible balance rather than the original
 order total, so any payment reporting should use the receivable register for outstanding
 debt.
+
+## 2026-11-28T20:25Z — AR-03 (partial credit settlement) — completed
+
+Owner: AI assistant
+Summary: Closes the AR-02 follow-up. `OrderService::confirmPayment()` now takes an optional
+settlement amount and idempotency key. A credit sale can be settled in parts: the part
+payment is split into its own confirmed `sale_payments` row (key
+`credit.partial:{pendingId}:{key}`), the pending row keeps the uncollected remainder in
+integer kobo, the sale moves to `payment_status = partial`, and each part posts its own
+`credit.settlement` journal plus a receivable allocation. Confirming the final remainder
+marks the pending row confirmed and the sale paid via the existing path. Zero or
+above-balance amounts and part payments on non-credit orders are rejected; replays with the
+same key are no-ops. The admin order page gains an optional "Amount received" field for
+credit sales (placeholder shows the full balance), rotates the idempotency key after a
+successful submit, and logs `order.credit.partial` on the timeline.
+Files: `app/Commerce/OrderService.php`, `app/Http/Controllers/Admin/OrderController.php`,
+`resources/js/pages/admin/commerce/orders/show.tsx`,
+`tests/Feature/{MemberReceivableTest,AdminOrderTest}.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,04-MARKETPLACE}.md`.
+Verification:
+- `artisan test --compact tests/Feature/{MemberReceivableTest,AdminOrderTest}.php`
+  → 23 passed (213 assertions)
+- `artisan test --compact` (full suite) → 580 passed (3697 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → clean
+- `npm run types:check` → no errors; `npx prettier --write` on the order page; `npm run build`
+  → succeeded
+- Browser walkthrough was not exercised (Herd not running); the amount field and key
+  rotation are type-checked, built, and covered by the HTTP route tests.
+Follow-ups: cancelling or fully refunding a partially paid credit sale still settles the
+whole order total through the existing refund path — that combination has no dedicated
+test. There is no member-facing statement listing the part payments, so the portal relies
+on the order page's payment list.

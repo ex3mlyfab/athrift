@@ -227,13 +227,17 @@ GET   /admin/commerce/returns                   can:commerce.returns.manage
 
 **Features.** Filter by channel/status/payment/date/member; search by order number;
 detail with items, payments, returns, timeline; printable receipt; confirm transfer
-payments (with bank reference); cancel (releases any reservation, no ledger impact if
-unpaid, reversal if paid).
+payments (with bank reference); settle a credit sale in part by entering an amount below
+the outstanding balance — each part payment becomes its own confirmed `sale_payments` row,
+the remainder stays pending, and the sale moves to `payment_status = partial` until the
+balance is collected; cancel (releases any reservation, no ledger impact if unpaid,
+reversal if paid).
 
 **Acceptance.** Staff can move an order through its lifecycle; every transition is
 audit-logged with actor; list is paginated and permission-scoped.
 
-**Test.** `AdminOrderTest` — permission matrix + transition + audit row.
+**Test.** `AdminOrderTest` — permission matrix + transition + audit row + partial credit
+payments.
 
 ---
 

@@ -12,6 +12,17 @@ import {
 import { useState } from 'react';
 import AdminLayout from '@/layouts/AdminLayout';
 
+function newIdempotencyKey(): string {
+    if (
+        typeof crypto !== 'undefined' &&
+        typeof crypto.randomUUID === 'function'
+    ) {
+        return crypto.randomUUID();
+    }
+
+    return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
 interface OrderItem {
     id: string;
     product: string | null;
@@ -150,6 +161,7 @@ function timelineLabel(action: string): string {
     const labels: Record<string, string> = {
         'order.placed': 'Order placed',
         'order.payment.confirmed': 'Payment confirmed',
+        'order.credit.partial': 'Partial credit payment',
         'order.cancelled': 'Order cancelled',
         'order.refunded': 'Order refunded',
         'order.status.pending_payment': 'Moved to pending payment',
@@ -382,10 +394,18 @@ export default function OrderShow({ order, can }: Props) {
         errors: Record<string, string>;
     };
 
-    const referenceForm = useForm({ reference: '' });
+    const referenceForm = useForm({
+        reference: '',
+        amount: '',
+        idempotency_key: newIdempotencyKey(),
+    });
     const cancelForm = useForm({ reason: '' });
     const refundForm = useForm({ reason: '' });
     const rejectLoanForm = useForm({ reason: '' });
+
+    const pendingPayment = order.payments.find(
+        (payment) => payment.status === 'pending',
+    );
 
     const isSettled = [
         'paid',
@@ -433,7 +453,16 @@ export default function OrderShow({ order, can }: Props) {
         event.preventDefault();
         referenceForm.post(
             `/admin/commerce/orders/${order.id}/confirm-payment`,
-            { preserveScroll: true },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    referenceForm.reset('reference', 'amount');
+                    referenceForm.setData(
+                        'idempotency_key',
+                        newIdempotencyKey(),
+                    );
+                },
+            },
         );
     };
 
@@ -930,6 +959,51 @@ export default function OrderShow({ order, can }: Props) {
                                         onSubmit={confirmPayment}
                                         className="space-y-2"
                                     >
+                                        {order.sale_type === 'CREDIT' && (
+                                            <div className="space-y-1">
+                                                <label
+                                                    className="block text-sm font-medium text-slate-700"
+                                                    htmlFor="settlement-amount"
+                                                >
+                                                    Amount received
+                                                </label>
+                                                <input
+                                                    id="settlement-amount"
+                                                    type="number"
+                                                    min="0.01"
+                                                    step="0.01"
+                                                    value={
+                                                        referenceForm.data
+                                                            .amount
+                                                    }
+                                                    onChange={(event) =>
+                                                        referenceForm.setData(
+                                                            'amount',
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                    className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none"
+                                                    placeholder={
+                                                        pendingPayment
+                                                            ? `Full balance ${currency.format(pendingPayment.amount)}`
+                                                            : 'Full outstanding balance'
+                                                    }
+                                                />
+                                                <p className="text-xs text-slate-500">
+                                                    Leave blank to settle the
+                                                    full outstanding balance.
+                                                </p>
+                                                {referenceForm.errors
+                                                    .amount && (
+                                                    <p className="text-sm text-red-700">
+                                                        {
+                                                            referenceForm.errors
+                                                                .amount
+                                                        }
+                                                    </p>
+                                                )}
+                                            </div>
+                                        )}
                                         <label
                                             className="block text-sm font-medium text-slate-700"
                                             htmlFor="reference"

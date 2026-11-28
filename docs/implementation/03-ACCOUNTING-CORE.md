@@ -346,6 +346,9 @@ charge; a row flips to `settled` once fully allocated. This gives credit sales a
 invoice-level AR ledger instead of an aggregate member balance. An approved return on an
 unpaid credit sale also reduces that sale's pending `sale_payments` amount, so confirming
 the payment collects only the remaining balance rather than over-crediting the register.
+A credit sale may also be settled in instalments: each confirmed part payment posts its
+own `credit.settlement` journal and allocation, and the pending `sale_payments` row keeps
+the uncollected remainder until the final confirmation.
 
 ### Equity / other — ACC-10
 

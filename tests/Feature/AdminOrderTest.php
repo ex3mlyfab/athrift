@@ -81,6 +81,15 @@ function mkt05CashOrder(Product $product, int $quantity = 2): Sale
     );
 }
 
+function mkt05CreditOrder(Product $product, int $quantity = 2): Sale
+{
+    return app(OrderService::class)->placePosOrder(
+        User::factory()->create(),
+        [['product' => $product, 'quantity' => $quantity]],
+        'CREDIT',
+    );
+}
+
 it('serves the order list to viewers and blocks users without the permission', function () {
     mkt05Admin();
 
@@ -138,6 +147,47 @@ it('confirms a pending transfer payment, allocates stock and posts the sale', fu
         ->and($product->fresh()->batches()->sum('quantity_current'))->toBe(3)
         ->and(JournalEntry::where('idempotency_key', 'sale:'.$order->id)->exists())->toBeTrue()
         ->and(ActivityLog::where('action', 'order.payment.confirmed')->where('subject_id', $order->id)->where('actor_id', $admin->id)->exists())->toBeTrue();
+});
+
+it('records a part payment on a credit sale through the admin route', function () {
+    $product = mkt05Product();
+    $order = mkt05CreditOrder($product, 2);
+    mkt05Admin();
+
+    $this->post(route('admin.commerce.orders.confirm-payment', $order), [
+        'reference' => 'PART-1',
+        'amount' => '1500',
+        'idempotency_key' => 'partial-http-1',
+    ])->assertRedirect(route('admin.commerce.orders.show', $order))
+        ->assertSessionHasNoErrors();
+
+    $order->refresh();
+
+    expect($order->payment_status)->toBe('partial')
+        ->and(SalePayment::where('sale_id', $order->id)->where('status', 'pending')->value('amount'))->toBe('2500.00')
+        ->and(SalePayment::where('sale_id', $order->id)->where('status', 'confirmed')->value('amount'))->toBe('1500.00')
+        ->and(ActivityLog::where('action', 'order.credit.partial')->where('subject_id', $order->id)->exists())->toBeTrue();
+
+    $this->post(route('admin.commerce.orders.confirm-payment', $order), ['amount' => '0'])
+        ->assertSessionHasErrors('amount');
+
+    $this->post(route('admin.commerce.orders.confirm-payment', $order), ['amount' => '2500'])
+        ->assertSessionHasNoErrors();
+
+    expect($order->fresh()->payment_status)->toBe('paid')
+        ->and(SalePayment::where('sale_id', $order->id)->where('status', 'pending')->exists())->toBeFalse();
+});
+
+it('rejects a part payment on a non-credit order', function () {
+    $product = mkt05Product();
+    $order = mkt05TransferOrder($product);
+    mkt05Admin();
+
+    $this->post(route('admin.commerce.orders.confirm-payment', $order), ['amount' => '100'])
+        ->assertSessionHasErrors('order');
+
+    expect(SalePayment::where('sale_id', $order->id)->value('status'))->toBe('pending')
+        ->and($order->fresh()->status)->toBe('pending_payment');
 });
 
 it('cancels an unpaid order without touching stock or the ledger', function () {

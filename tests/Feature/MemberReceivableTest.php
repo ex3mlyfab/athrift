@@ -214,6 +214,73 @@ it('leaves nothing to collect when an unpaid credit sale is fully returned', fun
         ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
 });
 
+it('settles a credit sale in parts and keeps the remainder collectible', function () {
+    $admin = mrAdmin();
+    $member = User::factory()->create();
+    $sale = mrFulfilledCreditSale($member, $admin);
+    $pending = $sale->payments()->where('status', 'pending')->sole();
+
+    app(OrderService::class)->confirmPayment($sale->fresh(), $admin, 'PART-1', 500, 'partial-key-1');
+
+    $receivable = MemberReceivable::sole();
+
+    expect($sale->fresh()->payment_status)->toBe('partial')
+        ->and((string) $pending->fresh()->amount)->toBe('1500.00')
+        ->and($pending->fresh()->status)->toBe('pending')
+        ->and($receivable->outstandingKobo())->toBe(150000)
+        ->and((float) MemberReceivableAllocation::sole()->amount)->toBe(500.0)
+        ->and(app(LedgerService::class)->balance('cash.bank'))->toBe('500.00')
+        ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
+
+    app(OrderService::class)->confirmPayment($sale->fresh(), $admin, 'PART-1', 500, 'partial-key-1');
+
+    expect(MemberReceivableAllocation::count())->toBe(1)
+        ->and(app(LedgerService::class)->balance('cash.bank'))->toBe('500.00');
+
+    app(OrderService::class)->confirmPayment($sale->fresh(), $admin, 'PART-2', 1500, 'partial-key-2');
+
+    expect($sale->fresh()->payment_status)->toBe('paid')
+        ->and($receivable->fresh()->outstandingKobo())->toBe(0)
+        ->and(MemberReceivableAllocation::count())->toBe(2)
+        ->and(app(LedgerService::class)->balance('cash.bank'))->toBe('2000.00')
+        ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
+});
+
+it('rejects part payments above the balance, at zero, or on non-credit orders', function () {
+    $admin = mrAdmin();
+    $member = User::factory()->create();
+    $sale = mrFulfilledCreditSale($member, $admin);
+
+    expect(fn () => app(OrderService::class)->confirmPayment($sale->fresh(), $admin, null, 2500))
+        ->toThrow(DomainException::class)
+        ->and(fn () => app(OrderService::class)->confirmPayment($sale->fresh(), $admin, null, 0))
+        ->toThrow(DomainException::class)
+        ->and(MemberReceivableAllocation::count())->toBe(0)
+        ->and(MemberReceivable::sole()->outstandingKobo())->toBe(200000);
+
+    $product = Product::factory()->create([
+        'price' => 500,
+        'is_inventory_tracked' => true,
+    ]);
+
+    ProductBatch::create([
+        'product_id' => $product->id,
+        'quantity_received' => 5,
+        'quantity_current' => 5,
+        'unit_cost' => 250,
+        'status' => BatchStatus::Active,
+    ]);
+
+    $cashSale = app(OrderService::class)->placePosOrder(
+        $member,
+        [['product' => $product, 'quantity' => 1]],
+        'CASH',
+    );
+
+    expect(fn () => app(OrderService::class)->confirmPayment($cashSale->fresh(), $admin, null, 100))
+        ->toThrow(DomainException::class);
+});
+
 it('registers an uncollected loan penalty as a receivable', function () {
     $member = User::factory()->create();
     $loan = Loan::factory()->create(['user_id' => $member->id, 'status' => 'active']);

@@ -174,12 +174,20 @@ class OrderController extends Controller
     {
         $data = $request->validate([
             'reference' => ['nullable', 'string', 'max:100'],
+            'amount' => ['nullable', 'numeric', 'gt:0'],
+            'idempotency_key' => ['nullable', 'string', 'max:100'],
         ]);
 
         $admin = $request->user('admin');
 
         try {
-            $this->orders->confirmPayment($sale, $admin, $data['reference'] ?? null);
+            $this->orders->confirmPayment(
+                $sale,
+                $admin,
+                $data['reference'] ?? null,
+                isset($data['amount']) ? (float) $data['amount'] : null,
+                $data['idempotency_key'] ?? null,
+            );
         } catch (DomainException $exception) {
             return back()->withErrors(['order' => $exception->getMessage()]);
         }

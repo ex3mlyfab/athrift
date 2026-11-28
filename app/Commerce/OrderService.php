@@ -21,8 +21,10 @@ use App\Services\LoanInterestRateResolver;
 use App\Services\LoanIssuanceService;
 use App\Services\LoanScoringService;
 use App\Services\SavingsService;
+use Athrift\Shared\Domain\Money;
 use DomainException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * The single order writer for POS and the member storefront.
@@ -270,14 +272,21 @@ class OrderService
     /**
      * Staff confirmation of a transfer or counter payment. Allocates the held
      * stock, records payment, and posts revenue/COGS in one transaction.
+     *
+     * A credit sale may be settled in part by passing an amount below the
+     * outstanding balance; the remainder stays pending for a later confirmation.
      */
-    public function confirmPayment(Sale $sale, User $admin, ?string $reference = null): Sale
+    public function confirmPayment(Sale $sale, User $admin, ?string $reference = null, ?float $amount = null, ?string $idempotencyKey = null): Sale
     {
-        return DB::transaction(function () use ($sale, $admin, $reference): Sale {
+        return DB::transaction(function () use ($sale, $admin, $reference, $amount, $idempotencyKey): Sale {
             $locked = Sale::whereKey($sale->getKey())->lockForUpdate()->firstOrFail();
 
             if ($locked->payment_method === 'loan') {
                 throw new DomainException('Loan orders settle by approving the loan, not by confirming a payment reference.');
+            }
+
+            if ($amount !== null && $locked->sale_type !== 'CREDIT') {
+                throw new DomainException('Partial payments are only supported for credit sales.');
             }
 
             $payment = $locked->payments()->where('status', 'pending')->latest()->first();
@@ -289,6 +298,21 @@ class OrderService
             if ($locked->statusEnum() !== OrderStatus::PendingPayment) {
                 if ($locked->sale_type !== 'CREDIT' || $locked->payment_status === 'paid') {
                     throw new DomainException('This order has no pending payment to confirm.');
+                }
+
+                $pendingKobo = (int) round((float) $payment->amount * 100);
+                $collectKobo = $amount === null ? $pendingKobo : (int) round($amount * 100);
+
+                if ($collectKobo <= 0) {
+                    throw new DomainException('Enter a settlement amount greater than zero.');
+                }
+
+                if ($collectKobo > $pendingKobo) {
+                    throw new DomainException('The settlement cannot exceed the outstanding credit balance.');
+                }
+
+                if ($collectKobo < $pendingKobo) {
+                    return $this->settleCreditPartially($locked, $payment, $collectKobo, $admin, $reference, $idempotencyKey);
                 }
 
                 $payment->update([
@@ -340,6 +364,46 @@ class OrderService
 
             return $locked->refresh();
         });
+    }
+
+    /**
+     * Record a part payment on a credit sale and leave the rest collectible.
+     */
+    private function settleCreditPartially(Sale $sale, SalePayment $payment, int $collectKobo, User $admin, ?string $reference, ?string $idempotencyKey): Sale
+    {
+        $key = 'credit.partial:'.$payment->id.':'.($idempotencyKey ?? (string) Str::ulid());
+
+        if (SalePayment::where('idempotency_key', $key)->exists()) {
+            return $sale->refresh();
+        }
+
+        $remainingKobo = (int) round((float) $payment->amount * 100) - $collectKobo;
+
+        $payment->update(['amount' => Money::ofKobo($remainingKobo)->toDecimal()]);
+
+        $collected = SalePayment::create([
+            'sale_id' => $sale->id,
+            'method' => $payment->method,
+            'amount' => Money::ofKobo($collectKobo)->toDecimal(),
+            'status' => 'confirmed',
+            'reference' => $reference,
+            'confirmed_by' => $admin->id,
+            'confirmed_at' => now(),
+            'idempotency_key' => $key,
+        ]);
+
+        $sale->update(['payment_status' => 'partial']);
+
+        $this->accounting->recordCreditSettlement($collected);
+
+        $this->log($sale, 'order.credit.partial', $admin, [
+            'reference' => $reference,
+            'method' => $payment->method,
+            'amount' => $collectKobo / 100,
+            'outstanding' => $remainingKobo / 100,
+        ]);
+
+        return $sale->refresh();
     }
 
     /**
