@@ -343,7 +343,9 @@ credit sales, itemized loan fees, uncollected loan penalties and fines each get 
 Cash settlements and credit-note returns are recorded in `member_receivable_allocations`,
 applied first to the sale the money belongs to and then to the member's oldest open
 charge; a row flips to `settled` once fully allocated. This gives credit sales an
-invoice-level AR ledger instead of an aggregate member balance.
+invoice-level AR ledger instead of an aggregate member balance. An approved return on an
+unpaid credit sale also reduces that sale's pending `sale_payments` amount, so confirming
+the payment collects only the remaining balance rather than over-crediting the register.
 
 ### Equity / other — ACC-10
 

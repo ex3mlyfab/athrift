@@ -276,16 +276,21 @@ sale item; fulfilment is idempotent.
    the schedule sums to the new balance with due dates and paid rows untouched.
    A return on an unpaid credit sale credits `receivable.members` and is allocated against
    that sale's `member_receivables` row, keeping the AR register and control account equal.
+   The same return lowers the sale's pending `sale_payments` amount to the remaining
+   collectible balance, so a later payment confirmation settles only what is still owed
+   instead of over-crediting the register.
 5. Mark `completed`; order becomes `refunded` if fully returned. A full loan return
    completes the loan and deletes any remaining unpaid instalments.
 
 **Acceptance.** Refund cannot exceed paid amount; stock returns correctly; ledger nets
 to zero for a full return; partial returns are supported; a loan return leaves the
-remaining instalment schedule equal to the loan balance.
+remaining instalment schedule equal to the loan balance; a credit-note return never
+leaves a pending payment above the outstanding receivable.
 
 **Test.** `ReturnsTest` — full return, partial return, over-return rejection, refund
 method variants, loan balance and schedule re-spread (with and without interest);
-`MemberReceivableTest` covers credit-sale settlement and return allocation.
+`MemberReceivableTest` covers credit-sale settlement, return allocation and pending
+payment reduction.
 
 ---
 

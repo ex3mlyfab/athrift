@@ -1865,3 +1865,29 @@ Follow-ups: dividends declared before this change keep `wht_rate`/`wht_total` at
 cannot be retroactively withheld; production must re-run `ChartOfAccountsSeeder` and
 `AccountMappingSeeder` so `2500` and `dividend.wht_payable` exist. Remittance is
 per-dividend only and has no tax-authority receipt reference or batch payout file.
+
+## 2026-11-28T19:55Z — AR-02 (credit-note return shrinks pending settlement) — completed
+
+Owner: AI assistant
+Summary: Closes the AR-01 follow-up. An approved return on an unpaid credit sale now
+reduces the sale's pending `sale_payments` amount by the returned value (floored at zero)
+in the same transaction as the revenue reversal, so a later `confirmPayment` collects and
+settles only the outstanding `member_receivables` balance instead of the stale full total.
+The `sale_return.completed` activity log records the remaining `collectible_amount`.
+A fully returned order zeroes the payment before the existing full-return branch flips it
+to `refunded`, leaving nothing to confirm.
+Files: `app/Commerce/ReturnService.php`, `tests/Feature/MemberReceivableTest.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,04-MARKETPLACE}.md`.
+Verification:
+- `artisan test --compact tests/Feature/MemberReceivableTest.php` → 9 passed (51 assertions)
+- `artisan test --compact tests/Feature/{ReturnsTest,OrderLifecycleTest,AdminOrderTest}.php`
+  → 41 passed (257 assertions)
+- `artisan test --compact` (full suite) → 576 passed (3662 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → clean
+- No frontend changes, so types:check/build were not rerun; browser walkthrough not
+  exercised (Herd not running) — the flow is covered end to end by service tests.
+Follow-ups: confirming a credit payment still settles the whole (adjusted) payment — a
+member paying only part of the outstanding amount needs a partial-settlement path.
+`sale_payments.amount` now reflects the collectible balance rather than the original
+order total, so any payment reporting should use the receivable register for outstanding
+debt.

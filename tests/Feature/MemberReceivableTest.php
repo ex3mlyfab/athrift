@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Accounting\LedgerService;
 use App\Commerce\OrderService;
+use App\Commerce\ReturnService;
 use App\Enums\BatchStatus;
 use App\Models\Loan;
 use App\Models\MemberReceivable;
@@ -54,6 +55,34 @@ function mrCreditedSale(User $member, User $admin, float $price = 2000): Sale
         'CREDIT',
         ['actor' => $admin],
     );
+}
+
+function mrFulfilledCreditSale(User $member, User $admin, int $quantity = 2, float $price = 1000): Sale
+{
+    $product = Product::factory()->create([
+        'price' => $price,
+        'is_inventory_tracked' => true,
+    ]);
+
+    ProductBatch::create([
+        'product_id' => $product->id,
+        'quantity_received' => 10,
+        'quantity_current' => 10,
+        'unit_cost' => $price / 2,
+        'status' => BatchStatus::Active,
+    ]);
+
+    $sale = app(OrderService::class)->placePosOrder(
+        $member,
+        [['product' => $product, 'quantity' => $quantity]],
+        'CREDIT',
+        ['actor' => $admin],
+    );
+
+    app(OrderService::class)->markReady($sale, $admin);
+    app(OrderService::class)->fulfil($sale, $admin);
+
+    return $sale->refresh();
 }
 
 it('opens a receivable for a credit sale and reconciles it', function () {
@@ -123,6 +152,65 @@ it('reduces the receivable when an unpaid credit sale is cancelled', function ()
         ->and($allocation->type)->toBe(MemberReceivableAllocation::TYPE_RETURN)
         ->and((string) $allocation->amount)->toBe('2000.00')
         ->and(app(LedgerService::class)->memberBalance((string) $member->id, 'receivable.members'))->toBe('0.00')
+        ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
+});
+
+it('reduces the pending credit payment when a return is credited', function () {
+    $admin = mrAdmin();
+    $member = User::factory()->create();
+    $sale = mrFulfilledCreditSale($member, $admin);
+    $payment = $sale->payments()->sole();
+
+    app(EquityService::class)->chargeFine($member->id, 500, 'FINE-MR-RETURN');
+
+    $return = app(ReturnService::class)->request(
+        $sale,
+        [['sale_item_id' => $sale->items()->first()->id, 'quantity' => 1]],
+        'Damaged item',
+        $admin,
+        'credit_note',
+    );
+
+    app(ReturnService::class)->approve($return, $admin);
+
+    expect((string) $payment->fresh()->amount)->toBe('1000.00')
+        ->and(MemberReceivable::where('type', MemberReceivable::TYPE_CREDIT_SALE)->sole()->outstandingKobo())->toBe(100000);
+
+    app(OrderService::class)->confirmPayment($sale->fresh(), $admin, 'CREDIT-REF-PARTIAL');
+
+    $saleReceivable = MemberReceivable::where('type', MemberReceivable::TYPE_CREDIT_SALE)->sole();
+    $fine = MemberReceivable::where('type', MemberReceivable::TYPE_FINE)->sole();
+
+    expect($saleReceivable->outstandingKobo())->toBe(0)
+        ->and($saleReceivable->settledKobo())->toBe(200000)
+        ->and($fine->outstandingKobo())->toBe(50000)
+        ->and(MemberReceivableAllocation::count())->toBe(2)
+        ->and(MemberReceivableAllocation::query()->where('member_receivable_id', $saleReceivable->id)->sum('amount'))->toEqual(2000.0)
+        ->and(app(LedgerService::class)->memberBalance((string) $member->id, 'receivable.members'))->toBe('500.00')
+        ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
+});
+
+it('leaves nothing to collect when an unpaid credit sale is fully returned', function () {
+    $admin = mrAdmin();
+    $member = User::factory()->create();
+    $sale = mrFulfilledCreditSale($member, $admin);
+    $payment = $sale->payments()->sole();
+
+    $return = app(ReturnService::class)->request(
+        $sale,
+        [['sale_item_id' => $sale->items()->first()->id, 'quantity' => 2]],
+        'Both items damaged',
+        $admin,
+        'credit_note',
+    );
+
+    app(ReturnService::class)->approve($return, $admin);
+
+    expect((string) $payment->fresh()->amount)->toBe('0.00')
+        ->and($payment->fresh()->status)->toBe('refunded')
+        ->and(MemberReceivable::sole()->outstandingKobo())->toBe(0)
+        ->and(fn () => app(OrderService::class)->confirmPayment($sale->fresh(), $admin))
+        ->toThrow(DomainException::class)
         ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
 });
 

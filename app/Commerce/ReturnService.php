@@ -16,6 +16,7 @@ use App\Services\AccountingService;
 use App\Services\InventoryService;
 use App\Services\LoanIssuanceService;
 use App\Services\SavingsService;
+use Athrift\Shared\Domain\Money;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 
@@ -231,6 +232,10 @@ class ReturnService
                 'return:'.$locked->id,
             );
 
+            $collectible = $purpose === 'receivable.members'
+                ? $this->reducePendingCreditPayment($sale, round($amount, 2))
+                : null;
+
             $locked->update([
                 'status' => 'completed',
                 'refund_method' => $method,
@@ -251,10 +256,11 @@ class ReturnService
                 ]);
             }
 
-            $this->log($locked, 'sale_return.completed', $approver, [
+            $this->log($locked, 'sale_return.completed', $approver, array_filter([
                 'amount' => round($amount, 2),
                 'method' => $method,
-            ]);
+                'collectible_amount' => $collectible,
+            ], fn (mixed $value): bool => $value !== null));
 
             return $locked->refresh();
         });
@@ -350,6 +356,40 @@ class ReturnService
         $remaining = $this->returnableQuantities($sale);
 
         return $remaining !== [] && collect($remaining)->every(fn (int $quantity): bool => $quantity === 0);
+    }
+
+    /**
+     * A credit-note return lowers what the member owes, so the pending payment
+     * must collect only the outstanding balance when staff later confirm it.
+     */
+    private function reducePendingCreditPayment(Sale $sale, float $amount): ?float
+    {
+        $amountKobo = (int) round($amount * 100);
+
+        if ($amountKobo <= 0) {
+            return null;
+        }
+
+        $payment = $sale->payments()
+            ->where('status', 'pending')
+            ->latest()
+            ->lockForUpdate()
+            ->first();
+
+        if ($payment === null) {
+            return null;
+        }
+
+        $currentKobo = (int) round((float) $payment->amount * 100);
+        $adjustedKobo = max(0, $currentKobo - $amountKobo);
+
+        if ($adjustedKobo === $currentKobo) {
+            return null;
+        }
+
+        $payment->update(['amount' => Money::ofKobo($adjustedKobo)->toDecimal()]);
+
+        return $adjustedKobo / 100;
     }
 
     /**
