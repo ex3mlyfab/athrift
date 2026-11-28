@@ -37,6 +37,7 @@ final class ProductionSeeder extends Seeder
             AccountMappingSeeder::class,
             FiscalPeriodSeeder::class,
             RbacSeeder::class,
+            LandingPageSeeder::class,
         ]);
 
         $this->consoleCommand()?->info('Production base data seeded. Super admin: '.$email);

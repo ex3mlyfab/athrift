@@ -26,8 +26,11 @@ final class DatabaseSeeder extends Seeder
         // 3. Roles, permissions, and the initial super admin account.
         $this->call(RbacSeeder::class);
 
+        // 4. Editable marketing content for the public landing page.
+        $this->call(LandingPageSeeder::class);
+
         if (app()->environment(['local', 'testing'])) {
-            // 4. Predictable accounts for manual testing, then rich demo data.
+            // 5. Predictable accounts for manual testing, then rich demo data.
             $this->call(ManualTestSeeder::class);
             $this->call(DemoSeeder::class);
         }

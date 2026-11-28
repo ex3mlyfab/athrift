@@ -182,6 +182,11 @@ const NAV_MENU: NavEntry[] = [
                 permission: 'reports.view',
             },
             {
+                label: 'Landing Page',
+                url: '/admin/landing',
+                permission: 'settings.view',
+            },
+            {
                 label: 'Settings',
                 url: '/admin/settings',
                 permission: 'settings.view',

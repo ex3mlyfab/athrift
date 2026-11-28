@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\Commerce\CatalogController;
 use App\Http\Controllers\Admin\CommerceController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ImpersonationController;
+use App\Http\Controllers\Admin\LandingPageController;
 use App\Http\Controllers\Admin\LoanController;
 use App\Http\Controllers\Admin\MarketplaceReportController;
 use App\Http\Controllers\Admin\MemberController;
@@ -146,6 +147,16 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                 ->middleware('can:settings.view');
             Route::post('/settings', [SettingController::class, 'update'])
                 ->name('settings.update')
+                ->middleware('can:settings.edit');
+
+            // ---------------------------------------------------------------
+            // Landing Page Content
+            // ---------------------------------------------------------------
+            Route::get('/landing', [LandingPageController::class, 'edit'])
+                ->name('landing.edit')
+                ->middleware('can:settings.view');
+            Route::post('/landing', [LandingPageController::class, 'update'])
+                ->name('landing.update')
                 ->middleware('can:settings.edit');
 
             // ---------------------------------------------------------------

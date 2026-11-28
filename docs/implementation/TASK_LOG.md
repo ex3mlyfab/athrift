@@ -1426,6 +1426,74 @@ scope for this gap.
 
 ---
 
+## 2026-11-28T06:58Z — LANDING-01 — completed
+
+Owner: AI assistant
+Summary: Replaced the default Laravel welcome screen with an editable marketing landing
+page. `LandingPage` is a singleton content record (hero, CTA, stats, features, steps,
+testimonials, FAQs, contact, SEO) backed by shipped defaults so `/` renders before any
+content is seeded. A public `LandingController` renders `landing`; an admin editor at
+`/admin/landing` is gated by `settings.view` for viewing and `settings.edit` for saving,
+with repeater fields for every collection. CTA URLs are restricted to internal paths or
+http(s) links. A "Landing Page" entry is added under Administration in the admin sidebar,
+and the seeder is registered in both DatabaseSeeder and ProductionSeeder.
+Files: `app/Models/LandingPage.php` (new),
+`database/migrations/2026_11_28_064745_create_landing_pages_table.php` (new),
+`database/seeders/LandingPageSeeder.php` (new), `database/seeders/DatabaseSeeder.php`,
+`database/seeders/ProductionSeeder.php`, `app/Http/Controllers/LandingController.php` (new),
+`app/Http/Controllers/Admin/LandingPageController.php` (new), `routes/web.php`,
+`routes/admin.php`, `resources/js/pages/landing.tsx` (new; replaces `welcome.tsx`),
+`resources/js/pages/admin/landing/edit.tsx` (new), `resources/js/types/landing.ts` (new),
+`resources/js/app.tsx`, `resources/js/layouts/AdminLayout.tsx`,
+`tests/Feature/LandingPageTest.php` (new)
+Verification:
+- `artisan test --compact tests/Feature/LandingPageTest.php
+  tests/Feature/AdminAuthorizationTest.php` → 48 passed, 500 assertions.
+- `artisan test --compact` (full suite) → 454 passed, 2797 assertions.
+- `phpstan analyse` (level 7, no baseline) → `[OK] No errors`.
+- `vendor/bin/pint --dirty --format agent` → passed; `npm run types:check` → clean;
+  `npm run lint:check` → 0 errors (4 pre-existing warnings); `npm run format:check` on
+  the new files → clean; `npm run build` → succeeded.
+- `artisan migrate --force` created `landing_pages`; `LandingPageSeeder` seeded the
+  local MySQL database.
+Follow-ups: browser verification of `/` and `/admin/landing` was not possible because
+Herd Desktop was not running (ERR_CONNECTION_REFUSED on http/https athrift.test); start
+Herd and confirm the two pages visually. The editor uses the existing `settings.*`
+permissions, so no new RBAC rows or reseeding are required for deploys beyond running
+`php artisan migrate --force`.
+
+## 2026-11-28T08:20Z — LANDING-01b — completed
+
+Owner: AI assistant
+Summary: Live browser verification of the landing page and admin editor against a
+temporary `artisan serve` instance at `http://127.0.0.1:8000` (started per user request).
+Confirmed the public page renders every section with correct branding and no console
+errors, the admin can sign in, the `/admin/landing` editor loads all content, and a
+save round-trip works: editing the hero eyebrow to "Live verification test" persisted
+and appeared on `/`, then restoring "Member-owned cooperative finance" saved and
+reflected publicly again. Temporary dev server stopped after verification.
+Files: none modified
+Verification: `artisan serve` + browser MCP — `/` title "Athrift — Cooperative Savings,
+Loans & Marketplace - Athrift", 4 stats, 6 features, 3 steps, 3 testimonials, 5 FAQs,
+clean console; admin login (admin@athrift.local) → dashboard; `/admin/landing` shows all
+fields and the "Landing Page" sidebar entry; POST `/admin/landing` persisted and Inertia
+reloaded; public hero eyebrow changed and was restored.
+Follow-ups: the locally seeded `landing_pages` row keeps the older meta title
+("Athrift — Cooperative Savings, Loans & Marketplace"); fresh installs seed the shorter
+"Cooperative Savings, Loans & Marketplace" default. No action needed unless a reseed is
+wanted.
+
+## 2026-11-28T08:30Z — LANDING-01c — completed
+
+Owner: AI assistant
+Summary: Aligned the locally seeded `landing_pages` row with the shipped defaults by
+updating `meta_title` from the older "Athrift — Cooperative Savings, Loans & Marketplace"
+to "Cooperative Savings, Loans & Marketplace". A full field diff confirmed this was the
+only divergence; the row now matches `LandingPage::defaults()` exactly.
+Files: none (local database row only)
+Verification: tinker diff against `LandingPage::defaults()` → "in sync".
+Follow-ups: none.
+
 ## 2026-11-28T09:10Z — EXIT-01 — completed
 
 Owner: AI assistant
