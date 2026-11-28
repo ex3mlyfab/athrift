@@ -42,6 +42,8 @@ interface ExitRequest {
     fee_percentage: string;
     fee_amount: string;
     net_payout: string;
+    share_quantity: number;
+    share_refund: string;
     rejection_reason: string | null;
     created_at: string;
     reviewed_at: string | null;
@@ -117,6 +119,10 @@ function formatDate(value: string | null): string {
     });
 }
 
+function totalPayout(request: ExitRequest): number {
+    return Number(request.net_payout) + Number(request.share_refund);
+}
+
 export default function MembershipExitsIndex({
     requests,
     filters,
@@ -177,8 +183,9 @@ export default function MembershipExitsIndex({
                     </h1>
                     <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
                         Approving an application closes every open savings
-                        account, deducts the configured exit fee, posts the
-                        payout journal, and marks the member as exited.
+                        account, deducts the configured exit fee, refunds the
+                        member&apos;s share capital, posts the payout journals,
+                        and marks the member as exited.
                     </p>
                 </div>
 
@@ -280,7 +287,7 @@ export default function MembershipExitsIndex({
                                                 Fee
                                             </th>
                                             <th className="py-2 pr-4 text-right">
-                                                Payout
+                                                Total payout
                                             </th>
                                             <th className="py-2 pr-4">
                                                 Status
@@ -337,7 +344,22 @@ export default function MembershipExitsIndex({
                                                     </td>
                                                     <td className="py-3 pr-4 text-right font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
                                                         {formatCurrency(
-                                                            exitRequest.net_payout,
+                                                            totalPayout(
+                                                                exitRequest,
+                                                            ),
+                                                        )}
+                                                        {exitRequest.share_quantity >
+                                                            0 && (
+                                                            <div className="text-xs font-normal text-muted-foreground">
+                                                                {formatCurrency(
+                                                                    exitRequest.net_payout,
+                                                                )}{' '}
+                                                                savings +{' '}
+                                                                {formatCurrency(
+                                                                    exitRequest.share_refund,
+                                                                )}{' '}
+                                                                shares
+                                                            </div>
                                                         )}
                                                         {exitRequest.payout_bank_name && (
                                                             <div className="text-xs font-normal text-muted-foreground">
@@ -461,12 +483,16 @@ export default function MembershipExitsIndex({
                                     <span className="font-semibold">
                                         {approving.user?.name}
                                     </span>
-                                    &apos;s savings accounts, posts a payout of{' '}
+                                    &apos;s savings accounts, posts a total
+                                    payout of{' '}
                                     <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                                        {formatCurrency(approving.net_payout)}
+                                        {formatCurrency(totalPayout(approving))}
                                     </span>{' '}
-                                    after a {Number(approving.fee_percentage)}%
-                                    fee ({formatCurrency(approving.fee_amount)}
+                                    ({formatCurrency(approving.net_payout)}{' '}
+                                    savings after a{' '}
+                                    {Number(approving.fee_percentage)}% fee
+                                    {approving.share_quantity > 0 &&
+                                        ` plus ${formatCurrency(approving.share_refund)} share refund`}
                                     ), and marks the member as exited. This
                                     cannot be undone.
                                 </>

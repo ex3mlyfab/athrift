@@ -14,9 +14,14 @@ use App\Http\Controllers\Admin\Auth\AdminLogoutController;
 use App\Http\Controllers\Admin\Commerce\CatalogController;
 use App\Http\Controllers\Admin\CommerceController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DividendController;
+use App\Http\Controllers\Admin\EquityController;
+use App\Http\Controllers\Admin\ExecutiveController;
+use App\Http\Controllers\Admin\FineController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\LandingPageController;
 use App\Http\Controllers\Admin\LoanController;
+use App\Http\Controllers\Admin\LoanDisbursementController;
 use App\Http\Controllers\Admin\MarketplaceReportController;
 use App\Http\Controllers\Admin\MemberController;
 use App\Http\Controllers\Admin\MembershipExitController;
@@ -26,6 +31,7 @@ use App\Http\Controllers\Admin\Rbac\RoleController;
 use App\Http\Controllers\Admin\ReportingController;
 use App\Http\Controllers\Admin\SavingsController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\ShareController;
 use App\Http\Controllers\Auth\ForcePasswordChangeController;
 use App\Http\Controllers\Commerce\GoodsReceivedNoteController;
 use App\Http\Controllers\Commerce\POSController;
@@ -388,6 +394,18 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                     ->name('products.store')
                     ->middleware('can:loans.apply');
 
+                Route::get('/disbursements', [LoanDisbursementController::class, 'index'])
+                    ->name('disbursements.index')
+                    ->middleware('can:loans.disbursements.view');
+
+                Route::get('/disbursements/export', [LoanDisbursementController::class, 'export'])
+                    ->name('disbursements.export')
+                    ->middleware('can:loans.disbursements.export');
+
+                Route::patch('/disbursements/{disbursement}/bank-details', [LoanDisbursementController::class, 'updateBankDetails'])
+                    ->name('disbursements.bank-details')
+                    ->middleware('can:loans.disburse');
+
                 Route::post('/repayments/{repayment}/record', [LoanController::class, 'recordRepayment'])
                     ->name('repayments.record')
                     ->middleware('can:loans.repayments.record');
@@ -415,6 +433,68 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                 Route::post('/{loan}/recoveries', [LoanController::class, 'recordRecovery'])
                     ->name('recoveries.store')
                     ->middleware('can:loans.repayments.record');
+            });
+
+            // Executive Registry
+            Route::prefix('executives')->name('executives.')->group(function (): void {
+                Route::get('/', [ExecutiveController::class, 'index'])
+                    ->name('index')
+                    ->middleware('can:executives.view');
+
+                Route::post('/', [ExecutiveController::class, 'store'])
+                    ->name('store')
+                    ->middleware('can:executives.manage');
+
+                Route::patch('/{executive}', [ExecutiveController::class, 'update'])
+                    ->name('update')
+                    ->middleware('can:executives.manage');
+
+                Route::post('/{executive}/end-term', [ExecutiveController::class, 'endTerm'])
+                    ->name('end-term')
+                    ->middleware('can:executives.manage');
+            });
+
+            // Equity Module
+            Route::prefix('equity')->name('equity.')->group(function (): void {
+                Route::get('/', [EquityController::class, 'index'])
+                    ->name('index')
+                    ->middleware('can:equity.view');
+
+                Route::get('/shares', [ShareController::class, 'index'])
+                    ->name('shares.index')
+                    ->middleware('can:equity.view');
+
+                Route::post('/shares', [ShareController::class, 'store'])
+                    ->name('shares.store')
+                    ->middleware('can:equity.shares.manage');
+
+                Route::get('/dividends', [DividendController::class, 'index'])
+                    ->name('dividends.index')
+                    ->middleware('can:equity.view');
+
+                Route::post('/dividends', [DividendController::class, 'store'])
+                    ->name('dividends.store')
+                    ->middleware('can:equity.dividends.manage');
+
+                Route::post('/dividends/{dividend}/allocations/{allocation}/pay', [DividendController::class, 'payAllocation'])
+                    ->name('dividends.allocations.pay')
+                    ->middleware('can:equity.dividends.manage');
+
+                Route::post('/dividends/{dividend}/pay-pending', [DividendController::class, 'payPending'])
+                    ->name('dividends.pay-pending')
+                    ->middleware('can:equity.dividends.manage');
+
+                Route::get('/dividends/{dividend}', [DividendController::class, 'show'])
+                    ->name('dividends.show')
+                    ->middleware('can:equity.view');
+
+                Route::get('/fines', [FineController::class, 'index'])
+                    ->name('fines.index')
+                    ->middleware('can:equity.view');
+
+                Route::post('/fines', [FineController::class, 'store'])
+                    ->name('fines.store')
+                    ->middleware('can:equity.fines.manage');
             });
             // Uploads Module
             Route::prefix('uploads')->name('uploads.')->group(function (): void {

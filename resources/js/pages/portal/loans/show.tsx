@@ -25,9 +25,13 @@ interface LoanItem {
 
 interface Loan {
     id: string;
-    product: { name: string };
+    product: { name: string; processing_fee?: string };
     loan_type: string;
     principal_amount: string;
+    total_interest: string;
+    interest_rate: string;
+    interest_rate_category: string;
+    interest_upfront: boolean;
     total_payable: string;
     balance: string;
     status: string;
@@ -195,6 +199,70 @@ export default function PortalLoansShow({ loan }: Props) {
                         </CardContent>
                     </Card>
                 </div>
+
+                {loan.interest_upfront && (
+                    <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+                        <h3 className="mb-4 text-lg font-medium">
+                            Disbursement Breakdown
+                        </h3>
+                        <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                            <div className="flex justify-between rounded-lg bg-gray-50 px-4 py-2">
+                                <dt className="text-gray-500">
+                                    {loan.interest_rate_category ===
+                                    'executive'
+                                        ? 'Executive rate'
+                                        : loan.interest_rate_category ===
+                                            'member'
+                                          ? 'Member rate'
+                                          : 'Product rate'}
+                                </dt>
+                                <dd className="font-medium">
+                                    {Number(loan.interest_rate)}% / month
+                                </dd>
+                            </div>
+                            <div className="flex justify-between rounded-lg bg-gray-50 px-4 py-2">
+                                <dt className="text-gray-500">Principal</dt>
+                                <dd className="font-medium">
+                                    {formatCurrency(loan.principal_amount)}
+                                </dd>
+                            </div>
+                            <div className="flex justify-between rounded-lg bg-gray-50 px-4 py-2">
+                                <dt className="text-gray-500">
+                                    Flat interest deducted upfront
+                                </dt>
+                                <dd className="font-medium">
+                                    −{formatCurrency(loan.total_interest)}
+                                </dd>
+                            </div>
+                            <div className="flex justify-between rounded-lg bg-gray-50 px-4 py-2">
+                                <dt className="text-gray-500">
+                                    Processing fee
+                                </dt>
+                                <dd className="font-medium">
+                                    −
+                                    {formatCurrency(
+                                        loan.product.processing_fee ?? 0,
+                                    )}
+                                </dd>
+                            </div>
+                            <div className="flex justify-between rounded-lg bg-emerald-50 px-4 py-2 sm:col-span-2">
+                                <dt className="font-medium text-emerald-800">
+                                    Net payout to your bank
+                                </dt>
+                                <dd className="font-semibold text-emerald-800">
+                                    {formatCurrency(
+                                        Number(loan.principal_amount) -
+                                            Number(loan.total_interest) -
+                                            Number(
+                                                loan.product.processing_fee ??
+                                                    0,
+                                            ),
+                                    )}
+                                </dd>
+                            </div>
+                        </dl>
+                    </div>
+                )}
 
                 {loan.loan_type === 'itemized' &&
                     loan.items &&

@@ -159,6 +159,7 @@ const REFUND_METHODS = [
     { value: 'bank', label: 'Bank transfer' },
     { value: 'savings', label: 'Member savings' },
     { value: 'credit_note', label: 'Credit note' },
+    { value: 'loan', label: 'Reduce loan balance' },
 ];
 
 function ReturnRequestForm({ order }: { order: Order }) {
@@ -166,7 +167,7 @@ function ReturnRequestForm({ order }: { order: Order }) {
         errors: Record<string, string>;
     };
     const [reason, setReason] = useState('');
-    const [method, setMethod] = useState('cash');
+    const [method, setMethod] = useState(order.sale_type === 'LOAN' ? 'loan' : 'cash');
     const [processing, setProcessing] = useState(false);
     const [lines, setLines] = useState<ReturnLineDraft[]>(() =>
         order.items
@@ -374,8 +375,10 @@ export default function OrderShow({ order, can }: Props) {
     ].includes(order.status);
     const canConfirmPayment =
         can.manage &&
-        order.status === 'pending_payment' &&
-        order.payment_method !== 'loan';
+        order.payment_method !== 'loan' &&
+        !['cancelled', 'refunded'].includes(order.status) &&
+        (order.status === 'pending_payment' ||
+            (order.sale_type === 'CREDIT' && order.payment_status !== 'paid'));
     const canApproveLoan =
         can.approve_loan &&
         order.payment_method === 'loan' &&

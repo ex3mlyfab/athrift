@@ -158,3 +158,31 @@ it('rejects delivery orders without an address', function () {
 
     expect(Sale::count())->toBe(0);
 });
+
+it('reverses the delivery fee separately and refunds a savings order back to savings', function () {
+    $product = mkt09Product();
+    $member = mkt09FundedMember(10000);
+    $admin = User::factory()->admin()->create();
+
+    $order = app(OrderService::class)->placePortalOrder(
+        $member,
+        [['product' => $product, 'quantity' => 2]],
+        [
+            'payment_method' => 'savings',
+            'idempotency_key' => (string) Str::uuid(),
+            'fulfilment_type' => 'delivery',
+            'delivery_address' => '12 Adeola Street, Lagos',
+        ],
+    );
+
+    expect((float) $member->savingsAccounts()->sole()->balance)->toBe(5500.0);
+
+    app(OrderService::class)->refund($order, $admin, 'Customer changed their mind');
+
+    $journal = JournalEntry::where('idempotency_key', 'sale.return:'.$order->id.':refund:'.$order->id)->sole();
+
+    expect(mkt09Amount($journal, '4300', 'debit'))->toBe(4000.0)
+        ->and(mkt09Amount($journal, '4600', 'debit'))->toBe(500.0)
+        ->and(mkt09Amount($journal, '1000', 'credit'))->toBe(4500.0)
+        ->and((float) $member->savingsAccounts()->sole()->balance)->toBe(10000.0);
+});

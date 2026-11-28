@@ -10,6 +10,7 @@ use App\Models\GoodsReceivedNote;
 use App\Models\Invoice;
 use App\Models\PaymentVoucher;
 use App\Models\Sale;
+use App\Models\SalePayment;
 use Athrift\Shared\Domain\Money;
 use InvalidArgumentException;
 
@@ -114,6 +115,9 @@ class AccountingService
 
     /**
      * Reverse recognised revenue for a returned sale and restock its cost.
+     *
+     * Delivery income is reversed separately so a full refund does not leave
+     * the delivery fee recognised after the customer has been made whole.
      */
     public function recordSaleReturn(
         Sale $sale,
@@ -121,13 +125,14 @@ class AccountingService
         float $cogsReturned = 0.0,
         string $refundPurpose = 'cash.bank',
         ?string $returnKey = null,
+        float $deliveryReturned = 0.0,
     ): void {
-        if (! in_array($refundPurpose, ['cash.bank', 'receivable.members'], true)) {
-            throw new InvalidArgumentException('A sale return must refund cash or clear a member receivable.');
+        if (! in_array($refundPurpose, ['cash.bank', 'receivable.members', 'loan.receivable'], true)) {
+            throw new InvalidArgumentException('A sale return must refund cash, savings, a member receivable or a loan.');
         }
 
-        if ($sale->sale_type === 'CREDIT' && $refundPurpose !== 'receivable.members') {
-            throw new InvalidArgumentException('Credit sale returns must be applied against the member receivable.');
+        if ($sale->sale_type === 'CREDIT' && $sale->payment_status !== 'paid' && $refundPurpose !== 'receivable.members') {
+            throw new InvalidArgumentException('Unpaid credit sale returns must be applied against the member receivable.');
         }
 
         $actorId = auth('admin')->id() ?? auth()->id();
@@ -135,15 +140,25 @@ class AccountingService
         $memberId = $sale->member_id;
 
         if ($amount > 0) {
-            $value = Money::ofNaira($amount)->toDecimal();
+            $delivery = min($amount, max(0.0, $deliveryReturned));
+            $goods = round($amount - $delivery, 2);
+
+            $lines = [];
+
+            if ($goods > 0) {
+                $lines[] = JournalLine::debit('revenue.sales', Money::ofNaira($goods)->toDecimal(), $memberId, 'Sale return');
+            }
+
+            if ($delivery > 0) {
+                $lines[] = JournalLine::debit('revenue.delivery', Money::ofNaira($delivery)->toDecimal(), $memberId, 'Delivery refund');
+            }
+
+            $lines[] = JournalLine::credit($refundPurpose, Money::ofNaira($amount)->toDecimal(), $memberId, 'Sale return');
 
             $this->ledger->post(new JournalPayload(
                 date: now(),
                 memo: 'Sale return for sale '.$sale->id,
-                lines: [
-                    JournalLine::debit('revenue.sales', $value, $memberId, 'Sale return'),
-                    JournalLine::credit($refundPurpose, $value, $memberId, 'Sale return'),
-                ],
+                lines: $lines,
                 idempotencyKey: $key,
                 source: $sale,
                 actorId: $actorId,
@@ -165,6 +180,38 @@ class AccountingService
                 actorId: $actorId,
             ));
         }
+    }
+
+    /**
+     * Clear a member credit receivable when a credit sale is paid.
+     */
+    public function recordCreditSettlement(SalePayment $payment): void
+    {
+        $sale = $payment->sale;
+
+        if ($sale->sale_type !== 'CREDIT') {
+            return;
+        }
+
+        $amount = (float) $payment->amount;
+
+        if ($amount <= 0) {
+            return;
+        }
+
+        $value = Money::ofNaira($amount)->toDecimal();
+
+        $this->ledger->post(new JournalPayload(
+            date: now(),
+            memo: 'Credit settlement for order '.$sale->order_no,
+            lines: [
+                JournalLine::debit('cash.bank', $value, null, 'Credit settlement'),
+                JournalLine::credit('receivable.members', $value, $sale->member_id, 'Credit settlement'),
+            ],
+            idempotencyKey: 'credit.settlement:'.$payment->id,
+            source: $payment,
+            actorId: auth('admin')->id() ?? auth()->id(),
+        ));
     }
 
     /**

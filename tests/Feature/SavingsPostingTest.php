@@ -174,3 +174,61 @@ it('refuses to transfer when the source cannot cover it', function () {
     expect(fn () => app(SavingsService::class)->transferInternal($from, $to, 100, 'acc06:transfer:empty'))
         ->toThrow(DomainException::class, 'Insufficient available balance');
 });
+
+it('refuses to credit a savings account that is no longer active', function () {
+    $member = acc06Member();
+    $account = acc06Account($member);
+    $account->update(['status' => 'closed']);
+
+    $service = app(SavingsService::class);
+
+    expect(fn () => $service->deposit($account->fresh(), 500, 'acc06:closed:1'))
+        ->toThrow(DomainException::class, 'This savings account is not open for new credits.');
+
+    expect(fn () => $service->creditInterest($account->fresh(), 50, 'acc06:closed:2'))
+        ->toThrow(DomainException::class, 'This savings account is not open for new credits.');
+
+    expect(fn () => $service->withdraw($account->fresh(), 10, 'acc06:closed:3'))
+        ->toThrow(DomainException::class, 'This savings account is closed.');
+
+    expect(SavingsContribution::count())->toBe(0)
+        ->and(JournalEntry::count())->toBe(0);
+});
+
+it('accrues monthly savings interest from the plan rate', function () {
+    $member = acc06Member();
+    $plan = SavingsPlan::create([
+        'name' => 'Interest Plan',
+        'type' => 'regular',
+        'interest_rate' => 12,
+        'minimum_balance' => 0,
+    ]);
+    $account = UserSavingsAccount::create([
+        'user_id' => $member->id,
+        'savings_plan_id' => $plan->id,
+        'status' => 'active',
+        'balance' => 1200,
+    ]);
+
+    $this->artisan('savings:credit-interest', ['period' => '2026-10', '--dry-run' => true])
+        ->assertSuccessful();
+
+    expect((float) $account->fresh()->balance)->toBe(1200.0)
+        ->and(SavingsContribution::count())->toBe(0);
+
+    $this->artisan('savings:credit-interest', ['period' => '2026-10'])->assertSuccessful();
+
+    $contribution = SavingsContribution::sole();
+    $journal = JournalEntry::where('idempotency_key', 'savings.interest_credit:'.$contribution->id)->sole();
+
+    expect($contribution->type)->toBe('interest')
+        ->and((float) $contribution->amount)->toBe(12.0)
+        ->and((float) $account->fresh()->balance)->toBe(1212.0)
+        ->and(acc06Line($journal, '5200')->type)->toBe('debit')
+        ->and(acc06Line($journal, '2100')->type)->toBe('credit');
+
+    $this->artisan('savings:credit-interest', ['period' => '2026-10'])->assertSuccessful();
+
+    expect(SavingsContribution::count())->toBe(1)
+        ->and((float) $account->fresh()->balance)->toBe(1212.0);
+});

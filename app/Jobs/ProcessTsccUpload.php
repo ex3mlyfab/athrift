@@ -7,6 +7,7 @@ use App\Models\LoanProduct;
 use App\Models\LoanRepayment;
 use App\Models\TsccUpload;
 use App\Models\User;
+use App\Services\LoanRepaymentService;
 use App\Services\UploadMemberResolver;
 use DomainException;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -89,20 +90,57 @@ class ProcessTsccUpload implements ShouldQueue
                         return;
                     }
 
-                    LoanRepayment::create([
-                        'id' => (string) str()->ulid(),
-                        'loan_id' => $loan->id,
-                        'amount' => $amount,
-                        'principal_portion' => $amount,
-                        'interest_portion' => 0,
-                        'due_date' => now(),
-                        'status' => 'paid',
-                        'paid_at' => now(),
-                        'payment_method' => 'TSCC Upload',
-                        'idempotency_key' => $idempotencyKey,
-                    ]);
+                    // Imported shell loans carry no receivable on the books, so
+                    // there is nothing for the ledger to relieve.
+                    if ((float) $loan->principal_amount <= 0) {
+                        LoanRepayment::create([
+                            'id' => (string) str()->ulid(),
+                            'loan_id' => $loan->id,
+                            'amount' => $amount,
+                            'principal_portion' => $amount,
+                            'interest_portion' => 0,
+                            'due_date' => now(),
+                            'status' => 'paid',
+                            'paid_at' => now(),
+                            'payment_method' => 'TSCC Upload',
+                            'idempotency_key' => $idempotencyKey,
+                        ]);
 
-                    $loan->decrement('balance', $amount);
+                        $loan->decrement('balance', $amount);
+                        $row->update(['status' => 'processed']);
+
+                        return;
+                    }
+
+                    $repayment = $this->matchingInstallment($loan, $amount);
+
+                    if ($repayment !== null) {
+                        $repayment->update([
+                            'status' => 'paid',
+                            'paid_at' => now(),
+                            'payment_method' => 'TSCC Upload',
+                            'idempotency_key' => $idempotencyKey,
+                        ]);
+                    } else {
+                        $repayment = LoanRepayment::create([
+                            'id' => (string) str()->ulid(),
+                            'loan_id' => $loan->id,
+                            'amount' => $amount,
+                            'principal_portion' => $amount,
+                            'interest_portion' => 0,
+                            'due_date' => now(),
+                            'status' => 'paid',
+                            'paid_at' => now(),
+                            'payment_method' => 'TSCC Upload',
+                            'idempotency_key' => $idempotencyKey,
+                        ]);
+                    }
+
+                    app(LoanRepaymentService::class)->settle(
+                        $repayment,
+                        'tscc',
+                        $this->upload->approver_id,
+                    );
 
                     $row->update(['status' => 'processed']);
                 });
@@ -137,6 +175,20 @@ class ProcessTsccUpload implements ShouldQueue
         });
 
         return $matched ?? $loans->first();
+    }
+
+    /**
+     * Find the earliest unpaid instalment that matches the uploaded amount so
+     * its principal and interest split is preserved when it is settled.
+     */
+    private function matchingInstallment(Loan $loan, float $amount): ?LoanRepayment
+    {
+        return $loan->repayments()
+            ->where('status', 'pending')
+            ->orderBy('due_date')
+            ->orderBy('id')
+            ->get()
+            ->first(fn (LoanRepayment $repayment): bool => abs((float) $repayment->amount - $amount) < 0.01);
     }
 
     private function createShellLoan(User $user, LoanProduct $product): Loan

@@ -25,6 +25,9 @@ interface LoanProduct {
     id: string;
     name: string;
     interest_rate: string;
+    effective_interest_rate: string;
+    interest_rate_category: string;
+    processing_fee: string;
     type: string;
     max_tenure_months: number;
     max_amount: string | null;
@@ -69,10 +72,30 @@ export default function PortalLoansIndex({
         principal_amount: '',
         tenure_months: '1',
         items: [] as { product_id: string; quantity: number }[],
+        payout_bank_name: '',
+        payout_account_name: '',
+        payout_account_number: '',
     });
 
     const selectedProduct = products.find((p) => p.id === data.loan_product_id);
     const loanType = selectedProduct ? selectedProduct.type : 'cash';
+
+    const rateCategoryLabel: Record<string, string> = {
+        executive: 'Executive rate',
+        member: 'Member rate',
+        product: 'Product rate',
+    };
+
+    const principalValue = Number(data.principal_amount || 0);
+    const tenureValue = Number(data.tenure_months || 0);
+    const rateValue = selectedProduct
+        ? Number(selectedProduct.effective_interest_rate)
+        : 0;
+    const processingFee = selectedProduct
+        ? Number(selectedProduct.processing_fee || 0)
+        : 0;
+    const flatInterest = principalValue * (rateValue / 100) * tenureValue;
+    const netPayout = principalValue - flatInterest - processingFee;
 
     const formatCurrency = (amount: number | string) => {
         return new Intl.NumberFormat('en-NG', {
@@ -199,7 +222,9 @@ export default function PortalLoansIndex({
                                                         value={product.id}
                                                     >
                                                         {product.name} (
-                                                        {product.interest_rate}
+                                                        {
+                                                            product.effective_interest_rate
+                                                        }
                                                         %)
                                                     </SelectItem>
                                                 ))}
@@ -211,31 +236,121 @@ export default function PortalLoansIndex({
                                     </div>
 
                                     {loanType === 'cash' && (
-                                        <div className="space-y-2">
-                                            <Label htmlFor="principal_amount">
-                                                Amount (NGN)
-                                            </Label>
-                                            <Input
-                                                id="principal_amount"
-                                                type="number"
-                                                value={data.principal_amount}
-                                                onChange={(e) =>
-                                                    setData(
-                                                        'principal_amount',
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                disabled={
-                                                    !eligibility.is_eligible
-                                                }
-                                                placeholder={`Max: ${formatCurrency(eligibility.max_amount)}`}
-                                            />
-                                            <InputError
-                                                message={
-                                                    errors.principal_amount
-                                                }
-                                            />
-                                        </div>
+                                        <>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="principal_amount">
+                                                    Amount (NGN)
+                                                </Label>
+                                                <Input
+                                                    id="principal_amount"
+                                                    type="number"
+                                                    value={
+                                                        data.principal_amount
+                                                    }
+                                                    onChange={(e) =>
+                                                        setData(
+                                                            'principal_amount',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    disabled={
+                                                        !eligibility.is_eligible
+                                                    }
+                                                    placeholder={`Max: ${formatCurrency(eligibility.max_amount)}`}
+                                                />
+                                                <InputError
+                                                    message={
+                                                        errors.principal_amount
+                                                    }
+                                                />
+                                            </div>
+
+                                            <div className="space-y-2">
+                                                <Label htmlFor="payout_bank_name">
+                                                    Bank Name
+                                                </Label>
+                                                <Input
+                                                    id="payout_bank_name"
+                                                    value={
+                                                        data.payout_bank_name
+                                                    }
+                                                    onChange={(e) =>
+                                                        setData(
+                                                            'payout_bank_name',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    disabled={
+                                                        !eligibility.is_eligible
+                                                    }
+                                                    placeholder="e.g. GTBank"
+                                                />
+                                                <InputError
+                                                    message={
+                                                        errors.payout_bank_name
+                                                    }
+                                                />
+                                            </div>
+
+                                            <div className="space-y-2">
+                                                <Label htmlFor="payout_account_name">
+                                                    Account Name
+                                                </Label>
+                                                <Input
+                                                    id="payout_account_name"
+                                                    value={
+                                                        data.payout_account_name
+                                                    }
+                                                    onChange={(e) =>
+                                                        setData(
+                                                            'payout_account_name',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    disabled={
+                                                        !eligibility.is_eligible
+                                                    }
+                                                    placeholder="Name on the account"
+                                                />
+                                                <InputError
+                                                    message={
+                                                        errors.payout_account_name
+                                                    }
+                                                />
+                                            </div>
+
+                                            <div className="space-y-2">
+                                                <Label htmlFor="payout_account_number">
+                                                    Account Number (NUBAN)
+                                                </Label>
+                                                <Input
+                                                    id="payout_account_number"
+                                                    inputMode="numeric"
+                                                    maxLength={10}
+                                                    value={
+                                                        data.payout_account_number
+                                                    }
+                                                    onChange={(e) =>
+                                                        setData(
+                                                            'payout_account_number',
+                                                            e.target.value.replace(
+                                                                /\D/g,
+                                                                '',
+                                                            ),
+                                                        )
+                                                    }
+                                                    disabled={
+                                                        !eligibility.is_eligible
+                                                    }
+                                                    placeholder="10-digit account number"
+                                                />
+                                                <InputError
+                                                    message={
+                                                        errors.payout_account_number
+                                                    }
+                                                />
+                                            </div>
+                                        </>
                                     )}
 
                                     {loanType === 'itemized' && (
@@ -387,6 +502,68 @@ export default function PortalLoansIndex({
                                             message={errors.tenure_months}
                                         />
                                     </div>
+
+                                    {loanType === 'cash' && selectedProduct && (
+                                        <div className="space-y-1 rounded-lg border bg-gray-50 p-4 text-sm">
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-500">
+                                                    {rateCategoryLabel[
+                                                        selectedProduct
+                                                            .interest_rate_category
+                                                    ] ?? 'Rate'}
+                                                </span>
+                                                <span className="font-medium">
+                                                    {rateValue}% / month
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-500">
+                                                    Principal
+                                                </span>
+                                                <span>
+                                                    {formatCurrency(
+                                                        principalValue,
+                                                    )}
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-500">
+                                                    Flat interest (deducted
+                                                    upfront)
+                                                </span>
+                                                <span>
+                                                    −
+                                                    {formatCurrency(
+                                                        flatInterest,
+                                                    )}
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-500">
+                                                    Processing fee
+                                                </span>
+                                                <span>
+                                                    −
+                                                    {formatCurrency(
+                                                        processingFee,
+                                                    )}
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between border-t pt-1 font-semibold">
+                                                <span>Net payout</span>
+                                                <span>
+                                                    {formatCurrency(netPayout)}
+                                                </span>
+                                            </div>
+                                            <p className="pt-1 text-xs text-gray-500">
+                                                You repay the principal only:
+                                                {formatCurrency(principalValue)}{' '}
+                                                over {tenureValue || 0}{' '}
+                                                month
+                                                {tenureValue === 1 ? '' : 's'}.
+                                            </p>
+                                        </div>
+                                    )}
 
                                     <Button
                                         type="submit"

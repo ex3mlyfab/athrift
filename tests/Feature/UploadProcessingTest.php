@@ -172,8 +172,11 @@ it('does not duplicate loan repayments when a tscc upload is replayed', function
 
     (new ProcessTsccUpload($upload))->handle();
 
+    $repayment = LoanRepayment::sole();
+
     expect(LoanRepayment::count())->toBe(1)
-        ->and((float) $loan->fresh()->balance)->toBe(0.0);
+        ->and((float) $loan->fresh()->balance)->toBe(0.0)
+        ->and(JournalEntry::where('idempotency_key', 'loan.repayment:'.$repayment->id)->exists())->toBeTrue();
 
     $row->update(['status' => 'pending', 'error_message' => null]);
     $upload->update(['status' => 'approved']);
@@ -183,6 +186,53 @@ it('does not duplicate loan repayments when a tscc upload is replayed', function
     expect(LoanRepayment::count())->toBe(1)
         ->and((float) $loan->fresh()->balance)->toBe(0.0)
         ->and($row->fresh()->status)->toBe('processed');
+});
+
+it('settles a matching instalment with its interest split when TSCC money arrives', function () {
+    $member = User::factory()->create([
+        'ippis_no' => '90031',
+        'type' => 'member',
+        'status' => 'active',
+    ]);
+
+    $loan = Loan::factory()->create([
+        'user_id' => $member->id,
+        'loan_product_id' => LoanProduct::factory()->create(['is_active' => true])->id,
+        'principal_amount' => 12000,
+        'interest_rate' => 10,
+        'tenure_months' => 12,
+        'total_interest' => 1200,
+        'total_payable' => 13200,
+        'balance' => 13200,
+        'status' => 'active',
+    ]);
+
+    $instalment = $loan->repayments()->create([
+        'amount' => 1100,
+        'principal_portion' => 1000,
+        'interest_portion' => 100,
+        'due_date' => now()->addMonth(),
+        'status' => 'pending',
+    ]);
+
+    $upload = sec16TsccUpload();
+    $row = $upload->rows()->create([
+        'ippis_no' => '90031',
+        'name' => $member->name,
+        'amount' => 1100,
+        'status' => 'pending',
+    ]);
+
+    (new ProcessTsccUpload($upload))->handle();
+
+    $instalment->refresh();
+    $journal = JournalEntry::where('idempotency_key', 'loan.repayment:'.$instalment->id)->firstOrFail();
+
+    expect($instalment->status)->toBe('paid')
+        ->and(LoanRepayment::count())->toBe(1)
+        ->and((float) $loan->fresh()->balance)->toBe(12100.0)
+        ->and((string) $journal->lines->firstWhere('type', 'credit')?->amount)->toBe('1000.0000')
+        ->and((float) $journal->lines->sum(fn ($line) => $line->type === 'credit' ? (float) $line->amount : 0))->toBe(1100.0);
 });
 
 it('queues processing on approval and creates members with unique random passwords', function () {

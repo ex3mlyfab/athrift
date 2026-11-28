@@ -109,6 +109,8 @@ class SavingsService
 
             $account = $this->lockAccount($locked->userSavingsAccount);
 
+            $this->assertCreditable($account);
+
             $account->update(['balance' => (float) $account->balance + $amount]);
 
             $this->postJournal($account, $locked, 'deposit', $actorId === null ? null : (string) $actorId);
@@ -187,6 +189,8 @@ class SavingsService
                 return $existing;
             }
 
+            $this->assertCreditable($locked);
+
             $contribution = $this->recordContribution($locked, 'deposit', $amount, $idempotencyKey, 'DEP');
 
             $locked->update(['balance' => (float) $locked->balance + $amount]);
@@ -248,6 +252,8 @@ class SavingsService
                 return $existing;
             }
 
+            $this->assertCreditable($locked);
+
             $contribution = $this->recordContribution($locked, 'interest', $amount, $idempotencyKey, 'INT');
 
             $locked->update(['balance' => (float) $locked->balance + $amount]);
@@ -285,6 +291,7 @@ class SavingsService
             }
 
             $this->assertWithdrawable($lockedFrom, $amount);
+            $this->assertCreditable($lockedTo);
 
             $out = $this->recordContribution($lockedFrom, 'withdrawal', -$amount, $idempotencyKey, 'TRFOUT');
             $this->recordContribution($lockedTo, 'deposit', $amount, null, 'TRFIN');
@@ -340,6 +347,10 @@ class SavingsService
 
     private function assertWithdrawable(UserSavingsAccount $account, float $amount): void
     {
+        if (! in_array($account->status, ['active', 'matured'], true)) {
+            throw new DomainException('This savings account is closed.');
+        }
+
         if ($account->maturity_date !== null && $account->maturity_date->isFuture()) {
             throw new DomainException('This account has not yet matured.');
         }
@@ -348,6 +359,13 @@ class SavingsService
 
         if ((float) $account->balance - $amount < $minimumBalance) {
             throw new DomainException('Insufficient available balance for this withdrawal.');
+        }
+    }
+
+    private function assertCreditable(UserSavingsAccount $account): void
+    {
+        if ($account->status !== 'active') {
+            throw new DomainException('This savings account is not open for new credits.');
         }
     }
 

@@ -59,7 +59,7 @@ it('closes a balanced period, audits it, and opens the next period', function ()
 
     acc12ClosePost('closing-capital', [
         JournalLine::debit('cash.bank', '1000'),
-        JournalLine::credit('equity.share_capital', '1000'),
+        JournalLine::credit('equity.retained', '1000'),
     ]);
 
     $this->artisan('athrift:accounting:close', ['period' => $period->name])

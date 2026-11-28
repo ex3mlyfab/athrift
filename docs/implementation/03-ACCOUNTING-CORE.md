@@ -286,6 +286,12 @@ Rules: after each posting, subledger check —
 Split a repayment into principal + interest lines; the sum must equal cash received.
 `loan.balance` must equal `loan.receivable` subledger for that member.
 
+All repayment channels go through `LoanRepaymentService::repay/settle`. A TSCC salary
+deduction is a cash receipt (`cash.bank`), not a savings movement; a savings-funded
+repayment first posts the savings withdrawal (`savings.control` → `cash.bank`) and then the
+standard repayment journal, so both subledgers move. A sale return on a loan-funded order
+credits `loan.receivable` and records a paid principal-only `Sale return` repayment.
+
 ### Procurement / expenses — ACC-08
 
 | Event | Debit | Credit |
@@ -304,14 +310,16 @@ post to expense directly only if the expense purpose is provided.
 
 | Event | Debit | Credit |
 | --- | --- | --- |
-| `sale.cash` | `cash.bank` | `revenue.sales` |
+| `sale.cash` | `cash.bank` | `revenue.sales` + `revenue.delivery` |
 | `sale.loan_funded` | `loan.receivable` | `revenue.sales` |
 | `sale.credit_member` | `receivable.members` | `revenue.sales` |
+| `sale.credit_settlement` | `cash.bank` | `receivable.members` |
 | `sale.cogs` | `expense.cogs` | `inventory` (FIFO cost) |
-| `sale.return` | `revenue.sales` | `cash.bank` / `receivable.members` |
+| `sale.return` | `revenue.sales` / `revenue.delivery` | `cash.bank` / `receivable.members` / `loan.receivable` |
 | `sale.return.inventory` | `inventory` | `expense.cogs` |
 
 Cash sale + COGS are two entries (or one multi-line entry) with the same source id.
+Delivery fees are recognised as `revenue.delivery` and reversed separately on refund.
 Discounts are a reduction of `revenue.sales` (never a negative expense).
 
 ### Equity / other — ACC-10
@@ -319,13 +327,30 @@ Discounts are a reduction of `revenue.sales` (never a negative expense).
 | Event | Debit | Credit |
 | --- | --- | --- |
 | `share.purchase` | `cash.bank` | `equity.share_capital` |
+| `share.refund` | `equity.share_capital` | `cash.bank` |
 | `dividend.declared` | `equity.retained` | `dividend.payable` |
 | `dividend.paid` | `dividend.payable` | `cash.bank` |
 | `fine.charged` | `receivable.members` / `cash.bank` | `revenue.fines` |
+| `fine.savings` | `savings.control` | `revenue.fines` |
 | `bank.charge` | `expense.bank_charges` | `cash.bank` |
 | `inventory.shrinkage` | `expense.inventory_shrinkage` | `inventory` |
 | `inventory.gain` | `inventory` | `revenue.inventory_adjustment` |
 | `year_end.reserve` | `equity.retained` | `equity.reserve` |
+
+The equity register (`10-EQUITY.md`) wraps these postings:
+
+- `ShareService::purchase()` writes a positive `share_transactions` row (par value from
+  `equity.share_par_value`, default ₦100) and posts `share.purchase` member-tagged.
+  `ShareService::refund()` runs when a membership exit is approved: it returns the
+  member's contributed capital (`Σ purchase − Σ refund`, not current par) and posts a
+  separate `share.refund` journal, so savings payouts and share refunds are auditable
+  independently.
+- `DividendService::declare()` writes one `dividends` row plus `dividend_allocations`
+  (largest-remainder, whole kobo) and posts `dividend.declared`; `payAllocation()` posts
+  `dividend.paid` tagged to the member and marks the allocation paid.
+- `FineService::record()` posts `fine.charged` (cash) or `fine.savings`, which also writes
+  a negative `fee` savings contribution and reduces the account balance so the savings
+  subledger stays reconciled.
 
 ### Wiring rules
 
@@ -346,7 +371,8 @@ Discounts are a reduction of `revenue.sales` (never a negative expense).
 - Module tests assert the exact debit/credit purposes and amounts.
 
 **Tests.** `SavingsPostingTest`, `LoanPostingTest`, `ProcurementPostingTest`,
-`SalesPostingTest`, `EquityPostingTest`, plus `ProcessRecurringDebitsTest`.
+`SalesPostingTest`, `EquityPostingTest`, `ShareRegisterTest`, `DividendTest`,
+`FineTest`, plus `ProcessRecurringDebitsTest`.
 
 ---
 
@@ -383,13 +409,18 @@ credits. Balance sheet balances. Date range boundaries are inclusive and timezon
   - savings: per-member subledger vs `user_savings_accounts.balance` vs `2100`
   - loans: `loans.balance` vs `1300`
   - inventory: sum(batch qty × unit cost) vs `1400`
-  - dividends: payable rows vs `2300`
+  - dividends: pending allocations vs `2300`
+  - shares: purchases net of refunds vs `3000`
   Emits a table of mismatches, writes an `activity_logs` entry for each, exits non-zero
   when mismatches exist. Scheduled nightly.
 - `athrift:accounting:close {period}` — refuses if drafts exist, trial balance is
   unbalanced, or reconciliation fails; then sets period `closed`, posts the year-end
   closing entry (P&L → `equity.retained`) when closing a year, and opens the next period.
 - `athrift:accounting:open {period}` — explicit reopen with `super_admin` only + audit.
+- `savings:credit-interest {period?} {--dry-run}` — accrues one month of interest per
+  active account from its plan's annual rate (`balance × rate% ÷ 12`), posting
+  `savings.interest_credit` under `savings.interest:{period}:{account}`. Scheduled for the
+  1st at 00:15; re-runs for the same period are idempotent.
 
 **Acceptance.** Closing with a mismatch fails loudly and changes nothing. Re-running a
 close is idempotent. Reopening is audited.

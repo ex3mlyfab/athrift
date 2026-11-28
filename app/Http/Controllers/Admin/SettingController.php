@@ -31,10 +31,21 @@ class SettingController extends Controller
             'currency' => 'nullable|string|size:3',
             'default_markup_percentage' => 'nullable|numeric|min:0',
             'withdrawal_fee_percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'member_interest_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'executive_interest_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'share_par_value' => ['nullable', 'numeric', 'min:1', 'max:1000000'],
         ]);
 
         $withdrawalFee = $data['withdrawal_fee_percentage'] ?? 0;
-        unset($data['withdrawal_fee_percentage']);
+        $memberInterestRate = $data['member_interest_rate'] ?? null;
+        $executiveInterestRate = $data['executive_interest_rate'] ?? null;
+        $shareParValue = $data['share_par_value'] ?? null;
+        unset(
+            $data['withdrawal_fee_percentage'],
+            $data['member_interest_rate'],
+            $data['executive_interest_rate'],
+            $data['share_par_value'],
+        );
 
         foreach ($data as $key => $value) {
             CooperativeSetting::updateOrCreate(
@@ -48,6 +59,30 @@ class SettingController extends Controller
             [
                 'value' => $withdrawalFee,
                 'description' => 'Percentage deducted from total savings when a member exits the cooperative.',
+            ]
+        );
+
+        CooperativeSetting::updateOrCreate(
+            ['key' => 'loans.member_interest_rate'],
+            [
+                'value' => $memberInterestRate,
+                'description' => 'Flat monthly interest rate applied to members who are not current executives. Blank uses the loan product rate.',
+            ]
+        );
+
+        CooperativeSetting::updateOrCreate(
+            ['key' => 'loans.executive_interest_rate'],
+            [
+                'value' => $executiveInterestRate,
+                'description' => 'Flat monthly interest rate applied to current executives. Blank falls back to the member rate or product rate.',
+            ]
+        );
+
+        CooperativeSetting::updateOrCreate(
+            ['key' => 'equity.share_par_value'],
+            [
+                'value' => $shareParValue,
+                'description' => 'Naira value of one whole share. Blank uses the default of ₦100.',
             ]
         );
 

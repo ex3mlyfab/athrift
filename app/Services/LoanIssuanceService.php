@@ -55,7 +55,7 @@ class LoanIssuanceService
         }
 
         $principal = round((float) $loan->principal_amount, 2);
-        $interest = round((float) $loan->total_interest, 2);
+        $interest = $loan->interest_upfront ? 0.0 : round((float) $loan->total_interest, 2);
         $monthlyPrincipal = round($principal / $tenure, 2);
         $monthlyInterest = round($interest / $tenure, 2);
         $startDate = Carbon::parse($loan->disbursed_at ?? now());

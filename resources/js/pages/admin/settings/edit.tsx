@@ -17,6 +17,9 @@ export default function SettingsEdit({
         default_markup_percentage: settings.default_markup_percentage || '50',
         withdrawal_fee_percentage:
             settings['savings.withdrawal_fee_percentage'] ?? '0',
+        member_interest_rate: settings['loans.member_interest_rate'] ?? '',
+        executive_interest_rate: settings['loans.executive_interest_rate'] ?? '',
+        share_par_value: settings['equity.share_par_value'] ?? '',
     });
 
     const submit: FormEventHandler = (e) => {
@@ -159,6 +162,112 @@ export default function SettingsEdit({
                             <p className="mt-1 text-xs text-gray-500">
                                 Applied to unit cost when confirming a GRN.
                             </p>
+                        </div>
+                    </div>
+
+                    <div className="rounded-lg border border-gray-200 p-4">
+                        <h3 className="mb-1 text-base font-semibold text-gray-900">
+                            Loan Interest Rates
+                        </h3>
+                        <p className="mb-4 text-xs text-gray-500">
+                            Flat monthly rate applied to new loans. Leave blank
+                            to fall back to the loan product's rate.
+                        </p>
+                        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                            <div>
+                                <label className="mb-1 block text-sm font-medium text-gray-700">
+                                    Member Rate (% per month)
+                                </label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
+                                    className="w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                                    value={data.member_interest_rate}
+                                    onChange={(e) =>
+                                        setData(
+                                            'member_interest_rate',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                {errors.member_interest_rate && (
+                                    <p className="mt-1 text-sm text-red-600">
+                                        {errors.member_interest_rate}
+                                    </p>
+                                )}
+                                <p className="mt-1 text-xs text-gray-500">
+                                    Applied to members who are not serving
+                                    executives.
+                                </p>
+                            </div>
+                            <div>
+                                <label className="mb-1 block text-sm font-medium text-gray-700">
+                                    Executive Rate (% per month)
+                                </label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
+                                    className="w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                                    value={data.executive_interest_rate}
+                                    onChange={(e) =>
+                                        setData(
+                                            'executive_interest_rate',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                {errors.executive_interest_rate && (
+                                    <p className="mt-1 text-sm text-red-600">
+                                        {errors.executive_interest_rate}
+                                    </p>
+                                )}
+                                <p className="mt-1 text-xs text-gray-500">
+                                    Applied to members holding an active
+                                    executive term.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="rounded-lg border border-gray-200 p-4">
+                        <h3 className="mb-1 text-base font-semibold text-gray-900">
+                            Equity
+                        </h3>
+                        <p className="mb-4 text-xs text-gray-500">
+                            Members buy whole shares at this value. Changing it
+                            only affects new purchases.
+                        </p>
+                        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                            <div>
+                                <label className="mb-1 block text-sm font-medium text-gray-700">
+                                    Share Par Value (₦)
+                                </label>
+                                <input
+                                    type="number"
+                                    min="1"
+                                    step="0.01"
+                                    className="w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                                    value={data.share_par_value}
+                                    onChange={(e) =>
+                                        setData(
+                                            'share_par_value',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                {errors.share_par_value && (
+                                    <p className="mt-1 text-sm text-red-600">
+                                        {errors.share_par_value}
+                                    </p>
+                                )}
+                                <p className="mt-1 text-xs text-gray-500">
+                                    Blank defaults to ₦100 per share.
+                                </p>
+                            </div>
                         </div>
                     </div>
 

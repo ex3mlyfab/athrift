@@ -14,3 +14,7 @@ Schedule::command('app:send-repayment-reminders')->dailyAt('08:00');
 Schedule::job(new ProcessRecurringDebits)->dailyAt('00:01');
 
 Schedule::command('athrift:reconcile')->dailyAt('02:00');
+
+Schedule::command('savings:credit-interest')->monthlyOn(1, '00:15');
+
+Schedule::command('executives:sync-status')->dailyAt('00:05');

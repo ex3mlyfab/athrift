@@ -39,6 +39,16 @@ final class RbacSeeder extends Seeder
             'members.exit.view' => 'View Membership Exits',
             'members.exit.approve' => 'Approve Membership Exits',
         ],
+        'executives' => [
+            'executives.view' => 'View Executives',
+            'executives.manage' => 'Manage Executives',
+        ],
+        'equity' => [
+            'equity.view' => 'View Equity',
+            'equity.shares.manage' => 'Manage Share Transactions',
+            'equity.dividends.manage' => 'Manage Dividends',
+            'equity.fines.manage' => 'Record Fines',
+        ],
         'savings' => [
             'savings.plans.view' => 'View Savings Plans',
             'savings.plans.create' => 'Create Savings Plans',
@@ -56,6 +66,8 @@ final class RbacSeeder extends Seeder
             'loans.approve' => 'Approve Loans',
             'loans.reject' => 'Reject Loans',
             'loans.disburse' => 'Disburse Loans',
+            'loans.disbursements.view' => 'View Loan Disbursements',
+            'loans.disbursements.export' => 'Export Loan Disbursements',
             'loans.repayments.record' => 'Record Loan Repayments',
         ],
         'reports' => [
@@ -129,8 +141,11 @@ final class RbacSeeder extends Seeder
             'permissions' => [
                 'members.view', 'members.create', 'members.edit', 'members.kyc.verify',
                 'members.exit.view', 'members.exit.approve',
+                'executives.view', 'executives.manage',
+                'equity.view', 'equity.shares.manage', 'equity.dividends.manage', 'equity.fines.manage',
                 'savings.plans.view', 'savings.contributions.view', 'savings.contributions.record',
                 'savings.contributions.approve', 'savings.payouts.view', 'loans.view', 'loans.apply',
+                'loans.disbursements.view', 'loans.disbursements.export',
                 'reports.view', 'reports.financial', 'audit.view', 'accounting.dashboard.view', 'accounting.suppliers.manage',
                 'accounting.accounts.manage', 'accounting.vouchers.manage', 'accounting.ledger.view',
                 'accounting.petty-cash.view', 'accounting.petty-cash.manage', 'accounting.journals.view',
@@ -148,7 +163,8 @@ final class RbacSeeder extends Seeder
             'permissions' => [
                 'members.view', 'loans.view', 'loans.apply', 'loans.approve',
                 'loans.reject', 'loans.disburse', 'loans.repayments.record',
-                'commerce.orders.view', 'reports.view',
+                'loans.disbursements.view', 'loans.disbursements.export',
+                'executives.view', 'commerce.orders.view', 'reports.view',
             ],
         ],
         'auditor' => [
@@ -160,7 +176,8 @@ final class RbacSeeder extends Seeder
                 'members.view', 'savings.plans.view', 'savings.contributions.view',
                 'savings.payouts.view', 'loans.view', 'reports.view', 'reports.export',
                 'reports.financial', 'audit.view', 'audit.export', 'accounting.ledger.view',
-                'commerce.orders.view', 'members.exit.view',
+                'loans.disbursements.view', 'loans.disbursements.export',
+                'executives.view', 'equity.view', 'commerce.orders.view', 'members.exit.view',
             ],
         ],
         'member' => [

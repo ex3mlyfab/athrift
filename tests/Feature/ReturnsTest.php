@@ -5,6 +5,9 @@ use App\Enums\BatchStatus;
 use App\Models\Account;
 use App\Models\JournalEntry;
 use App\Models\LedgerLine;
+use App\Models\Loan;
+use App\Models\LoanProduct;
+use App\Models\LoanRepayment;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\Role;
@@ -91,6 +94,34 @@ function mkt07SavingsAccount(User $member, float $balance = 0): UserSavingsAccou
 function mkt07Lines(Sale $order, int $quantity): array
 {
     return [['sale_item_id' => $order->items()->first()->id, 'quantity' => $quantity]];
+}
+
+function mkt07LoanOrder(Product $product, int $quantity, User $member): Sale
+{
+    mkt07SavingsAccount($member, 10000);
+
+    $loanProduct = LoanProduct::factory()->create([
+        'type' => 'itemized',
+        'interest_rate' => 0,
+        'max_tenure_months' => 12,
+        'max_amount' => 50000,
+        'is_active' => true,
+    ]);
+
+    $admin = User::factory()->admin()->create();
+    $admin->roles()->attach(Role::where('name', 'admin')->firstOrFail());
+
+    $order = app(OrderService::class)->placePosOrder(
+        $member,
+        [['product' => $product, 'quantity' => $quantity]],
+        'LOAN',
+        ['loan_product' => $loanProduct, 'tenure_months' => 6, 'actor' => $admin],
+    );
+
+    app(OrderService::class)->markReady($order, $admin);
+    app(OrderService::class)->fulfil($order, $admin);
+
+    return $order->refresh();
 }
 
 function mkt07Line(JournalEntry $journal, string $code): ?LedgerLine
@@ -305,4 +336,71 @@ it('lets a member request a return on their own fulfilled order only', function 
     expect($return->status)->toBe('requested')
         ->and($return->requested_by)->toBe($member->id)
         ->and($return->refund_method)->toBeNull();
+});
+
+it('reduces the linked loan when a loan-funded order is returned', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07LoanOrder($product, 2, $member);
+    $loan = Loan::sole();
+    mkt07Admin();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Wrong size',
+        'refund_method' => 'loan',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+    $this->post(route('admin.commerce.returns.approve', $return))->assertSessionHasNoErrors();
+
+    $journal = JournalEntry::where('idempotency_key', 'sale.return:'.$order->id.':return:'.$return->id)->firstOrFail();
+    $repayment = LoanRepayment::where('idempotency_key', 'sale.return.loan:'.$return->id)->sole();
+
+    expect((float) $loan->fresh()->balance)->toBe(2000.0)
+        ->and($loan->fresh()->status)->toBe('active')
+        ->and($repayment->status)->toBe('paid')
+        ->and($repayment->payment_method)->toBe('Sale return')
+        ->and((float) $repayment->principal_portion)->toBe(2000.0)
+        ->and(mkt07Line($journal, '4300')->type)->toBe('debit')
+        ->and(mkt07Line($journal, '1300')->type)->toBe('credit')
+        ->and(mkt07Line($journal, '1300')->member_id)->toBe($member->id);
+});
+
+it('refuses a cash refund method for a loan-funded order', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07LoanOrder($product, 2, $member);
+    mkt07Admin();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Not needed',
+        'refund_method' => 'cash',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasErrors('order');
+
+    expect(SaleReturn::count())->toBe(0);
+});
+
+it('blocks a full refund once a return has been completed', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 2, $member);
+    $admin = mkt07Admin();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'One faulty item',
+        'refund_method' => 'cash',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+    $this->post(route('admin.commerce.returns.approve', $return))->assertSessionHasNoErrors();
+
+    $this->post(route('admin.commerce.orders.refund', $order), [
+        'reason' => 'Refund the rest',
+    ])->assertSessionHasErrors('order');
+
+    expect($order->fresh()->status)->toBe('fulfilled')
+        ->and($order->fresh()->payment_status)->toBe('paid');
 });

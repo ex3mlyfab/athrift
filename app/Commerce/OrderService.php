@@ -17,6 +17,7 @@ use App\Models\UserSavingsAccount;
 use App\Notifications\OrderReadyNotification;
 use App\Services\AccountingService;
 use App\Services\InventoryService;
+use App\Services\LoanInterestRateResolver;
 use App\Services\LoanIssuanceService;
 use App\Services\LoanScoringService;
 use App\Services\SavingsService;
@@ -38,6 +39,7 @@ class OrderService
         private readonly LoanScoringService $scoring,
         private readonly SavingsService $savings,
         private readonly LoanIssuanceService $loans,
+        private readonly LoanInterestRateResolver $rateResolver,
     ) {}
 
     /**
@@ -284,6 +286,32 @@ class OrderService
                 throw new DomainException('This order has no pending payment to confirm.');
             }
 
+            if ($locked->statusEnum() !== OrderStatus::PendingPayment) {
+                if ($locked->sale_type !== 'CREDIT' || $locked->payment_status === 'paid') {
+                    throw new DomainException('This order has no pending payment to confirm.');
+                }
+
+                $payment->update([
+                    'status' => 'confirmed',
+                    'reference' => $reference,
+                    'confirmed_by' => $admin->id,
+                    'confirmed_at' => now(),
+                ]);
+
+                $locked->update([
+                    'payment_method' => $payment->method,
+                    'payment_status' => 'paid',
+                ]);
+
+                $this->accounting->recordCreditSettlement($payment);
+                $this->log($locked, 'order.credit.settled', $admin, [
+                    'reference' => $reference,
+                    'method' => $payment->method,
+                ]);
+
+                return $locked->refresh();
+            }
+
             $this->transition($locked, OrderStatus::Paid, $admin);
 
             $cogs = $this->allocateHeldItems($locked);
@@ -298,6 +326,10 @@ class OrderService
                 'confirmed_by' => $admin->id,
                 'confirmed_at' => now(),
             ]);
+
+            if ($locked->sale_type === 'CREDIT') {
+                $this->accounting->recordCreditSettlement($payment);
+            }
 
             $this->transition($locked, OrderStatus::Processing, $admin);
             $this->accounting->recordSale($locked, $cogs);
@@ -404,6 +436,10 @@ class OrderService
             $locked = Sale::with('items.product')->whereKey($sale->getKey())->lockForUpdate()->firstOrFail();
             $settled = $locked->statusEnum()?->isSettled() ?? false;
 
+            if ($locked->returns()->where('status', 'completed')->exists()) {
+                throw new DomainException('This order has completed returns; finish the return flow instead of cancelling.');
+            }
+
             if ($settled && $locked->sale_type === 'LOAN') {
                 throw new DomainException('Cancel the linked loan before cancelling this order.');
             }
@@ -418,12 +454,16 @@ class OrderService
 
             if ($settled) {
                 $cogs = $this->restockItems($locked, 'Order '.$locked->order_no.' cancelled: '.$reason);
+                [$purpose, $delivery] = $this->refundPlan($locked);
+
+                $this->refundToSource($locked, (float) $locked->total_amount, 'sale.refund:'.$locked->id.':cancel', $admin);
                 $this->accounting->recordSaleReturn(
                     $locked,
                     (float) $locked->total_amount,
                     $cogs,
-                    $locked->sale_type === 'CREDIT' ? 'receivable.members' : 'cash.bank',
+                    $purpose,
                     'cancel:'.$locked->id,
+                    $delivery,
                 );
                 $locked->update(['payment_status' => 'refunded']);
                 $locked->payments()->where('status', 'confirmed')->update(['status' => 'refunded']);
@@ -458,14 +498,21 @@ class OrderService
                 throw new DomainException('Settle or reverse the linked loan before refunding this order.');
             }
 
-            $cogs = $this->restockItems($locked, 'Order '.$locked->order_no.' refunded: '.$reason);
+            if ($locked->returns()->where('status', 'completed')->exists()) {
+                throw new DomainException('This order has completed returns; finish the return flow instead of refunding it.');
+            }
 
+            $cogs = $this->restockItems($locked, 'Order '.$locked->order_no.' refunded: '.$reason);
+            [$purpose, $delivery] = $this->refundPlan($locked);
+
+            $this->refundToSource($locked, (float) $locked->total_amount, 'sale.refund:'.$locked->id.':refund', $admin);
             $this->accounting->recordSaleReturn(
                 $locked,
                 (float) $locked->total_amount,
                 $cogs,
-                $locked->sale_type === 'CREDIT' ? 'receivable.members' : 'cash.bank',
+                $purpose,
                 'refund:'.$locked->id,
+                $delivery,
             );
 
             $locked->payments()->whereIn('status', ['confirmed', 'pending'])->update(['status' => 'refunded']);
@@ -720,6 +767,45 @@ class OrderService
     }
 
     /**
+     * Decide the ledger side of a full refund and how much of it is delivery.
+     *
+     * @return array{0: string, 1: float}
+     */
+    private function refundPlan(Sale $sale): array
+    {
+        $delivery = min((float) $sale->total_amount, max(0.0, (float) $sale->delivery_fee));
+
+        $purpose = $sale->sale_type === 'CREDIT' && $sale->payment_status !== 'paid'
+            ? 'receivable.members'
+            : 'cash.bank';
+
+        return [$purpose, $delivery];
+    }
+
+    /**
+     * Put a refund back where the money came from. Savings-funded orders are
+     * credited to the member's savings; the matching cash movement is the
+     * refund entry itself, so the two net to a savings-control movement.
+     */
+    private function refundToSource(Sale $sale, float $amount, string $idempotencyKey, User $admin): void
+    {
+        if ($sale->payment_method !== 'savings' || $sale->member === null) {
+            return;
+        }
+
+        $account = UserSavingsAccount::where('user_id', $sale->member->id)
+            ->where('status', 'active')
+            ->orderByDesc('balance')
+            ->first();
+
+        if ($account === null) {
+            return;
+        }
+
+        $this->savings->deposit($account, $amount, $idempotencyKey, (string) $admin->id);
+    }
+
+    /**
      * @param  array<int, array{product: Product, quantity: int}>  $lines
      */
     private function assertLinesPurchasable(array $lines, string $method): void
@@ -777,7 +863,8 @@ class OrderService
      */
     private function createLoanForSale(?User $member, ?LoanProduct $loanProduct, ?int $tenure, float $total, array $cartItems): Loan
     {
-        $interestRate = (float) $loanProduct->interest_rate;
+        $rate = $this->rateResolver->resolve($member, $loanProduct);
+        $interestRate = (float) $rate['rate'];
         $totalInterest = round($total * ($interestRate / 100) * (int) $tenure, 2);
 
         $loan = Loan::create([
@@ -786,6 +873,7 @@ class OrderService
             'loan_type' => 'itemized',
             'principal_amount' => $total,
             'interest_rate' => $interestRate,
+            'interest_rate_category' => $rate['category'],
             'tenure_months' => $tenure,
             'total_interest' => $totalInterest,
             'total_payable' => $total + $totalInterest,

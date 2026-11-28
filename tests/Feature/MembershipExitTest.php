@@ -8,9 +8,12 @@ use App\Models\MembershipExitRequest;
 use App\Models\Role;
 use App\Models\SavingsContribution;
 use App\Models\SavingsPlan;
+use App\Models\ShareTransaction;
 use App\Models\User;
 use App\Models\UserSavingsAccount;
 use App\Services\MembershipExitService;
+use App\Services\ReconciliationService;
+use App\Services\ShareService;
 use Database\Seeders\AccountMappingSeeder;
 use Database\Seeders\ChartOfAccountsSeeder;
 use Database\Seeders\RbacSeeder;
@@ -413,4 +416,151 @@ it('shows the payout account on the portal pending request and admin queue', fun
             ->where('requests.data.0.payout_bank_name', 'GTBank')
             ->where('requests.data.0.payout_account_name', 'Test Member')
             ->where('requests.data.0.payout_account_number', '0123456789'));
+});
+
+it('refunds share capital at cost basis on approval with a separate journal', function () {
+    $member = exitTestMember();
+    exitTestAccount($member, 1000);
+
+    $admin = exitTestAdmin();
+    app(ShareService::class)->purchase($member, 5, $admin);
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+
+    expect($exitRequest->share_quantity)->toBe(5)
+        ->and((float) $exitRequest->share_refund)->toBe(500.0);
+
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.membership-exits.approve', $exitRequest))
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    $exitRequest->refresh();
+
+    expect($exitRequest->status)->toBe('approved')
+        ->and($exitRequest->share_quantity)->toBe(5)
+        ->and((float) $exitRequest->share_refund)->toBe(500.0)
+        ->and($exitRequest->share_transaction_id)->not->toBeNull();
+
+    $refund = ShareTransaction::where('idempotency_key', 'share.refund:'.$exitRequest->id)->sole();
+
+    expect($refund->type)->toBe('refund')
+        ->and($refund->quantity)->toBe(-5)
+        ->and((float) $refund->amount)->toBe(500.0)
+        ->and($refund->journal_entry_id)->not->toBeNull();
+
+    $journal = JournalEntry::where('idempotency_key', 'share.refund:'.$exitRequest->id)->sole();
+    $lines = $journal->lines()->with('account')->get();
+
+    $debit = $lines->where('type', 'debit')->sole();
+    $credit = $lines->where('type', 'credit')->sole();
+
+    expect((float) $debit->amount)->toBe(500.0)
+        ->and($debit->account->code)->toBe('3000')
+        ->and((float) $credit->amount)->toBe(500.0)
+        ->and($credit->account->code)->toBe('1000');
+
+    expect(app(ShareService::class)->holdings($member))->toBe(0)
+        ->and(app(ShareService::class)->refundable($member))->toBe(['shares' => 0, 'kobo' => 0])
+        ->and(app(ReconciliationService::class)->check('shares'))->toBe([]);
+});
+
+it('refunds the contributed amount even after the par value rises', function () {
+    $member = exitTestMember();
+    app(ShareService::class)->purchase($member, 4, exitTestAdmin());
+
+    CooperativeSetting::updateOrCreate(
+        ['key' => ShareService::PAR_VALUE_KEY],
+        ['value' => '250'],
+    );
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+
+    expect($exitRequest->share_quantity)->toBe(4)
+        ->and((float) $exitRequest->share_refund)->toBe(400.0);
+});
+
+it('lets a member with only share capital exit without any savings', function () {
+    $member = exitTestMember();
+    $admin = exitTestAdmin();
+    app(ShareService::class)->purchase($member, 3, $admin);
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+
+    expect((float) $exitRequest->total_savings)->toBe(0.0)
+        ->and((float) $exitRequest->net_payout)->toBe(0.0)
+        ->and((float) $exitRequest->share_refund)->toBe(300.0);
+
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.membership-exits.approve', $exitRequest))
+        ->assertSessionHas('success');
+
+    $exitRequest->refresh();
+
+    expect($exitRequest->status)->toBe('approved')
+        ->and($exitRequest->journal_entry_id)->toBeNull()
+        ->and($exitRequest->share_transaction_id)->not->toBeNull()
+        ->and($member->fresh()->status)->toBe('exited')
+        ->and(JournalEntry::where('idempotency_key', 'membership.exit:'.$exitRequest->id)->exists())->toBeFalse()
+        ->and(JournalEntry::where('idempotency_key', 'share.refund:'.$exitRequest->id)->exists())->toBeTrue();
+});
+
+it('refunds shares only once when an approved exit is approved again', function () {
+    $member = exitTestMember();
+    exitTestAccount($member, 1000);
+
+    $admin = exitTestAdmin();
+    app(ShareService::class)->purchase($member, 2, $admin);
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.membership-exits.approve', $exitRequest));
+
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.membership-exits.approve', $exitRequest->fresh()));
+
+    expect(ShareTransaction::where('type', 'refund')->count())->toBe(1)
+        ->and(JournalEntry::where('idempotency_key', 'like', 'share.refund:%')->count())->toBe(1);
+});
+
+it('blocks an exit application when there is nothing to pay out', function () {
+    $member = exitTestMember();
+
+    app(MembershipExitService::class)->submit($member, exitTestPayout());
+})->throws(DomainException::class, 'You have no savings balance or share capital to withdraw.');
+
+it('shows share refund and total payout on the exit preview', function () {
+    exitTestFeeSetting(10);
+
+    $member = exitTestMember();
+    exitTestAccount($member, 1000);
+    app(ShareService::class)->purchase($member, 3, exitTestAdmin());
+
+    $this->actingAs($member)
+        ->get('/portal/membership/exit')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('portal/membership/exit')
+            ->where('total_savings', 1000)
+            ->where('fee_amount', 100)
+            ->where('net_payout', 900)
+            ->where('share_quantity', 3)
+            ->where('share_refund', 300)
+            ->where('total_payout', 1200));
+});
+
+it('shows the share refund on the admin exit queue', function () {
+    $member = exitTestMember();
+    app(ShareService::class)->purchase($member, 2, exitTestAdmin());
+
+    app(MembershipExitService::class)->submit($member, exitTestPayout());
+
+    $this->actingAs(exitTestAdmin(), 'admin')
+        ->get('/admin/membership-exits')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('admin/membership-exits/index')
+            ->where('requests.data.0.share_quantity', 2)
+            ->where('requests.data.0.share_refund', '200.00'));
 });

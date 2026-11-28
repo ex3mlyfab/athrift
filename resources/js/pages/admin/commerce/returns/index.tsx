@@ -57,6 +57,7 @@ const REFUND_METHODS = [
     { value: 'bank', label: 'Bank transfer' },
     { value: 'savings', label: 'Member savings' },
     { value: 'credit_note', label: 'Credit note' },
+    { value: 'loan', label: 'Reduce loan balance' },
 ];
 
 function ReturnActions({ row }: { row: ReturnRow }) {

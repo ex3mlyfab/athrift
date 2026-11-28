@@ -7,10 +7,13 @@ use App\Models\LedgerLine;
 use App\Models\Loan;
 use App\Models\LoanProduct;
 use App\Models\LoanRepayment;
+use App\Models\SavingsPlan;
 use App\Models\User;
+use App\Models\UserSavingsAccount;
 use App\Services\LoanDisbursementService;
 use App\Services\LoanRepaymentService;
 use App\Services\LoanServicingService;
+use App\Services\SavingsService;
 use Database\Seeders\AccountMappingSeeder;
 use Database\Seeders\ChartOfAccountsSeeder;
 use Illuminate\Support\Facades\Notification;
@@ -112,7 +115,7 @@ it('splits a repayment between principal and interest and keeps the receivable s
         ->and(app(LoanServicingService::class)->outstandingPrincipal($loan->fresh()))->toBe(11000.0);
 });
 
-it('debits member savings when a repayment is settled from savings or TSCC', function () {
+it('treats a TSCC repayment as a cash receipt', function () {
     $member = acc07Member();
     $loan = acc07ApprovedLoan($member);
     $admin = User::factory()->admin()->create();
@@ -125,9 +128,48 @@ it('debits member savings when a repayment is settled from savings or TSCC', fun
 
     $journal = JournalEntry::where('idempotency_key', 'loan.repayment:'.$repayment->id)->firstOrFail();
 
-    expect(acc07Line($journal, '2100')->type)->toBe('debit')
-        ->and(acc07Line($journal, '2100')->member_id)->toBe($member->id)
-        ->and(acc07Line($journal, '1000'))->toBeNull();
+    expect(acc07Line($journal, '1000')->type)->toBe('debit')
+        ->and(acc07Line($journal, '2100'))->toBeNull()
+        ->and((string) acc07Line($journal, '1300')->amount)->toBe('1000.0000')
+        ->and((string) acc07Line($journal, '4000')->amount)->toBe('100.0000');
+});
+
+it('withdraws the savings subledger before applying a savings-funded repayment', function () {
+    $member = acc07Member();
+    $loan = acc07ApprovedLoan($member);
+    $admin = User::factory()->admin()->create();
+
+    app(LoanDisbursementService::class)->disburse($loan, $admin);
+
+    $plan = SavingsPlan::create([
+        'name' => 'Regular',
+        'type' => 'regular',
+        'interest_rate' => 0,
+        'minimum_balance' => 0,
+    ]);
+
+    $account = UserSavingsAccount::create([
+        'user_id' => $member->id,
+        'savings_plan_id' => $plan->id,
+        'balance' => 0,
+        'status' => 'active',
+    ]);
+
+    app(SavingsService::class)->deposit($account, 5000, 'seed:savings');
+
+    $repayment = $loan->fresh()->repayments()->firstOrFail();
+
+    app(LoanRepaymentService::class)->repay($repayment, $admin, 'savings');
+
+    $journal = JournalEntry::where('idempotency_key', 'loan.repayment:'.$repayment->id)->firstOrFail();
+    $withdrawal = JournalEntry::where('idempotency_key', 'like', 'savings.withdrawal:%')->firstOrFail();
+
+    expect((float) $account->fresh()->balance)->toBe(3900.0)
+        ->and(app(LedgerService::class)->memberBalance($member->id, 'savings.control'))->toBe('3900.00')
+        ->and(acc07Line($withdrawal, '2100')->type)->toBe('debit')
+        ->and(acc07Line($journal, '1000')->type)->toBe('debit')
+        ->and((string) acc07Line($journal, '1300')->amount)->toBe('1000.0000')
+        ->and((string) acc07Line($journal, '4000')->amount)->toBe('100.0000');
 });
 
 it('charges collected and uncollected penalties to fine revenue', function () {

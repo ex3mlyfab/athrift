@@ -116,6 +116,25 @@ it('transfers retained earnings to reserves', function () {
         ->and((string) acc10Line($journal, '3200')->amount)->toBe('7500.0000');
 });
 
+it('posts member-tagged dividend payouts and savings-collected fines', function () {
+    $member = User::factory()->create();
+    $service = app(EquityService::class);
+
+    $service->payDividendTo($member->id, 1200.0, 'DIV-2026-A1');
+    $service->collectFineFromSavings($member->id, 200.0, 'FINE-SAV-01');
+
+    $dividend = acc10Journal('dividend.paid:DIV-2026-A1');
+    $fine = acc10Journal('fine.savings:FINE-SAV-01');
+
+    expect(acc10Line($dividend, '2300')->type)->toBe('debit')
+        ->and(acc10Line($dividend, '2300')->member_id)->toBe($member->id)
+        ->and(acc10Line($dividend, '1000')->type)->toBe('credit')
+        ->and(acc10Line($fine, '2100')->type)->toBe('debit')
+        ->and(acc10Line($fine, '2100')->member_id)->toBe($member->id)
+        ->and(acc10Line($fine, '4200')->type)->toBe('credit')
+        ->and((string) acc10Line($fine, '4200')->amount)->toBe('200.0000');
+});
+
 it('rejects non-positive amounts and blank references', function () {
     $service = app(EquityService::class);
 

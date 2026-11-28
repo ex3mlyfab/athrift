@@ -410,7 +410,7 @@ export default function AdminLoansIndex({
 
                         <div className="space-y-1">
                             <Label htmlFor="interest_rate">
-                                Interest Rate (%) - Flat
+                                Default Interest Rate (% / month)
                             </Label>
                             <Input
                                 id="interest_rate"
@@ -502,6 +502,13 @@ export default function AdminLoansIndex({
                                 <Download size={18} />
                                 Import CSV
                             </button>
+                            <a
+                                href="/admin/loans/disbursements"
+                                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 font-medium text-gray-700 transition-colors hover:bg-gray-50 sm:flex-none"
+                            >
+                                <HandCoins size={18} />
+                                Disbursements
+                            </a>
                         </div>
                     </div>
                 </div>

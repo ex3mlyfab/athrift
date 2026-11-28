@@ -188,6 +188,24 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
+     * Executive posts held by this member.
+     *
+     * @return HasMany<Executive, $this>
+     */
+    public function executives(): HasMany
+    {
+        return $this->hasMany(Executive::class);
+    }
+
+    /**
+     * Whether the member currently holds an executive post.
+     */
+    public function isCurrentExecutive(): bool
+    {
+        return $this->executives()->current()->exists();
+    }
+
+    /**
      * Check if the user has a specific role by name.
      */
     public function hasRole(string $roleName): bool

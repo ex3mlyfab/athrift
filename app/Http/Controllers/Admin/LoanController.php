@@ -11,10 +11,13 @@ use App\Models\LoanRepayment;
 use App\Models\User;
 use App\Notifications\LoanApprovedNotification;
 use App\Services\LoanDisbursementService;
+use App\Services\LoanInterestRateResolver;
 use App\Services\LoanRepaymentService;
 use App\Services\LoanServicingService;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -67,7 +70,7 @@ class LoanController extends Controller
         ]);
     }
 
-    public function import(Request $request): RedirectResponse
+    public function import(Request $request, LoanInterestRateResolver $rateResolver): RedirectResponse
     {
         $request->validate([
             'file' => 'required|file|mimes:csv,txt|max:10240',
@@ -122,7 +125,8 @@ class LoanController extends Controller
                 continue;
             }
 
-            $interestRate = (float) $product->interest_rate;
+            $rate = $rateResolver->resolve($user, $product);
+            $interestRate = (float) $rate['rate'];
             $totalInterest = $amount * ($interestRate / 100) * $tenure;
             $totalPayable = $amount + $totalInterest;
 
@@ -132,6 +136,7 @@ class LoanController extends Controller
                 'loan_type' => 'cash',
                 'principal_amount' => $amount,
                 'interest_rate' => $interestRate,
+                'interest_rate_category' => $rate['category'],
                 'tenure_months' => $tenure,
                 'total_interest' => $totalInterest,
                 'total_payable' => $totalPayable,
@@ -166,21 +171,42 @@ class LoanController extends Controller
         return back()->with('success', 'Loan product created successfully.');
     }
 
-    public function approve(Request $request, Loan $loan): RedirectResponse
+    public function approve(Request $request, Loan $loan, LoanDisbursementService $disbursements): RedirectResponse
     {
-        if ($loan->status !== 'pending') {
-            return back()->withErrors(['error' => 'Only pending loans can be approved.']);
+        /** @var User $admin */
+        $admin = auth('admin')->user();
+
+        try {
+            $message = DB::transaction(function () use ($loan, $admin, $disbursements): string {
+                $locked = Loan::query()->whereKey($loan->id)->lockForUpdate()->firstOrFail();
+
+                if ($locked->status !== 'pending') {
+                    throw new DomainException('Only pending loans can be approved.');
+                }
+
+                if ($locked->items()->exists()) {
+                    throw new DomainException('This loan is tied to an order; approve it from the order screen.');
+                }
+
+                $locked->update([
+                    'status' => 'approved',
+                    'approved_at' => now(),
+                    'approved_by_id' => $admin->id,
+                ]);
+
+                $disbursement = $disbursements->prepareForApproval($locked, $admin);
+
+                return $disbursement === null
+                    ? 'Loan approved successfully. Ready for disbursement.'
+                    : 'Loan approved. A bank disbursement of ₦'.number_format((float) $disbursement->net_amount, 2).' is prepared.';
+            });
+        } catch (DomainException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
         }
 
-        $loan->update([
-            'status' => 'approved',
-            'approved_at' => now(),
-            'approved_by_id' => auth('admin')->id(),
-        ]);
+        $loan->refresh()->user->notify(new LoanApprovedNotification($loan));
 
-        $loan->user->notify(new LoanApprovedNotification($loan));
-
-        return back()->with('success', 'Loan approved successfully. Ready for disbursement.');
+        return back()->with('success', $message);
     }
 
     public function reject(Loan $loan): RedirectResponse

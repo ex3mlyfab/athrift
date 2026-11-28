@@ -7,7 +7,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
-#[Signature('athrift:reconcile {module? : savings, loans, inventory or dividends}')]
+#[Signature('athrift:reconcile {module? : savings, loans, inventory, dividends or shares}')]
 #[Description('Compare accounting control accounts against their subledgers')]
 class ReconcileAccounting extends Command
 {

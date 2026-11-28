@@ -87,7 +87,17 @@ const NAV_MENU: NavEntry[] = [
                 url: '/admin/membership-exits',
                 permission: 'members.exit.view',
             },
+            {
+                label: 'Executives',
+                url: '/admin/executives',
+                permission: 'executives.view',
+            },
             { label: 'Loans', url: '/admin/loans', permission: 'loans.view' },
+            {
+                label: 'Loan Disbursements',
+                url: '/admin/loans/disbursements',
+                permission: 'loans.disbursements.view',
+            },
         ],
     },
     {
@@ -236,6 +246,26 @@ const NAV_MENU: NavEntry[] = [
                 label: 'General Ledger',
                 url: '/admin/accounting/ledger',
                 permission: 'accounting.ledger.view',
+            },
+            {
+                label: 'Equity',
+                url: '/admin/equity',
+                permission: 'equity.view',
+            },
+            {
+                label: 'Share Register',
+                url: '/admin/equity/shares',
+                permission: 'equity.view',
+            },
+            {
+                label: 'Dividends',
+                url: '/admin/equity/dividends',
+                permission: 'equity.view',
+            },
+            {
+                label: 'Fines',
+                url: '/admin/equity/fines',
+                permission: 'equity.view',
             },
         ],
     },

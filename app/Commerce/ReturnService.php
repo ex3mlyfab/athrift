@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Commerce;
 
 use App\Models\ActivityLog;
+use App\Models\LoanRepayment;
 use App\Models\Sale;
 use App\Models\SaleReturn;
 use App\Models\SaleReturnItem;
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ReturnService
 {
-    private const REFUND_METHODS = ['cash', 'bank', 'savings', 'credit_note'];
+    private const REFUND_METHODS = ['cash', 'bank', 'savings', 'credit_note', 'loan'];
 
     public function __construct(
         private readonly InventoryService $inventory,
@@ -44,6 +45,14 @@ class ReturnService
 
         if ($refundMethod !== null && ! in_array($refundMethod, self::REFUND_METHODS, true)) {
             throw new DomainException('Choose a valid refund method.');
+        }
+
+        if ($sale->sale_type === 'LOAN' && $refundMethod !== null && $refundMethod !== 'loan') {
+            throw new DomainException('Loan-funded orders are refunded by reducing the loan balance.');
+        }
+
+        if ($sale->sale_type !== 'LOAN' && $refundMethod === 'loan') {
+            throw new DomainException('Only loan-funded orders can be refunded against a loan.');
         }
 
         if ($lines === []) {
@@ -142,10 +151,22 @@ class ReturnService
 
             $this->assertWithinWindow($sale);
 
-            $method = $refundMethod ?? $locked->refund_method ?? ($sale->sale_type === 'CREDIT' ? 'credit_note' : 'cash');
+            $method = $refundMethod ?? $locked->refund_method ?? match ($sale->sale_type) {
+                'LOAN' => 'loan',
+                'CREDIT' => 'credit_note',
+                default => 'cash',
+            };
 
             if (! in_array($method, self::REFUND_METHODS, true)) {
                 throw new DomainException('Choose a valid refund method.');
+            }
+
+            if ($sale->sale_type === 'LOAN' && $method !== 'loan') {
+                throw new DomainException('Loan-funded orders are refunded by reducing the loan balance.');
+            }
+
+            if ($sale->sale_type !== 'LOAN' && $method === 'loan') {
+                throw new DomainException('Only loan-funded orders can be refunded against a loan.');
             }
 
             if ($sale->sale_type === 'CREDIT' && ! in_array($method, ['credit_note', 'savings'], true)) {
@@ -179,20 +200,25 @@ class ReturnService
 
             $this->assertRefundable($sale, round($amount, 2), $locked->id);
 
-            if ($method === 'savings') {
+            if ($sale->sale_type === 'LOAN') {
+                $this->applyToLoan($sale, round($amount, 2), $locked->id);
+            } elseif ($method === 'savings') {
                 $account = $this->resolveSavingsAccount($sale);
 
                 $this->savings->deposit(
                     $account,
                     round($amount, 2),
                     'sale.return:'.$locked->id,
-                    $approver->id,
+                    (string) $approver->id,
                 );
             }
 
-            $purpose = $sale->sale_type === 'CREDIT' || $method === 'credit_note'
-                ? 'receivable.members'
-                : 'cash.bank';
+            $purpose = match (true) {
+                $sale->sale_type === 'LOAN' => 'loan.receivable',
+                $sale->sale_type === 'CREDIT' && $sale->payment_status !== 'paid' => 'receivable.members',
+                $method === 'credit_note' && $sale->payment_status !== 'paid' => 'receivable.members',
+                default => 'cash.bank',
+            };
 
             $this->accounting->recordSaleReturn(
                 $sale,
@@ -321,6 +347,52 @@ class ReturnService
         $remaining = $this->returnableQuantities($sale);
 
         return $remaining !== [] && collect($remaining)->every(fn (int $quantity): bool => $quantity === 0);
+    }
+
+    /**
+     * A returned loan-funded purchase reduces what the member owes. The paid
+     * principal portion is recorded as a repayment (without cash movement) so
+     * the loan receivable control keeps matching outstanding principal.
+     */
+    private function applyToLoan(Sale $sale, float $amount, string $returnId): void
+    {
+        if ($amount <= 0) {
+            return;
+        }
+
+        $loan = $sale->loan;
+
+        if ($loan === null) {
+            throw new DomainException('This order has no linked loan to reduce.');
+        }
+
+        if (! in_array($loan->status, ['active', 'defaulted'], true)) {
+            throw new DomainException('Only active or defaulted loans can be reduced by a return.');
+        }
+
+        if ($amount > (float) $loan->balance) {
+            throw new DomainException('The return exceeds the outstanding loan balance.');
+        }
+
+        LoanRepayment::create([
+            'loan_id' => $loan->id,
+            'amount' => $amount,
+            'principal_portion' => $amount,
+            'interest_portion' => 0,
+            'due_date' => now(),
+            'status' => 'paid',
+            'paid_at' => now(),
+            'payment_method' => 'Sale return',
+            'idempotency_key' => 'sale.return.loan:'.$returnId,
+        ]);
+
+        $newBalance = round((float) $loan->balance - $amount, 2);
+
+        $loan->update(['balance' => max(0.0, $newBalance)]);
+
+        if ($newBalance <= 0) {
+            $loan->update(['status' => 'completed']);
+        }
     }
 
     private function resolveSavingsAccount(Sale $sale): UserSavingsAccount

@@ -1566,3 +1566,167 @@ Verification:
 Follow-ups: production needs `php artisan migrate --force`. Any exit requests created
 before this change have no bank details stored; finance must collect them out-of-band.
 Bank names are free text — there is no directory lookup or account-name verification.
+
+## 2026-11-28T12:30Z — LD-01..LD-13 — completed
+
+Owner: AI assistant
+Summary: Implemented cash-loan net disbursements and executive pricing. Cash loans now
+charge flat interest upfront: the member applies with a payout bank account, approval
+snapshots a prepared bank disbursement, and disbursement posts a three-line journal
+(debit `loan.receivable` gross, credit `cash.bank` gross−interest, credit
+`revenue.loan_interest` interest), generates a principal-only schedule, and marks the
+disbursement record completed. Itemized and grandfathered cash loans keep the previous
+journals and schedules (`loans.interest_upfront = false`). Added the executive registry
+(post, term dates, active/finished status, one active post per member) with an admin
+page, end-term action and daily `executives:sync-status` command. Added cooperative rate
+settings (`loans.member_interest_rate`, `loans.executive_interest_rate`) and a resolver
+(executive → member → product) applied to portal applications, POS loan sales and CSV
+imports, storing `loans.interest_rate_category`. Added the admin disbursement history
+page with filters, whitelisted sorting, pagination, formula-injection-safe CSV export and
+prepared-only bank-detail edits, plus `loans:backfill-disbursements --dry-run`.
+Files: `database/migrations/2026_11_28_090838_create_executives_table.php`,
+`database/migrations/2026_11_28_090840_add_disbursement_fields_to_loans_table.php`,
+`database/migrations/2026_11_28_090841_create_loan_disbursements_table.php`,
+`app/Models/Executive.php`, `app/Models/LoanDisbursement.php`, `app/Models/Loan.php`,
+`app/Models/User.php`, `app/Services/ExecutiveService.php`,
+`app/Services/LoanInterestRateResolver.php`, `app/Services/LoanDisbursementService.php`,
+`app/Services/LoanIssuanceService.php`, `app/Commerce/OrderService.php`,
+`app/Http/Controllers/Admin/ExecutiveController.php`,
+`app/Http/Controllers/Admin/LoanController.php`,
+`app/Http/Controllers/Admin/LoanDisbursementController.php`,
+`app/Http/Controllers/Admin/SettingController.php`,
+`app/Http/Controllers/Portal/LoanController.php`,
+`app/Console/Commands/ExecutivesSyncStatus.php`,
+`app/Console/Commands/BackfillLoanDisbursements.php`, `routes/admin.php`,
+`routes/console.php`, `database/seeders/RbacSeeder.php`,
+`resources/js/layouts/AdminLayout.tsx`,
+`resources/js/pages/admin/executives/index.tsx`,
+`resources/js/pages/admin/loans/disbursements.tsx`,
+`resources/js/pages/admin/loans/index.tsx`,
+`resources/js/pages/admin/settings/edit.tsx`,
+`resources/js/pages/portal/loans/index.tsx`, `resources/js/pages/portal/loans/show.tsx`,
+factories for executives and disbursements, and feature tests for disbursements, the
+history/export surface, backfill, executives and rate resolution.
+Verification:
+- targeted suites (`LoanDisbursementTest`, `LoanDisbursementIndexTest`,
+  `BackfillLoanDisbursementsTest`, `LoanInterestRateTest`, `ExecutiveManagementTest`,
+  plus the existing loan/POS/portal/dashboard suites) → all green
+- `artisan test --compact` (full suite) → 501 passed (3150 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → passed
+- `npm run types:check` → no errors; `npm run build` → succeeded
+Follow-ups: run `php artisan migrate --force`, `db:seed --class=RbacSeeder`, then
+`loans:backfill-disbursements --dry-run` and a real run on deploy; keep `schedule:run`
+active for the daily executive sync. Historical backfilled fees use today's product fee
+because fees were not snapshotted in the past. The flat rate is monthly
+(`principal × rate% × months`), so interest plus fees must stay below the principal —
+applications where it does not are rejected. Browser walkthrough of the new admin pages
+was not exercised in this session; the pages are type-checked and covered by Inertia
+feature tests.
+
+## 2026-11-28T14:10Z — ACC-REVIEW-FIXES (repayment, credit settlement, refunds, guards) — completed
+
+Owner: AI assistant
+Summary: Closed the gaps found in the accounting review. Built one shared repayment
+posting path: `LoanRepaymentService::repay/settle` posts `Dr cash.bank / Cr loan.receivable`
+plus `Cr revenue.loan_interest` for any interest portion, marking the loan completed at zero.
+Savings-funded repayments first withdraw the savings subledger (`Dr savings.control /
+Cr cash.bank`, split across accounts above the plan minimum) so both journals reconcile.
+TSCC uploads now treat the deduction as a cash receipt, mark a matching pending instalment
+paid (preserving its principal/interest split) or record a paid principal-only row.
+Credit sales now settle: confirming payment on an already-processing CREDIT order posts
+`Dr cash.bank / Cr receivable.members` keyed per payment (idempotent) and flips the order to
+paid; the order screen offers confirmation for unsettled credit orders. Refunds reverse the
+delivery fee separately (`Dr revenue.sales`, `Dr revenue.delivery`, `Cr cash.bank`) and
+refund savings-funded orders back to savings. LOAN-funded returns must use the loan method:
+they post `Cr loan.receivable` and write a paid `Sale return` principal repayment, reducing
+the schedule balance. Full refunds/cancels are blocked once a return completes. Sale-linked
+loans can no longer be approved or disbursed from the generic loan queue. Savings reject new
+deposits/interest on non-active accounts and withdrawals on closed/matured accounts. Added
+`savings:credit-interest` (monthly accrual, dry-run, idempotent per account/period) scheduled
+for the 1st at 00:15.
+Files: `app/Services/LoanRepaymentService.php`, `app/Jobs/ProcessTsccUpload.php`,
+`app/Services/AccountingService.php`, `app/Services/SavingsService.php`,
+`app/Commerce/OrderService.php`, `app/Commerce/ReturnService.php`,
+`app/Http/Controllers/Admin/OrderController.php`, `app/Http/Controllers/Admin/LoanController.php`,
+`app/Services/LoanDisbursementService.php`, `app/Console/Commands/CreditSavingsInterest.php`,
+`routes/console.php`, `resources/js/pages/admin/commerce/orders/show.tsx`,
+`resources/js/pages/admin/commerce/returns/index.tsx`, and feature tests
+(`LoanPostingTest`, `UploadProcessingTest`, `SalesPostingTest`, `DeliveryTest`,
+`ReturnsTest`, `LoanManagementTest`, `SavingsPostingTest`).
+Verification:
+- `artisan test --compact` (full suite) → 512 passed (3221 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → applied
+- `npm run types:check` → no errors; `npm run build` → succeeded
+Follow-ups: membership-exit payout is still credited to cash at approval without a separate
+payout-confirmation step (product decision needed); a LOAN return reduces the loan balance
+but does not rebuild the remaining instalment schedule (the balance now leads the schedule);
+credit settlements reduce the receivable but do not allocate against specific invoices
+(no invoice-level AR ledger exists).
+
+## 2026-11-28T12:47Z — EQ-01…EQ-10 (equity module) — completed
+
+Owner: AI assistant
+Summary: Built the core-only equity register described in `10-EQUITY.md`. Four new tables
+(`share_transactions`, `dividends`, `dividend_allocations`, `member_fines`) back services
+that post through `EquityService`: par-value share purchases (`Dr cash.bank / Cr
+equity.share_capital`, default ₦100 overridable via `equity.share_par_value`), dividend
+declaration (`Dr equity.retained / Cr dividend.payable`) with largest-remainder kobo-exact
+allocation, member-tagged dividend payouts, and fines collected from cash (`Dr cash.bank`)
+or savings (`Dr savings.control`, plus a negative `fee` savings contribution and balance
+reduction so savings reconciliation stays intact). Added an equity dashboard plus share
+register, dividend index/detail and fines pages, nav items and settings field; `equity.view`
+/ `equity.shares.manage` / `equity.dividends.manage` / `equity.fines.manage` permissions;
+reconciliation modules `shares` (purchases net of refunds vs `3000`) and `dividends`
+(pending allocations vs `2300`). Period close now refuses when either register diverges;
+the PeriodCloseTest fixture was moved off `equity.share_capital` because that account is
+now controlled by the share register.
+Files: `database/migrations/2026_11_28_1225xx_create_{share_transactions,dividends,dividend_allocations,member_fines}_tables.php`,
+`app/Models/{ShareTransaction,Dividend,DividendAllocation,MemberFine}.php`,
+`database/factories/{ShareTransaction,Dividend,DividendAllocation,MemberFine}Factory.php`,
+`app/Services/{EquityService,ShareService,DividendService,FineService,ReconciliationService}.php`,
+`app/Http/Controllers/Admin/{EquityController,ShareController,DividendController,FineController,SettingController}.php`,
+`app/Console/Commands/ReconcileAccounting.php`, `routes/admin.php`,
+`database/seeders/RbacSeeder.php`, `resources/js/layouts/AdminLayout.tsx`,
+`resources/js/pages/admin/equity/{index,shares,fines}.tsx`,
+`resources/js/pages/admin/equity/dividends/{index,show}.tsx`,
+`resources/js/pages/admin/settings/edit.tsx`, feature tests (`ShareRegisterTest`,
+`DividendTest`, `FineTest`, `EquityReconciliationTest`, `EquityPostingTest`) and
+`tests/Feature/PeriodCloseTest.php`, `docs/implementation/03-ACCOUNTING-CORE.md`.
+Verification:
+- `artisan test --compact` (full suite) → 543 passed (3441 assertions)
+- equity-focused run → 39 passed (215 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → clean
+- `npm run types:check` → no errors; `npm run build` → succeeded
+Follow-ups: share refunds at membership exit, withholding tax on dividends, fines
+receivable/waivers and share transfers remain Phase 2; historical `3000`/`2300` balances
+need opening register rows or reconciliation will report them until entered.
+
+## 2026-11-28T14:05Z — EQ-11 (share refund on membership exit) — completed
+
+Owner: AI assistant
+Summary: Membership exit now refunds a departing member's share capital. `ShareService`
+gained `refundable()` (remaining holdings and contributed capital, computed as
+`Σ purchase − Σ refund` in kobo) and `refund()`, which writes a negative `refund`
+`share_transactions` row and posts a separate `share.refund` journal (`Dr
+equity.share_capital / Cr cash.bank`, both member-tagged). Refunds pay out the member's
+cost basis, so a later par-value increase cannot over-refund capital. `MembershipExitService`
+now depends on `ShareService`: preview and submit snapshot `share_quantity` /
+`share_refund` (adding `total_payout`), share-only exits are allowed, and approval refunds
+shares with the deterministic key `share.refund:{exitRequestId}` while posting the savings
+payout journal only when savings remain. Double approval stays idempotent (one refund row
+and one journal). `membership_exit_requests` gained `share_quantity`, `share_refund` and
+`share_transaction_id`. Portal preview, pending card, confirmation dialog and the admin
+queue/approve dialog now show the refund and total payout.
+Files: `database/migrations/2026_11_28_130536_add_share_refund_to_membership_exit_requests_table.php`,
+`app/Models/MembershipExitRequest.php`, `app/Services/{EquityService,ShareService,MembershipExitService}.php`,
+`app/Http/Controllers/Portal/MembershipExitController.php`,
+`resources/js/pages/portal/membership/exit.tsx`,
+`resources/js/pages/admin/membership-exits/index.tsx`,
+`tests/Feature/MembershipExitTest.php` and `docs/implementation/{03-ACCOUNTING-CORE,10-EQUITY}.md`.
+Verification:
+- `artisan test --compact tests/Feature/MembershipExitTest.php` → 22 passed (191 assertions)
+- `artisan test --compact` (full suite) → 550 passed (3508 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → applied
+- `npm run types:check` → no errors; `npm run build` → succeeded
+Follow-ups: dividends already paid are unaffected by exit; share transfers between members,
+WHT on dividends and fines receivable/waivers remain Phase 2.

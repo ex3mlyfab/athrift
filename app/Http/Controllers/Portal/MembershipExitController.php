@@ -27,6 +27,9 @@ class MembershipExitController extends Controller
             'fee_percentage' => $preview['fee_percentage'],
             'fee_amount' => $preview['fee_amount'],
             'net_payout' => $preview['net_payout'],
+            'share_quantity' => $preview['share_quantity'],
+            'share_refund' => $preview['share_refund'],
+            'total_payout' => $preview['total_payout'],
             'pending_request' => $this->presentRequest($preview['pending_request']),
             'blocking_loans' => $preview['blocking_loans']
                 ->map(fn (Loan $loan): array => [
@@ -97,6 +100,9 @@ class MembershipExitController extends Controller
             'fee_percentage' => (float) $exitRequest->fee_percentage,
             'fee_amount' => (float) $exitRequest->fee_amount,
             'net_payout' => (float) $exitRequest->net_payout,
+            'share_quantity' => (int) $exitRequest->share_quantity,
+            'share_refund' => (float) $exitRequest->share_refund,
+            'total_payout' => (float) $exitRequest->net_payout + (float) $exitRequest->share_refund,
             'submitted_at' => $exitRequest->created_at?->toIso8601String(),
         ];
     }

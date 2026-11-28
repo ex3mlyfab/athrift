@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -16,6 +17,8 @@ use Illuminate\Support\Carbon;
  * @property string $user_id
  * @property string $loan_product_id
  * @property string $loan_type
+ * @property bool $interest_upfront
+ * @property string $interest_rate_category
  * @property string $principal_amount
  * @property string $interest_rate
  * @property int $tenure_months
@@ -27,6 +30,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $approved_at
  * @property string|null $approved_by_id
  * @property Carbon|null $disbursed_at
+ * @property string|null $payout_bank_name
+ * @property string|null $payout_account_name
+ * @property string|null $payout_account_number
  * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -45,6 +51,8 @@ class Loan extends Model
         'user_id',
         'loan_product_id',
         'loan_type',
+        'interest_upfront',
+        'interest_rate_category',
         'principal_amount',
         'interest_rate',
         'tenure_months',
@@ -56,12 +64,16 @@ class Loan extends Model
         'approved_at',
         'approved_by_id',
         'disbursed_at',
+        'payout_bank_name',
+        'payout_account_name',
+        'payout_account_number',
         'notes',
     ];
 
     protected function casts(): array
     {
         return [
+            'interest_upfront' => 'boolean',
             'principal_amount' => 'decimal:2',
             'interest_rate' => 'decimal:2',
             'total_interest' => 'decimal:2',
@@ -113,5 +125,21 @@ class Loan extends Model
     public function items(): HasMany
     {
         return $this->hasMany(LoanItem::class);
+    }
+
+    /**
+     * @return HasOne<LoanDisbursement, $this>
+     */
+    public function disbursement(): HasOne
+    {
+        return $this->hasOne(LoanDisbursement::class);
+    }
+
+    /**
+     * Cash loans whose flat interest was deducted from the payout.
+     */
+    public function isUpfrontCash(): bool
+    {
+        return $this->loan_type === 'cash' && $this->interest_upfront;
     }
 }

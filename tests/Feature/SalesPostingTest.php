@@ -1,5 +1,7 @@
 <?php
 
+use App\Accounting\LedgerService;
+use App\Commerce\OrderService;
 use App\Enums\BatchStatus;
 use App\Models\Account;
 use App\Models\JournalEntry;
@@ -187,4 +189,34 @@ it('refuses an unsupported return refund purpose', function () {
 
     expect(fn () => app(AccountingService::class)->recordSaleReturn($sale, 1000.0, 0.0, 'revenue.sales'))
         ->toThrow(InvalidArgumentException::class);
+});
+
+it('posts a credit settlement to cash and clears the member receivable', function () {
+    $admin = acc09Admin();
+    $member = User::factory()->create();
+    $product = acc09StockedProduct();
+
+    $this->post(route('admin.commerce.pos.checkout'), [
+        'is_walk_in' => false,
+        'member_id' => $member->id,
+        'sale_type' => 'CREDIT',
+        'items' => [['product_id' => $product->id, 'quantity' => 1]],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $sale = Sale::sole();
+    $payment = $sale->payments()->sole();
+
+    app(OrderService::class)->confirmPayment($sale, $admin, 'CREDIT-REF-1');
+
+    $journal = JournalEntry::where('idempotency_key', 'credit.settlement:'.$payment->id)->firstOrFail();
+
+    expect(acc09Line($journal, '1000')->type)->toBe('debit')
+        ->and((string) acc09Line($journal, '1000')->amount)->toBe('2000.0000')
+        ->and(acc09Line($journal, '1200')->type)->toBe('credit')
+        ->and(acc09Line($journal, '1200')->member_id)->toBe($member->id)
+        ->and(app(LedgerService::class)->memberBalance((string) $member->id, 'receivable.members'))->toBe('0.00');
+
+    app(AccountingService::class)->recordCreditSettlement($payment->fresh());
+
+    expect(JournalEntry::where('idempotency_key', 'like', 'credit.settlement:%')->count())->toBe(1);
 });

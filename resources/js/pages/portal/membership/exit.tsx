@@ -57,6 +57,9 @@ interface PendingRequest {
     fee_percentage: number;
     fee_amount: number;
     net_payout: number;
+    share_quantity: number;
+    share_refund: number;
+    total_payout: number;
     submitted_at: string | null;
 }
 
@@ -66,6 +69,9 @@ interface Props {
     fee_percentage: number;
     fee_amount: number;
     net_payout: number;
+    share_quantity: number;
+    share_refund: number;
+    total_payout: number;
     pending_request: PendingRequest | null;
     blocking_loans: BlockingLoan[];
 }
@@ -102,6 +108,9 @@ export default function MembershipExit({
     fee_percentage,
     fee_amount,
     net_payout,
+    share_quantity,
+    share_refund,
+    total_payout,
     pending_request,
     blocking_loans,
 }: Props) {
@@ -118,9 +127,8 @@ export default function MembershipExit({
     const { delete: cancelRequest, processing: cancelProcessing } = useForm({});
 
     const hasBlockingLoans = blocking_loans.length > 0;
-    const hasSavings = total_savings > 0;
-    const canApply =
-        !hasBlockingLoans && hasSavings && pending_request === null;
+    const hasPayout = total_payout > 0;
+    const canApply = !hasBlockingLoans && hasPayout && pending_request === null;
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -157,8 +165,8 @@ export default function MembershipExit({
                         Savings can only be withdrawn by leaving the
                         cooperative. Submit an exit application and finance will
                         review it. Once approved, every open savings account is
-                        closed, the exit fee is deducted, and your membership
-                        ends.
+                        closed, the exit fee is deducted, any share capital you
+                        hold is refunded, and your membership ends.
                     </p>
                 </div>
 
@@ -177,7 +185,7 @@ export default function MembershipExit({
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                                 <div>
                                     <dt className="text-xs font-semibold tracking-wide text-amber-800/80 uppercase dark:text-amber-300/80">
                                         Total savings
@@ -202,11 +210,22 @@ export default function MembershipExit({
                                 </div>
                                 <div>
                                     <dt className="text-xs font-semibold tracking-wide text-amber-800/80 uppercase dark:text-amber-300/80">
-                                        Net payout
+                                        Share refund (
+                                        {pending_request.share_quantity})
                                     </dt>
                                     <dd className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
                                         {formatCurrency(
-                                            pending_request.net_payout,
+                                            pending_request.share_refund,
+                                        )}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-xs font-semibold tracking-wide text-amber-800/80 uppercase dark:text-amber-300/80">
+                                        Total payout
+                                    </dt>
+                                    <dd className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
+                                        {formatCurrency(
+                                            pending_request.total_payout,
                                         )}
                                     </dd>
                                 </div>
@@ -328,23 +347,24 @@ export default function MembershipExit({
                             </Card>
                         )}
 
-                        {!hasSavings && (
+                        {!hasPayout && (
                             <Card>
                                 <CardContent className="flex flex-col items-center gap-2 py-10 text-center">
                                     <Wallet className="size-8 text-muted-foreground" />
                                     <p className="font-semibold">
-                                        No savings balance
+                                        Nothing to pay out
                                     </p>
                                     <p className="text-sm text-muted-foreground">
-                                        There is nothing to pay out right now.
+                                        You have no savings balance or share
+                                        capital right now.
                                     </p>
                                 </CardContent>
                             </Card>
                         )}
 
-                        {hasSavings && (
+                        {hasPayout && (
                             <>
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                                     <Card>
                                         <CardContent className="space-y-1 pt-6">
                                             <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
@@ -367,14 +387,25 @@ export default function MembershipExit({
                                             </p>
                                         </CardContent>
                                     </Card>
+                                    <Card>
+                                        <CardContent className="space-y-1 pt-6">
+                                            <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                                <Landmark className="size-4 text-emerald-600" />
+                                                Share refund ({share_quantity})
+                                            </div>
+                                            <p className="text-2xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400">
+                                                {formatCurrency(share_refund)}
+                                            </p>
+                                        </CardContent>
+                                    </Card>
                                     <Card className="border-emerald-300 dark:border-emerald-800">
                                         <CardContent className="space-y-1 pt-6">
                                             <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-emerald-700 uppercase dark:text-emerald-400">
                                                 <CheckCircle2 className="size-4" />
-                                                Net payout
+                                                Total payout
                                             </div>
                                             <p className="text-2xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400">
-                                                {formatCurrency(net_payout)}
+                                                {formatCurrency(total_payout)}
                                             </p>
                                         </CardContent>
                                     </Card>
@@ -387,58 +418,95 @@ export default function MembershipExit({
                                         </CardTitle>
                                         <CardDescription>
                                             The fee is applied to each savings
-                                            account balance.
+                                            account balance. Share capital is
+                                            refunded in full.
                                         </CardDescription>
                                     </CardHeader>
                                     <CardContent>
-                                        <div className="overflow-x-auto">
-                                            <table className="w-full text-sm">
-                                                <thead>
-                                                    <tr className="border-b-2 border-border text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                                                        <th className="py-2 pr-4">
-                                                            Account
-                                                        </th>
-                                                        <th className="py-2 pr-4 text-right">
-                                                            Balance
-                                                        </th>
-                                                        <th className="py-2 pr-4 text-right">
-                                                            Fee
-                                                        </th>
-                                                        <th className="py-2 text-right">
-                                                            Payout
-                                                        </th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {accounts.map((account) => (
-                                                        <tr
-                                                            key={account.id}
-                                                            className="border-b border-border/60 last:border-0"
-                                                        >
-                                                            <td className="py-3 pr-4 font-medium">
-                                                                {account.name}
-                                                            </td>
-                                                            <td className="py-3 pr-4 text-right tabular-nums">
-                                                                {formatCurrency(
-                                                                    account.balance,
-                                                                )}
-                                                            </td>
-                                                            <td className="py-3 pr-4 text-right text-red-700 tabular-nums dark:text-red-400">
-                                                                −
-                                                                {formatCurrency(
-                                                                    account.fee,
-                                                                )}
-                                                            </td>
-                                                            <td className="py-3 text-right font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
-                                                                {formatCurrency(
-                                                                    account.payout,
-                                                                )}
-                                                            </td>
+                                        {accounts.length > 0 ? (
+                                            <div className="overflow-x-auto">
+                                                <table className="w-full text-sm">
+                                                    <thead>
+                                                        <tr className="border-b-2 border-border text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                                            <th className="py-2 pr-4">
+                                                                Account
+                                                            </th>
+                                                            <th className="py-2 pr-4 text-right">
+                                                                Balance
+                                                            </th>
+                                                            <th className="py-2 pr-4 text-right">
+                                                                Fee
+                                                            </th>
+                                                            <th className="py-2 text-right">
+                                                                Payout
+                                                            </th>
                                                         </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                        </div>
+                                                    </thead>
+                                                    <tbody>
+                                                        {accounts.map(
+                                                            (account) => (
+                                                                <tr
+                                                                    key={
+                                                                        account.id
+                                                                    }
+                                                                    className="border-b border-border/60 last:border-0"
+                                                                >
+                                                                    <td className="py-3 pr-4 font-medium">
+                                                                        {
+                                                                            account.name
+                                                                        }
+                                                                    </td>
+                                                                    <td className="py-3 pr-4 text-right tabular-nums">
+                                                                        {formatCurrency(
+                                                                            account.balance,
+                                                                        )}
+                                                                    </td>
+                                                                    <td className="py-3 pr-4 text-right text-red-700 tabular-nums dark:text-red-400">
+                                                                        −
+                                                                        {formatCurrency(
+                                                                            account.fee,
+                                                                        )}
+                                                                    </td>
+                                                                    <td className="py-3 text-right font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                                                                        {formatCurrency(
+                                                                            account.payout,
+                                                                        )}
+                                                                    </td>
+                                                                </tr>
+                                                            ),
+                                                        )}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        ) : (
+                                            <p className="text-sm text-muted-foreground">
+                                                No savings accounts to pay out.
+                                            </p>
+                                        )}
+
+                                        {share_quantity > 0 && (
+                                            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-4 py-3 dark:border-emerald-800 dark:bg-emerald-950/30">
+                                                <div>
+                                                    <p className="font-semibold text-emerald-900 dark:text-emerald-200">
+                                                        {share_quantity} share
+                                                        {share_quantity === 1
+                                                            ? ''
+                                                            : 's'}{' '}
+                                                        refunded
+                                                    </p>
+                                                    <p className="text-sm text-emerald-900/80 dark:text-emerald-300/80">
+                                                        Share capital is
+                                                        returned in full at the
+                                                        amount you paid for it.
+                                                    </p>
+                                                </div>
+                                                <p className="font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
+                                                    {formatCurrency(
+                                                        share_refund,
+                                                    )}
+                                                </p>
+                                            </div>
+                                        )}
                                     </CardContent>
                                 </Card>
 
@@ -478,13 +546,18 @@ export default function MembershipExit({
                                                         You will receive{' '}
                                                         <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                                                             {formatCurrency(
-                                                                net_payout,
+                                                                total_payout,
                                                             )}
                                                         </span>{' '}
-                                                        after the{' '}
+                                                        once finance approves:{' '}
+                                                        {formatCurrency(
+                                                            net_payout,
+                                                        )}{' '}
+                                                        savings after the{' '}
                                                         {fee_percentage}% fee
-                                                        once finance approves.
-                                                        Enter the bank account
+                                                        {share_quantity > 0 &&
+                                                            ` plus ${formatCurrency(share_refund)} share capital`}
+                                                        . Enter the bank account
                                                         that should receive the
                                                         payout. This cannot be
                                                         undone after approval.

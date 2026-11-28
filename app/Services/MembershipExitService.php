@@ -35,7 +35,8 @@ class MembershipExitService
     private const TERMINAL_LOAN_STATUSES = ['completed', 'rejected'];
 
     public function __construct(
-        private readonly LedgerService $ledger
+        private readonly LedgerService $ledger,
+        private readonly ShareService $shares,
     ) {}
 
     /**
@@ -82,6 +83,9 @@ class MembershipExitService
      *     fee_percentage: float,
      *     fee_amount: float,
      *     net_payout: float,
+     *     share_quantity: int,
+     *     share_refund: float,
+     *     total_payout: float,
      *     pending_request: MembershipExitRequest|null,
      *     blocking_loans: Collection<int, Loan>
      * }
@@ -93,6 +97,8 @@ class MembershipExitService
 
         $totalKobo = array_sum(array_column($rows, 'balance_kobo'));
         $feeKobo = array_sum(array_column($rows, 'fee_kobo'));
+        $refundable = $this->shares->refundable($member);
+        $shareKobo = $refundable['kobo'];
 
         return [
             'accounts' => array_map(static fn (array $row): array => [
@@ -106,6 +112,9 @@ class MembershipExitService
             'fee_percentage' => $percentage,
             'fee_amount' => $feeKobo / 100,
             'net_payout' => ($totalKobo - $feeKobo) / 100,
+            'share_quantity' => $refundable['shares'],
+            'share_refund' => $shareKobo / 100,
+            'total_payout' => ($totalKobo - $feeKobo + $shareKobo) / 100,
             'pending_request' => $this->pendingRequestFor($member),
             'blocking_loans' => $this->outstandingLoans($member),
         ];
@@ -127,9 +136,11 @@ class MembershipExitService
 
             $totalKobo = array_sum(array_column($rows, 'balance_kobo'));
             $feeKobo = array_sum(array_column($rows, 'fee_kobo'));
+            $refundable = $this->shares->refundable($lockedMember);
+            $shareKobo = $refundable['kobo'];
 
-            if ($totalKobo <= 0) {
-                throw new DomainException('You have no savings balance to withdraw.');
+            if ($totalKobo <= 0 && $shareKobo <= 0) {
+                throw new DomainException('You have no savings balance or share capital to withdraw.');
             }
 
             $request = MembershipExitRequest::create([
@@ -143,6 +154,8 @@ class MembershipExitService
                 'fee_percentage' => $percentage,
                 'fee_amount' => $feeKobo / 100,
                 'net_payout' => ($totalKobo - $feeKobo) / 100,
+                'share_quantity' => $refundable['shares'],
+                'share_refund' => $shareKobo / 100,
                 'checked_at' => now(),
             ]);
 
@@ -155,6 +168,8 @@ class MembershipExitService
                     'total_savings' => $totalKobo / 100,
                     'fee_percentage' => $percentage,
                     'net_payout' => ($totalKobo - $feeKobo) / 100,
+                    'share_refund' => $shareKobo / 100,
+                    'total_payout' => ($totalKobo - $feeKobo + $shareKobo) / 100,
                 ],
             );
 
@@ -216,9 +231,11 @@ class MembershipExitService
 
             $totalKobo = array_sum(array_column($rows, 'balance_kobo'));
             $feeKobo = array_sum(array_column($rows, 'fee_kobo'));
+            $refundable = $this->shares->refundable($member);
+            $shareKobo = $refundable['kobo'];
 
-            if ($totalKobo <= 0) {
-                throw new DomainException('This member has no savings balance left to pay out.');
+            if ($totalKobo <= 0 && $shareKobo <= 0) {
+                throw new DomainException('This member has no savings balance or share capital left to pay out.');
             }
 
             foreach ($rows as $row) {
@@ -237,7 +254,16 @@ class MembershipExitService
                 $account->recurringDebits()->update(['status' => 'paused']);
             }
 
-            $entry = $this->postPayoutJournal($member, $locked, $totalKobo, $feeKobo, $admin);
+            $entry = $totalKobo > 0
+                ? $this->postPayoutJournal($member, $locked, $totalKobo, $feeKobo, $admin)
+                : null;
+
+            $shareTransaction = $this->shares->refund(
+                $member,
+                $admin,
+                'share.refund:'.$locked->id,
+                'Membership exit refund',
+            );
 
             $member->update([
                 'status' => 'exited',
@@ -249,11 +275,14 @@ class MembershipExitService
                 'total_savings' => $totalKobo / 100,
                 'fee_amount' => $feeKobo / 100,
                 'net_payout' => ($totalKobo - $feeKobo) / 100,
+                'share_quantity' => $shareTransaction === null ? 0 : abs($shareTransaction->quantity),
+                'share_refund' => $shareKobo / 100,
                 'checked_at' => now(),
                 'reviewed_by_id' => $admin->id,
                 'reviewed_at' => now(),
                 'rejection_reason' => null,
-                'journal_entry_id' => $entry->getKey(),
+                'journal_entry_id' => $entry?->getKey(),
+                'share_transaction_id' => $shareTransaction?->getKey(),
             ]);
 
             $this->log(
@@ -265,7 +294,10 @@ class MembershipExitService
                     'total_savings' => $totalKobo / 100,
                     'fee_amount' => $feeKobo / 100,
                     'net_payout' => ($totalKobo - $feeKobo) / 100,
-                    'journal_entry_id' => $entry->getKey(),
+                    'share_refund' => $shareKobo / 100,
+                    'total_payout' => ($totalKobo - $feeKobo + $shareKobo) / 100,
+                    'journal_entry_id' => $entry?->getKey(),
+                    'share_transaction_id' => $shareTransaction?->getKey(),
                 ],
             );
 

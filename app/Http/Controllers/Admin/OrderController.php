@@ -280,7 +280,7 @@ class OrderController extends Controller
     {
         $data = $request->validate([
             'reason' => ['required', 'string', 'max:500'],
-            'refund_method' => ['nullable', 'in:cash,bank,savings,credit_note'],
+            'refund_method' => ['nullable', 'in:cash,bank,savings,credit_note,loan'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.sale_item_id' => ['required', 'string', 'exists:sale_items,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
@@ -308,7 +308,7 @@ class OrderController extends Controller
     public function approveReturn(Request $request, SaleReturn $saleReturn): RedirectResponse
     {
         $data = $request->validate([
-            'refund_method' => ['nullable', 'in:cash,bank,savings,credit_note'],
+            'refund_method' => ['nullable', 'in:cash,bank,savings,credit_note,loan'],
         ]);
 
         try {

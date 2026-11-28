@@ -5,9 +5,11 @@ namespace App\Services;
 use App\Accounting\AccountMappingResolver;
 use App\Accounting\LedgerService;
 use App\Models\ActivityLog;
+use App\Models\DividendAllocation;
 use App\Models\LedgerLine;
 use App\Models\Loan;
 use App\Models\ProductBatch;
+use App\Models\ShareTransaction;
 use App\Models\UserSavingsAccount;
 
 /**
@@ -18,7 +20,7 @@ use App\Models\UserSavingsAccount;
  */
 class ReconciliationService
 {
-    public const MODULES = ['savings', 'loans', 'inventory', 'dividends'];
+    public const MODULES = ['savings', 'loans', 'inventory', 'dividends', 'shares'];
 
     public function __construct(
         private readonly LedgerService $ledger,
@@ -47,6 +49,10 @@ class ReconciliationService
 
         if ($module === null || $module === 'dividends') {
             $rows = [...$rows, ...$this->checkDividends()];
+        }
+
+        if ($module === null || $module === 'shares') {
+            $rows = [...$rows, ...$this->checkShares()];
         }
 
         return $rows;
@@ -180,24 +186,59 @@ class ReconciliationService
     }
 
     /**
-     * No dividend register exists yet; any payable balance is unsubstantiated.
+     * Compare the dividend payable control against pending allocations.
      *
      * @return list<array{module: string, subject: string, expected: string, actual: string, difference: string, message: string}>
      */
     private function checkDividends(): array
     {
+        $expectedKobo = $this->kobo((string) DividendAllocation::query()
+            ->where('status', DividendAllocation::STATUS_PENDING)
+            ->sum('amount'));
+
         $actualKobo = $this->kobo($this->ledger->balance('dividend.payable'));
 
-        if ($actualKobo === 0) {
+        if ($expectedKobo === $actualKobo) {
             return [];
         }
 
         return [$this->row(
             'dividends',
             'control',
-            0,
+            $expectedKobo,
             $actualKobo,
-            'Dividends payable has a balance but no dividend register substantiates it.',
+            'Pending dividend allocations differ from the dividend.payable control balance.',
+        )];
+    }
+
+    /**
+     * Compare the share capital control against the share register.
+     *
+     * @return list<array{module: string, subject: string, expected: string, actual: string, difference: string, message: string}>
+     */
+    private function checkShares(): array
+    {
+        $purchasedKobo = $this->kobo((string) ShareTransaction::query()
+            ->where('type', ShareTransaction::TYPE_PURCHASE)
+            ->sum('amount'));
+
+        $refundedKobo = $this->kobo((string) ShareTransaction::query()
+            ->where('type', ShareTransaction::TYPE_REFUND)
+            ->sum('amount'));
+
+        $expectedKobo = $purchasedKobo - $refundedKobo;
+        $actualKobo = $this->kobo($this->ledger->balance('equity.share_capital'));
+
+        if ($expectedKobo === $actualKobo) {
+            return [];
+        }
+
+        return [$this->row(
+            'shares',
+            'control',
+            $expectedKobo,
+            $actualKobo,
+            'Share register purchases net of refunds differ from the equity.share_capital control balance.',
         )];
     }
 

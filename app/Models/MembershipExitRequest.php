@@ -23,16 +23,20 @@ use Illuminate\Support\Carbon;
  * @property string $fee_percentage
  * @property string $fee_amount
  * @property string $net_payout
+ * @property int $share_quantity
+ * @property string $share_refund
  * @property Carbon|null $checked_at
  * @property string|null $reviewed_by_id
  * @property Carbon|null $reviewed_at
  * @property string|null $rejection_reason
  * @property string|null $journal_entry_id
+ * @property string|null $share_transaction_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User $user
  * @property-read User|null $reviewer
  * @property-read JournalEntry|null $journalEntry
+ * @property-read ShareTransaction|null $shareTransaction
  */
 class MembershipExitRequest extends Model
 {
@@ -47,6 +51,8 @@ class MembershipExitRequest extends Model
             'fee_percentage' => 'decimal:2',
             'fee_amount' => 'decimal:2',
             'net_payout' => 'decimal:2',
+            'share_quantity' => 'integer',
+            'share_refund' => 'decimal:2',
             'checked_at' => 'datetime',
             'reviewed_at' => 'datetime',
         ];
@@ -74,5 +80,13 @@ class MembershipExitRequest extends Model
     public function journalEntry(): BelongsTo
     {
         return $this->belongsTo(JournalEntry::class);
+    }
+
+    /**
+     * @return BelongsTo<ShareTransaction, $this>
+     */
+    public function shareTransaction(): BelongsTo
+    {
+        return $this->belongsTo(ShareTransaction::class);
     }
 }
