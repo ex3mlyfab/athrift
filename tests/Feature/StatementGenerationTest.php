@@ -50,5 +50,6 @@ it('prevents a member from downloading another members statement', function () {
 
     $response = $this->actingAs($user2)->get("/portal/savings/{$account->id}/statement");
 
-    $response->assertStatus(403);
+    // 404 rather than 403 so statement ids cannot be enumerated.
+    $response->assertNotFound();
 });

@@ -5,16 +5,26 @@ namespace App\Http\Controllers\Admin\Accounting;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\GoodsReceivedNote;
+use App\Models\GoodsReceivedNoteItem;
 use App\Models\PaymentVoucher;
 use App\Models\Supplier;
 use App\Services\AccountingService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class PaymentVoucherController extends Controller
 {
+    private const EXPENSE_PURPOSES = [
+        'expense.admin' => 'Administrative Expense',
+        'expense.bank_charges' => 'Bank Charges',
+        'expense.interest' => 'Interest Expense',
+        'expense.software' => 'Software Expense',
+    ];
+
     public function index(Request $request): Response
     {
         $query = PaymentVoucher::with(['supplier', 'account', 'grn'])->latest();
@@ -63,8 +73,8 @@ class PaymentVoucherController extends Controller
                 // Calculate total for frontend
             }])
             ->get()
-            ->map(function ($grn) {
-                $total = $grn->items->sum(fn ($item) => $item->quantity * $item->unit_cost);
+            ->map(function (GoodsReceivedNote $grn) {
+                $total = $grn->items->sum(fn (GoodsReceivedNoteItem $item): float => (int) $item->quantity * (float) $item->unit_cost);
 
                 return [
                     'id' => $grn->id,
@@ -78,13 +88,15 @@ class PaymentVoucherController extends Controller
             'suppliers' => $suppliers,
             'accounts' => $accounts,
             'outstandingGrns' => $outstandingGrns,
+            'expensePurposes' => self::EXPENSE_PURPOSES,
         ]);
     }
 
-    public function store(Request $request, AccountingService $accountingService)
+    public function store(Request $request, AccountingService $accountingService): RedirectResponse
     {
         $validated = $request->validate([
-            'supplier_id' => 'required|exists:suppliers,id',
+            'supplier_id' => ['nullable', 'required_without:expense_purpose', 'exists:suppliers,id'],
+            'expense_purpose' => ['nullable', 'required_without:supplier_id', 'string', Rule::in(array_keys(self::EXPENSE_PURPOSES))],
             'account_id' => 'required|exists:accounts,id',
             'grn_id' => 'nullable|exists:goods_received_notes,id',
             'amount' => 'required|numeric|min:0.01',
@@ -93,10 +105,11 @@ class PaymentVoucherController extends Controller
         ]);
 
         $voucher = new PaymentVoucher($validated);
+        $voucher->expense_purpose = $validated['expense_purpose'] ?? null;
         $voucher->voucher_number = 'PV-'.strtoupper(Str::random(6));
         $voucher->currency = 'NGN';
         $voucher->status = 'paid'; // Mark as paid for immediate impact
-        $voucher->prepared_by = auth()->id();
+        $voucher->prepared_by = (string) (auth('admin')->id() ?? auth()->id());
         $voucher->save();
 
         // If linked to GRN, mark the GRN as paid or link it

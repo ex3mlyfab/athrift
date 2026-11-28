@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use NotificationChannels\WebPush\HasPushSubscriptions;
 
 /**
  * The User Eloquent model — the single authentication entity for both guards.
@@ -39,7 +40,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $ippis_no
  * @property string $email
  * @property string $type 'admin' | 'member'
- * @property string $status 'active' | 'pending' | 'suspended' | 'inactive'
+ * @property string $status 'active' | 'pending' | 'suspended' | 'inactive' | 'exited'
+ * @property Carbon|null $exited_at
  * @property string|null $avatar_path
  * @property string|null $phone
  * @property Carbon|null $email_verified_at
@@ -59,6 +61,7 @@ class User extends Authenticatable implements PasskeyUser
     /** @use HasFactory<UserFactory> */
     use HasFactory;
 
+    use HasPushSubscriptions;
     use HasUlids;
     use Notifiable;
     use PasskeyAuthenticatable;
@@ -79,6 +82,7 @@ class User extends Authenticatable implements PasskeyUser
         'password',
         'type',
         'status',
+        'exited_at',
         'requires_password_change',
         'avatar_path',
         'phone',
@@ -122,12 +126,20 @@ class User extends Authenticatable implements PasskeyUser
         return $this->status === 'suspended';
     }
 
+    public function isExited(): bool
+    {
+        return $this->status === 'exited';
+    }
+
     // -----------------------------------------------------------------------
     // RBAC Relationships
     // -----------------------------------------------------------------------
 
     /**
      * The roles assigned to this user.
+     */
+    /**
+     * @return BelongsToMany<Role, $this>
      */
     public function roles(): BelongsToMany
     {
@@ -137,6 +149,8 @@ class User extends Authenticatable implements PasskeyUser
 
     /**
      * The member profile (KYC details) associated with this user.
+     *
+     * @return HasOne<MemberProfile, $this>
      */
     public function profile(): HasOne
     {
@@ -145,6 +159,8 @@ class User extends Authenticatable implements PasskeyUser
 
     /**
      * The loans associated with this user.
+     *
+     * @return HasMany<Loan, $this>
      */
     public function loans(): HasMany
     {
@@ -153,10 +169,40 @@ class User extends Authenticatable implements PasskeyUser
 
     /**
      * The savings accounts associated with this user.
+     *
+     * @return HasMany<UserSavingsAccount, $this>
      */
     public function savingsAccounts(): HasMany
     {
         return $this->hasMany(UserSavingsAccount::class);
+    }
+
+    /**
+     * The membership exit applications submitted by this user.
+     *
+     * @return HasMany<MembershipExitRequest, $this>
+     */
+    public function membershipExitRequests(): HasMany
+    {
+        return $this->hasMany(MembershipExitRequest::class);
+    }
+
+    /**
+     * Executive posts held by this member.
+     *
+     * @return HasMany<Executive, $this>
+     */
+    public function executives(): HasMany
+    {
+        return $this->hasMany(Executive::class);
+    }
+
+    /**
+     * Whether the member currently holds an executive post.
+     */
+    public function isCurrentExecutive(): bool
+    {
+        return $this->executives()->current()->exists();
     }
 
     /**
@@ -204,11 +250,14 @@ class User extends Authenticatable implements PasskeyUser
             'requires_password_change' => 'boolean',
             'two_factor_confirmed_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'exited_at' => 'datetime',
         ];
     }
 
     /**
      * Get the user's full name.
+     *
+     * @return Attribute<string, never>
      */
     protected function name(): Attribute
     {

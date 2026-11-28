@@ -10,7 +10,9 @@ function walkDir(dir, callback) {
 }
 
 function processFile(filePath) {
-    if (!filePath.endsWith('.tsx')) return;
+    if (!filePath.endsWith('.tsx')) {
+return;
+}
     
     let content = fs.readFileSync(filePath, 'utf8');
     
@@ -19,6 +21,7 @@ function processFile(filePath) {
     
     let changed = false;
     const lines = content.split('\n');
+
     for (let i = 0; i < lines.length; i++) {
         if (lines[i].includes('<AdminLayout title={`') && !lines[i].includes('}`}>')) {
             // Find the > at the end of the tag

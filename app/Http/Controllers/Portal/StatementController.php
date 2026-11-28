@@ -7,18 +7,18 @@ use App\Models\Loan;
 use App\Models\SavingsContribution;
 use App\Models\UserSavingsAccount;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 
 class StatementController extends Controller
 {
-    public function savingsStatement(UserSavingsAccount $account)
+    public function savingsStatement(UserSavingsAccount $account): Response
     {
-        if ($account->user_id !== Auth::id()) {
-            abort(403, 'Unauthorized');
-        }
+        abort_unless($account->user_id === Auth::id(), 404);
 
         $account->load('savingsPlan');
         $transactions = SavingsContribution::where('user_savings_account_id', $account->id)
+            ->where('status', 'completed')
             ->orderBy('created_at', 'asc')
             ->get();
 
@@ -30,11 +30,9 @@ class StatementController extends Controller
         return $pdf->download('savings_statement_'.$account->id.'.pdf');
     }
 
-    public function loanStatement(Loan $loan)
+    public function loanStatement(Loan $loan): Response
     {
-        if ($loan->user_id !== Auth::id()) {
-            abort(403, 'Unauthorized');
-        }
+        abort_unless($loan->user_id === Auth::id(), 404);
 
         $loan->load(['product', 'repayments']);
 

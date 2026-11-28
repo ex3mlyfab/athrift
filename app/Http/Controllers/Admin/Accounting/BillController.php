@@ -5,13 +5,26 @@ namespace App\Http\Controllers\Admin\Accounting;
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Supplier;
+use App\Services\AccountingService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class BillController extends Controller
 {
-    public function index(Request $request)
+    private const PURPOSES = [
+        'inventory' => 'Inventory',
+        'expense.admin' => 'Administrative Expense',
+        'expense.bank_charges' => 'Bank Charges',
+        'expense.interest' => 'Interest Expense',
+        'expense.software' => 'Software Expense',
+    ];
+
+    public function index(Request $request): Response
     {
         $query = Invoice::with('supplier')->whereNotNull('supplier_id')->latest('issue_date');
 
@@ -41,41 +54,52 @@ class BillController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(): Response
     {
         $suppliers = Supplier::orderBy('name')->get();
 
         return Inertia::render('admin/accounting/bills/create', [
             'suppliers' => $suppliers,
+            'purposes' => self::PURPOSES,
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, AccountingService $accountingService): RedirectResponse
     {
-        $request->validate([
+        $validated = $request->validate([
             'supplier_id' => 'required|exists:suppliers,id',
             'issue_date' => 'required|date',
             'due_date' => 'required|date|after_or_equal:issue_date',
             'amount' => 'required|numeric|min:0.01',
+            'purpose' => ['required', 'string', Rule::in(array_keys(self::PURPOSES))],
             'notes' => 'nullable|string',
             'reference' => 'nullable|string|max:255',
         ]);
 
-        Invoice::create([
-            'supplier_id' => $request->supplier_id,
-            'reference' => $request->reference ?? 'BILL-'.strtoupper(Str::random(6)),
-            'issue_date' => $request->issue_date,
-            'due_date' => $request->due_date,
-            'amount' => $request->amount,
-            'currency' => 'NGN',
-            'status' => 'draft',
-            'notes' => $request->notes,
-        ]);
+        try {
+            DB::transaction(function () use ($validated, $accountingService): void {
+                $invoice = Invoice::create([
+                    'supplier_id' => $validated['supplier_id'],
+                    'reference' => $validated['reference'] ?? 'BILL-'.strtoupper(Str::random(6)),
+                    'issue_date' => $validated['issue_date'],
+                    'due_date' => $validated['due_date'],
+                    'amount' => $validated['amount'],
+                    'purpose' => $validated['purpose'],
+                    'currency' => 'NGN',
+                    'status' => 'sent',
+                    'notes' => $validated['notes'] ?? null,
+                ]);
 
-        return redirect()->route('admin.accounting.bills.index')->with('success', 'Bill created successfully.');
+                $accountingService->recordBillReceived($invoice);
+            });
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()])->withInput();
+        }
+
+        return redirect()->route('admin.accounting.bills.index')->with('success', 'Bill recorded and posted to the ledger.');
     }
 
-    public function show(Invoice $bill)
+    public function show(Invoice $bill): Response
     {
         $bill->load('supplier');
 

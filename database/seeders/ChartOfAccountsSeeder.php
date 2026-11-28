@@ -37,6 +37,8 @@ class ChartOfAccountsSeeder extends Seeder
             ['code' => '4200', 'name' => 'Fines and Penalties', 'type' => 'revenue', 'description' => 'Income from late payments or defaulted loans'],
             ['code' => '4300', 'name' => 'Sales Revenue', 'type' => 'revenue', 'description' => 'Income from sale of goods and services'],
             ['code' => '4400', 'name' => 'Investment Income', 'type' => 'revenue', 'description' => 'Returns from external investments or fixed deposits'],
+            ['code' => '4500', 'name' => 'Inventory Adjustments', 'type' => 'revenue', 'description' => 'Gains from inventory count corrections'],
+            ['code' => '4600', 'name' => 'Delivery Income', 'type' => 'revenue', 'description' => 'Courier and delivery fees charged on marketplace orders'],
 
             // Expenses (5000 - 5999)
             ['code' => '5000', 'name' => 'Administrative Expenses', 'type' => 'expense', 'description' => 'General running costs of the cooperative'],
@@ -45,15 +47,18 @@ class ChartOfAccountsSeeder extends Seeder
             ['code' => '5300', 'name' => 'Cost of Goods Sold', 'type' => 'expense', 'description' => 'Direct costs attributable to the production of goods sold'],
             ['code' => '5400', 'name' => 'Provision for Bad Debts', 'type' => 'expense', 'description' => 'Expense recognizing uncollectible loans'],
             ['code' => '5500', 'name' => 'Software & Hosting', 'type' => 'expense', 'description' => 'IT and infrastructure costs'],
+            ['code' => '5600', 'name' => 'Inventory Shrinkage', 'type' => 'expense', 'description' => 'Losses from damaged, expired, or missing stock'],
         ];
 
         foreach ($accounts as $account) {
-            Account::firstOrCreate(
+            Account::updateOrCreate(
                 ['code' => $account['code']],
                 [
                     'name' => $account['name'],
                     'type' => $account['type'],
                     'description' => $account['description'],
+                    'normal_balance' => in_array($account['type'], ['liability', 'equity', 'revenue'], true) ? 'credit' : 'debit',
+                    'is_postable' => true,
                     'is_active' => true,
                 ]
             );

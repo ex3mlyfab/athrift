@@ -7,15 +7,18 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { attempt as portalLoginAttempt } from '@/routes/portal/login';
 import { request } from '@/routes/password';
+import { attempt as portalLoginAttempt } from '@/routes/portal/login';
 
 type Props = {
     status?: string;
     canResetPassword?: boolean;
 };
 
-export default function PortalLogin({ status, canResetPassword = false }: Props) {
+export default function PortalLogin({
+    status,
+    canResetPassword = false,
+}: Props) {
     return (
         <>
             <Head title="Member Login" />

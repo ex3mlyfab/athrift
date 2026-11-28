@@ -3,10 +3,12 @@
 use App\Models\Account;
 use App\Models\Loan;
 use App\Models\LoanProduct;
+use App\Models\Product;
 use App\Models\Role;
 use App\Models\SavingsPlan;
 use App\Models\User;
 use App\Models\UserSavingsAccount;
+use Database\Seeders\AccountMappingSeeder;
 use Database\Seeders\ChartOfAccountsSeeder;
 use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -104,6 +106,9 @@ it('allows member to apply for loan within 200% savings limit', function () {
         'loan_product_id' => $product->id,
         'principal_amount' => 80000, // Valid
         'tenure_months' => 6,
+        'payout_bank_name' => 'GTBank',
+        'payout_account_name' => 'Test Member',
+        'payout_account_number' => '0123456789',
     ]);
 
     $response->assertSessionHasNoErrors();
@@ -111,6 +116,7 @@ it('allows member to apply for loan within 200% savings limit', function () {
         'user_id' => $this->member->id,
         'principal_amount' => 80000,
         'status' => 'pending',
+        'interest_upfront' => true,
     ]);
 });
 
@@ -131,8 +137,8 @@ it('handles full loan disbursement and generates repayment schedule', function (
         'status' => 'approved',
     ]);
 
-    // Seed accounting chart of accounts so Ledger logs correctly
-    $this->seed(ChartOfAccountsSeeder::class);
+    // Seed the accounting chart and purpose mappings so the ledger can post
+    $this->seed([ChartOfAccountsSeeder::class, AccountMappingSeeder::class]);
 
     $this->withoutExceptionHandling();
     $response = $this->actingAs($this->admin, 'admin')->post("/admin/loans/{$loan->id}/disburse");
@@ -166,4 +172,56 @@ it('handles full loan disbursement and generates repayment schedule', function (
         'type' => 'credit',
         'amount' => 12000,
     ]);
+});
+
+it('refuses to approve a sale-linked loan from the loan queue', function () {
+    $product = LoanProduct::factory()->create(['type' => 'itemized']);
+    $loan = Loan::factory()->create([
+        'user_id' => $this->member->id,
+        'loan_product_id' => $product->id,
+        'loan_type' => 'itemized',
+        'principal_amount' => 4000,
+        'tenure_months' => 6,
+        'balance' => 4000,
+        'status' => 'pending',
+    ]);
+    $loan->items()->create([
+        'product_id' => Product::factory()->create()->id,
+        'quantity' => 2,
+        'unit_price' => 2000,
+        'total_price' => 4000,
+    ]);
+
+    $this->actingAs($this->admin, 'admin')
+        ->post("/admin/loans/{$loan->id}/approve")
+        ->assertSessionHasErrors('error');
+
+    expect($loan->fresh()->status)->toBe('pending');
+});
+
+it('refuses to disburse a sale-linked loan as cash', function () {
+    $product = LoanProduct::factory()->create(['type' => 'itemized']);
+    $loan = Loan::factory()->create([
+        'user_id' => $this->member->id,
+        'loan_product_id' => $product->id,
+        'loan_type' => 'itemized',
+        'principal_amount' => 4000,
+        'tenure_months' => 6,
+        'balance' => 4000,
+        'status' => 'approved',
+    ]);
+    $loan->items()->create([
+        'product_id' => Product::factory()->create()->id,
+        'quantity' => 2,
+        'unit_price' => 2000,
+        'total_price' => 4000,
+    ]);
+
+    $this->seed([ChartOfAccountsSeeder::class, AccountMappingSeeder::class]);
+
+    $this->actingAs($this->admin, 'admin')
+        ->post("/admin/loans/{$loan->id}/disburse")
+        ->assertSessionHasErrors('error');
+
+    expect($loan->fresh()->status)->toBe('approved');
 });

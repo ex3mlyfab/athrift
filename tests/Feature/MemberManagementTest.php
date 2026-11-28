@@ -15,7 +15,7 @@ beforeEach(function () {
 });
 
 it('allows member to submit kyc details', function () {
-    Storage::fake('public');
+    Storage::fake('kyc');
 
     $response = $this->actingAs($this->member)->post('/portal/kyc', [
         'date_of_birth' => '1990-01-01',
@@ -26,6 +26,16 @@ it('allows member to submit kyc details', function () {
         'identification_document' => UploadedFile::fake()->image('id.jpg'),
         'next_of_kin_name' => 'John Doe',
         'next_of_kin_phone' => '08012345678',
+        'department' => 'Finance',
+        'position' => 'Officer',
+        'cadre' => 'Officer',
+        'level' => 'Level 8',
+        'grade' => 'Grade I',
+        'guarantors' => [
+            ['name' => 'Guarantor One', 'department' => 'Finance', 'position' => 'Officer', 'telephone' => '08011111111'],
+            ['name' => 'Guarantor Two', 'department' => 'Finance', 'position' => 'Officer', 'telephone' => '08022222222'],
+            ['name' => 'Guarantor Three', 'department' => 'Finance', 'position' => 'Officer', 'telephone' => '08033333333'],
+        ],
     ]);
 
     $response->assertRedirect(route('portal.dashboard'));
@@ -34,6 +44,7 @@ it('allows member to submit kyc details', function () {
     expect($profile)->not->toBeNull();
     expect($profile->kyc_status)->toBe('submitted');
     expect($profile->identification_document_path)->not->toBeNull();
+    Storage::disk('kyc')->assertExists($profile->identification_document_path);
 });
 
 it('allows admin to verify kyc', function () {

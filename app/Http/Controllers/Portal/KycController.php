@@ -3,23 +3,26 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
+use App\Models\MemberProfile;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class KycController extends Controller
 {
-    public function edit(Request $request)
+    public function edit(Request $request): Response
     {
         $user = $request->user();
         $user->load(['profile.guarantors']);
 
         return Inertia::render('portal/kyc/edit', [
-            'profile' => $user->profile,
+            'profile' => $this->withoutDocumentPaths($user->profile),
         ]);
     }
 
-    public function update(Request $request)
+    public function update(Request $request): RedirectResponse
     {
         $user = $request->user();
 
@@ -48,19 +51,21 @@ class KycController extends Controller
         $profile = $user->profile()->firstOrCreate(['user_id' => $user->id]);
 
         if ($request->hasFile('identification_document')) {
-            if ($profile->identification_document_path) {
-                Storage::disk('public')->delete($profile->identification_document_path);
+            $path = $request->file('identification_document')->store('kyc-documents', 'kyc');
+
+            if ($path !== false) {
+                $this->forgetDocument($profile->identification_document_path);
+                $profile->identification_document_path = $path;
             }
-            $path = $request->file('identification_document')->store('kyc-documents', 'public');
-            $profile->identification_document_path = $path;
         }
 
         if ($request->hasFile('guarantors_document')) {
-            if ($profile->guarantors_document_path) {
-                Storage::disk('public')->delete($profile->guarantors_document_path);
+            $path = $request->file('guarantors_document')->store('kyc-guarantors', 'kyc');
+
+            if ($path !== false) {
+                $this->forgetDocument($profile->guarantors_document_path);
+                $profile->guarantors_document_path = $path;
             }
-            $path = $request->file('guarantors_document')->store('kyc-guarantors', 'public');
-            $profile->guarantors_document_path = $path;
         }
 
         $profile->fill([
@@ -89,14 +94,39 @@ class KycController extends Controller
         return redirect()->route('portal.dashboard')->with('success', 'KYC submitted successfully. Awaiting verification.');
     }
 
-    public function printGuarantors(Request $request)
+    public function printGuarantors(Request $request): Response
     {
         $user = $request->user();
         $user->load(['profile.guarantors']);
 
         return Inertia::render('portal/kyc/print-guarantors', [
             'user' => $user,
-            'profile' => $user->profile,
+            'profile' => $this->withoutDocumentPaths($user->profile),
         ]);
+    }
+
+    private function withoutDocumentPaths(?MemberProfile $profile): ?MemberProfile
+    {
+        return $profile?->makeHidden([
+            'identification_document_path',
+            'guarantors_document_path',
+        ]);
+    }
+
+    /**
+     * Delete a superseded upload from the private disk (and the legacy public
+     * disk, in case the one-time privatisation command has not run yet).
+     */
+    private function forgetDocument(?string $path): void
+    {
+        if (! $path) {
+            return;
+        }
+
+        foreach (['kyc', 'public'] as $disk) {
+            if (Storage::disk($disk)->exists($path)) {
+                Storage::disk($disk)->delete($path);
+            }
+        }
     }
 }

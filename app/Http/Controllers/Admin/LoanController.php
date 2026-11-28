@@ -7,15 +7,24 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Loan;
 use App\Models\LoanProduct;
+use App\Models\LoanRepayment;
 use App\Models\User;
 use App\Notifications\LoanApprovedNotification;
 use App\Services\LoanDisbursementService;
+use App\Services\LoanInterestRateResolver;
+use App\Services\LoanRepaymentService;
+use App\Services\LoanServicingService;
+use DomainException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class LoanController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $products = LoanProduct::all();
 
@@ -61,7 +70,7 @@ class LoanController extends Controller
         ]);
     }
 
-    public function import(Request $request)
+    public function import(Request $request, LoanInterestRateResolver $rateResolver): RedirectResponse
     {
         $request->validate([
             'file' => 'required|file|mimes:csv,txt|max:10240',
@@ -70,14 +79,21 @@ class LoanController extends Controller
         $file = $request->file('file');
 
         $handle = fopen($file->getPathname(), 'r');
+
+        if ($handle === false) {
+            return back()->with('error', 'The uploaded file could not be opened.');
+        }
+
         $header = fgetcsv($handle, 1000, ',');
 
         if (! $header) {
+            fclose($handle);
+
             return back()->with('error', 'Invalid CSV file format.');
         }
 
-        $header = array_map('strtolower', $header);
-        $header = array_map('trim', $header);
+        $header = array_map(fn (?string $value): string => strtolower((string) $value), $header);
+        $header = array_map(trim(...), $header);
 
         $emailIndex = array_search('email', $header);
         $productIndex = array_search('product', $header);
@@ -109,7 +125,8 @@ class LoanController extends Controller
                 continue;
             }
 
-            $interestRate = $product->interest_rate;
+            $rate = $rateResolver->resolve($user, $product);
+            $interestRate = (float) $rate['rate'];
             $totalInterest = $amount * ($interestRate / 100) * $tenure;
             $totalPayable = $amount + $totalInterest;
 
@@ -119,6 +136,7 @@ class LoanController extends Controller
                 'loan_type' => 'cash',
                 'principal_amount' => $amount,
                 'interest_rate' => $interestRate,
+                'interest_rate_category' => $rate['category'],
                 'tenure_months' => $tenure,
                 'total_interest' => $totalInterest,
                 'total_payable' => $totalPayable,
@@ -137,12 +155,13 @@ class LoanController extends Controller
         return back()->with('success', "Successfully imported {$imported} active loans.");
     }
 
-    public function storeProduct(Request $request)
+    public function storeProduct(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'type' => ['required', 'string', 'in:cash,itemized'],
             'interest_rate' => ['required', 'numeric', 'min:0'],
+            'processing_fee' => ['nullable', 'numeric', 'min:0'],
             'max_tenure_months' => ['required', 'integer', 'min:1'],
             'max_amount' => ['nullable', 'numeric', 'min:0'],
         ]);
@@ -152,24 +171,45 @@ class LoanController extends Controller
         return back()->with('success', 'Loan product created successfully.');
     }
 
-    public function approve(Request $request, Loan $loan)
+    public function approve(Request $request, Loan $loan, LoanDisbursementService $disbursements): RedirectResponse
     {
-        if ($loan->status !== 'pending') {
-            return back()->withErrors(['error' => 'Only pending loans can be approved.']);
+        /** @var User $admin */
+        $admin = auth('admin')->user();
+
+        try {
+            $message = DB::transaction(function () use ($loan, $admin, $disbursements): string {
+                $locked = Loan::query()->whereKey($loan->id)->lockForUpdate()->firstOrFail();
+
+                if ($locked->status !== 'pending') {
+                    throw new DomainException('Only pending loans can be approved.');
+                }
+
+                if ($locked->items()->exists()) {
+                    throw new DomainException('This loan is tied to an order; approve it from the order screen.');
+                }
+
+                $locked->update([
+                    'status' => 'approved',
+                    'approved_at' => now(),
+                    'approved_by_id' => $admin->id,
+                ]);
+
+                $disbursement = $disbursements->prepareForApproval($locked, $admin);
+
+                return $disbursement === null
+                    ? 'Loan approved successfully. Ready for disbursement.'
+                    : 'Loan approved. A bank disbursement of ₦'.number_format((float) $disbursement->net_amount, 2).' is prepared.';
+            });
+        } catch (DomainException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
         }
 
-        $loan->update([
-            'status' => 'approved',
-            'approved_at' => now(),
-            'approved_by_id' => $request->user()->id,
-        ]);
+        $loan->refresh()->user->notify(new LoanApprovedNotification($loan));
 
-        $loan->user->notify(new LoanApprovedNotification($loan));
-
-        return back()->with('success', 'Loan approved successfully. Ready for disbursement.');
+        return back()->with('success', $message);
     }
 
-    public function reject(Loan $loan)
+    public function reject(Loan $loan): RedirectResponse
     {
         if ($loan->status !== 'pending') {
             return back()->withErrors(['error' => 'Only pending loans can be rejected.']);
@@ -180,14 +220,107 @@ class LoanController extends Controller
         return back()->with('success', 'Loan rejected.');
     }
 
-    public function disburse(Request $request, Loan $loan, LoanDisbursementService $service)
+    public function disburse(Request $request, Loan $loan, LoanDisbursementService $service): RedirectResponse
     {
+        /** @var User $actor */
+        $actor = auth('admin')->user();
+
         try {
-            $service->disburse($loan, $request->user());
+            $service->disburse($loan, $actor);
 
             return back()->with('success', 'Loan disbursed successfully.');
         } catch (\Exception $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * Record a confirmed repayment. This is the only path that may mark a
+     * repayment paid; the member portal merely records an intent.
+     */
+    public function recordRepayment(Request $request, LoanRepayment $repayment, LoanRepaymentService $service): RedirectResponse
+    {
+        $validated = $request->validate([
+            'payment_method' => ['required', 'string', 'in:bank_transfer,cash,savings,tscc'],
+        ]);
+
+        /** @var User $actor */
+        $actor = auth('admin')->user();
+
+        try {
+            $service->repay($repayment, $actor, $validated['payment_method']);
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Repayment recorded and posted to the ledger.');
+    }
+
+    public function chargePenalty(Request $request, Loan $loan, LoanServicingService $service): RedirectResponse
+    {
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'collected' => ['nullable', 'boolean'],
+            'idempotency_key' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        /** @var User $actor */
+        $actor = auth('admin')->user();
+
+        try {
+            $service->chargePenalty(
+                $loan,
+                (float) $validated['amount'],
+                $validated['idempotency_key'] ?? (string) Str::ulid(),
+                $actor,
+                (bool) ($validated['collected'] ?? false),
+            );
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Penalty charged and posted to the ledger.');
+    }
+
+    public function writeOff(Request $request, Loan $loan, LoanServicingService $service): RedirectResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        /** @var User $actor */
+        $actor = auth('admin')->user();
+
+        try {
+            $service->writeOff($loan, $validated['reason'], $actor);
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Loan written off and posted to the ledger.');
+    }
+
+    public function recordRecovery(Request $request, Loan $loan, LoanServicingService $service): RedirectResponse
+    {
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'idempotency_key' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        /** @var User $actor */
+        $actor = auth('admin')->user();
+
+        try {
+            $service->recordRecovery(
+                $loan,
+                (float) $validated['amount'],
+                $validated['idempotency_key'] ?? (string) Str::ulid(),
+                $actor,
+            );
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Recovery recorded and posted to the ledger.');
     }
 }

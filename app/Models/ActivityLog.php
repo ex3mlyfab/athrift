@@ -25,9 +25,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $action Dot-notation: 'member.created', 'loan.approved'
  * @property string|null $subject_type Morph class name
  * @property string|null $subject_id ULID of the affected entity
- * @property array|null $old_values State before change
- * @property array|null $new_values State after change
- * @property array|null $metadata {ip, user_agent, request_id, url}
+ * @property array<string, mixed>|null $old_values State before change
+ * @property array<string, mixed>|null $new_values State after change
+ * @property array<string, mixed>|null $metadata {ip, user_agent, request_id, url}
  * @property Carbon $occurred_at Business timestamp
  */
 class ActivityLog extends Model
@@ -94,6 +94,9 @@ class ActivityLog extends Model
     // Relationships
     // -----------------------------------------------------------------------
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function actor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'actor_id');

@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Auth\AdminLoginRequest;
+use App\Services\LoginAuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -38,12 +39,14 @@ final class AdminLoginController extends Controller
     /**
      * Attempt to authenticate the admin.
      */
-    public function store(AdminLoginRequest $request): RedirectResponse
+    public function store(AdminLoginRequest $request, LoginAuditLogger $audit): RedirectResponse
     {
         $credentials = $request->only('email', 'password');
         $remember = $request->boolean('remember');
 
         if (! Auth::guard('admin')->attempt($credentials, $remember)) {
+            $audit->failed($request, 'admin', (string) $credentials['email']);
+
             return back()->withErrors([
                 'email' => 'These credentials do not match our records.',
             ])->onlyInput('email');
@@ -54,6 +57,8 @@ final class AdminLoginController extends Controller
         // Double-check: even if credentials matched, enforce admin type + active status.
         if (! $user?->isAdmin() || ! $user->isActive()) {
             Auth::guard('admin')->logout();
+
+            $audit->failed($request, 'admin', (string) $credentials['email'], 'not_an_active_admin');
 
             return back()->withErrors([
                 'email' => 'Access denied. Admin accounts only.',

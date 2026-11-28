@@ -10,7 +10,9 @@ function walkDir(dir, callback) {
 }
 
 function processFile(filePath) {
-    if (!filePath.endsWith('.tsx')) return;
+    if (!filePath.endsWith('.tsx')) {
+return;
+}
     
     let content = fs.readFileSync(filePath, 'utf8');
     

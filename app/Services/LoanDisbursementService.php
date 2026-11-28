@@ -4,88 +4,203 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Models\Account;
-use App\Models\JournalEntry;
+use App\Accounting\JournalLine;
+use App\Accounting\JournalPayload;
+use App\Accounting\LedgerService;
 use App\Models\Loan;
+use App\Models\LoanDisbursement;
 use App\Models\User;
-use App\Notifications\LoanDisbursedNotification;
-use Athrift\Accounting\Application\Services\AccountingService;
-use Carbon\Carbon;
+use Athrift\Shared\Domain\Money;
+use DomainException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class LoanDisbursementService
 {
     public function __construct(
-        private readonly AccountingService $accountingService
+        private readonly LedgerService $ledger,
+        private readonly LoanIssuanceService $issuance,
     ) {}
 
     /**
-     * Disburse an approved loan.
+     * Snapshot the bank payout for an approved cash loan. Idempotent: one
+     * prepared record per loan.
+     */
+    public function prepareForApproval(Loan $loan, User $preparedBy): ?LoanDisbursement
+    {
+        if (! $loan->isUpfrontCash()) {
+            return null;
+        }
+
+        $loan->loadMissing('product');
+
+        $gross = Money::ofNaira((float) $loan->principal_amount);
+        $flatInterest = Money::ofNaira((float) $loan->total_interest);
+        $processingFee = Money::ofNaira((float) ($loan->product->processing_fee ?? 0));
+        $net = $gross->amountInKobo - $flatInterest->amountInKobo - $processingFee->amountInKobo;
+
+        if ($net <= 0) {
+            throw new DomainException('The net disbursement amount must be greater than zero.');
+        }
+
+        return LoanDisbursement::firstOrCreate(
+            ['loan_id' => $loan->id],
+            [
+                'reference' => 'LD-'.Str::ulid(),
+                'status' => LoanDisbursement::STATUS_PREPARED,
+                'gross_amount' => $gross->toDecimal(),
+                'flat_interest' => $flatInterest->toDecimal(),
+                'processing_fee' => $processingFee->toDecimal(),
+                'net_amount' => Money::ofKobo($net)->toDecimal(),
+                'bank_name' => $loan->payout_bank_name,
+                'account_name' => $loan->payout_account_name,
+                'account_number' => $loan->payout_account_number,
+                'prepared_by_id' => $preparedBy->id,
+                'prepared_at' => now(),
+            ],
+        );
+    }
+
+    /**
+     * Disburse an approved cash loan.
      */
     public function disburse(Loan $loan, User $disbursedBy): void
     {
-        if ($loan->status !== 'approved') {
-            throw new \Exception('Only approved loans can be disbursed.');
-        }
+        DB::transaction(function () use ($loan, $disbursedBy): void {
+            $locked = Loan::query()->whereKey($loan->id)->lockForUpdate()->firstOrFail();
 
-        DB::transaction(function () use ($loan) {
-            $loan->update([
-                'status' => 'active',
-                'disbursed_at' => now(),
-            ]);
+            if ($locked->status !== 'approved') {
+                throw new DomainException('Only approved loans can be disbursed.');
+            }
 
-            $loan->user->notify(new LoanDisbursedNotification($loan));
+            if ($locked->items()->exists()) {
+                throw new DomainException('Sale-linked loans are settled through the order screen, not a bank disbursement.');
+            }
 
-            // Generate Repayment Schedule
-            $this->generateRepaymentSchedule($loan);
+            $locked->loadMissing(['product', 'user']);
 
-            // Generate Accounting Journal Entry
-            $journal = JournalEntry::create([
-                'reference' => 'LOAN-DISB-'.$loan->id,
-                'description' => 'Loan Disbursement for '.$loan->user->name,
-                'transaction_date' => now()->toDateString(),
-                'status' => 'draft',
-            ]);
-            $journal->lines()->create([
-                'account_id' => Account::where('code', '1300')->firstOrFail()->id, // Debit Loans Receivable
-                'type' => 'debit',
-                'amount' => $loan->principal_amount,
-                'currency' => 'NGN',
-                'recorded_at' => now(),
-            ]);
+            $this->issuance->activate($locked, $disbursedBy);
 
-            $creditAccountCode = $loan->loan_type === 'itemized' ? '4300' : '1000'; // Sales Revenue vs Cash in Bank
+            $gross = Money::ofNaira((float) $locked->principal_amount);
 
-            $journal->lines()->create([
-                'account_id' => Account::where('code', $creditAccountCode)->firstOrFail()->id,
-                'type' => 'credit',
-                'amount' => $loan->principal_amount,
-                'currency' => 'NGN',
-                'recorded_at' => now(),
-            ]);
-            $this->accountingService->postJournal($journal);
+            if ($locked->isUpfrontCash()) {
+                $interest = Money::ofNaira((float) $locked->total_interest);
+                $net = Money::ofKobo($gross->amountInKobo - $interest->amountInKobo);
+
+                $this->ledger->post(new JournalPayload(
+                    date: now(),
+                    memo: 'Loan disbursement for '.$locked->user->name,
+                    lines: [
+                        JournalLine::debit('loan.receivable', $gross->toDecimal(), $locked->user_id, 'Loan principal'),
+                        JournalLine::credit('cash.bank', $net->toDecimal(), $locked->user_id, 'Net cash disbursement'),
+                        JournalLine::credit('revenue.loan_interest', $interest->toDecimal(), $locked->user_id, 'Flat interest deducted upfront'),
+                    ],
+                    idempotencyKey: 'loan.disbursement:'.$locked->id,
+                    source: $locked,
+                    actorId: $disbursedBy->id,
+                ));
+            } else {
+                $creditPurpose = $locked->loan_type === 'itemized' ? 'revenue.sales' : 'cash.bank';
+
+                $this->ledger->post(new JournalPayload(
+                    date: now(),
+                    memo: 'Loan disbursement for '.$locked->user->name,
+                    lines: [
+                        JournalLine::debit('loan.receivable', $gross->toDecimal(), $locked->user_id, 'Loan principal'),
+                        JournalLine::credit($creditPurpose, $gross->toDecimal(), $locked->user_id, 'Loan disbursement'),
+                    ],
+                    idempotencyKey: 'loan.disbursement:'.$locked->id,
+                    source: $locked,
+                    actorId: $disbursedBy->id,
+                ));
+            }
+
+            $this->collectProcessingFee($locked, $disbursedBy);
+            $this->completeDisbursement($locked, $disbursedBy);
         });
     }
 
-    private function generateRepaymentSchedule(Loan $loan): void
+    /**
+     * Mark the prepared payout completed, or record one for legacy cash loans.
+     */
+    private function completeDisbursement(Loan $loan, User $actor): void
     {
-        $tenure = $loan->tenure_months;
-        $monthlyPrincipal = $loan->principal_amount / $tenure;
-        $monthlyInterest = $loan->total_interest / $tenure;
-        $monthlyTotal = $monthlyPrincipal + $monthlyInterest;
+        $disbursement = $loan->disbursement()->first();
 
-        $startDate = Carbon::parse($loan->disbursed_at ?? now());
+        if ($disbursement === null) {
+            if ($loan->isUpfrontCash()) {
+                throw new DomainException('The prepared bank disbursement is missing for this loan.');
+            }
 
-        for ($i = 1; $i <= $tenure; $i++) {
-            $dueDate = $startDate->copy()->addMonthsNoOverflow($i);
+            if ($loan->loan_type !== 'cash') {
+                return;
+            }
 
-            $loan->repayments()->create([
-                'amount' => $monthlyTotal,
-                'principal_portion' => $monthlyPrincipal,
-                'interest_portion' => $monthlyInterest,
-                'due_date' => $dueDate,
-                'status' => 'pending',
+            $gross = Money::ofNaira((float) $loan->principal_amount);
+            $fee = Money::ofNaira((float) ($loan->product->processing_fee ?? 0));
+            $netKobo = max(0, $gross->amountInKobo - $fee->amountInKobo);
+
+            LoanDisbursement::create([
+                'loan_id' => $loan->id,
+                'reference' => 'LD-'.Str::ulid(),
+                'status' => LoanDisbursement::STATUS_COMPLETED,
+                'gross_amount' => $gross->toDecimal(),
+                'flat_interest' => Money::zero()->toDecimal(),
+                'processing_fee' => $fee->toDecimal(),
+                'net_amount' => Money::ofKobo($netKobo)->toDecimal(),
+                'bank_name' => $loan->payout_bank_name,
+                'account_name' => $loan->payout_account_name,
+                'account_number' => $loan->payout_account_number,
+                'prepared_by_id' => $loan->approved_by_id,
+                'prepared_at' => $loan->approved_at,
+                'completed_by_id' => $actor->id,
+                'completed_at' => now(),
             ]);
+
+            return;
         }
+
+        if ($disbursement->status === LoanDisbursement::STATUS_COMPLETED) {
+            return;
+        }
+
+        $disbursement->update([
+            'status' => LoanDisbursement::STATUS_COMPLETED,
+            'completed_by_id' => $actor->id,
+            'completed_at' => now(),
+        ]);
+    }
+
+    /**
+     * Recognise a product processing fee. Cash loans are netted from the
+     * disbursement; itemized loans carry the fee as a member receivable.
+     */
+    private function collectProcessingFee(Loan $loan, User $actor): void
+    {
+        $fee = (float) $loan->product->processing_fee;
+
+        if ($fee <= 0) {
+            return;
+        }
+
+        $money = Money::ofNaira($fee)->toDecimal();
+        $collected = $loan->loan_type !== 'itemized';
+
+        $this->ledger->post(new JournalPayload(
+            date: now(),
+            memo: 'Loan processing fee for '.$loan->user->name,
+            lines: [
+                JournalLine::debit(
+                    $collected ? 'cash.bank' : 'receivable.members',
+                    $money,
+                    $collected ? null : $loan->user_id,
+                    'Loan processing fee',
+                ),
+                JournalLine::credit('revenue.fees', $money, null, 'Loan processing fee'),
+            ],
+            idempotencyKey: 'loan.processing_fee:'.$loan->id,
+            source: $loan,
+            actorId: $actor->id,
+        ));
     }
 }

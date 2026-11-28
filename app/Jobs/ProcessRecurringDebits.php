@@ -3,10 +3,9 @@
 namespace App\Jobs;
 
 use App\Models\RecurringDebit;
-use App\Models\SavingsContribution;
+use App\Services\SavingsService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Str;
 
 class ProcessRecurringDebits implements ShouldQueue
 {
@@ -19,6 +18,8 @@ class ProcessRecurringDebits implements ShouldQueue
 
     public function handle(): void
     {
+        $savings = app(SavingsService::class);
+
         $debits = RecurringDebit::with('userSavingsAccount')
             ->where('status', 'active')
             ->whereDate('next_run_date', '<=', today())
@@ -31,16 +32,15 @@ class ProcessRecurringDebits implements ShouldQueue
                 continue;
             }
 
-            // Simulate wallet deduction / direct deposit
-            SavingsContribution::create([
-                'user_savings_account_id' => $account->id,
-                'amount' => $debit->amount,
-                'type' => 'deposit',
-                'status' => 'completed',
-                'reference' => 'REC-'.strtoupper(Str::random(8)),
-            ]);
+            $runDate = $debit->next_run_date->toDateString();
 
-            $account->increment('balance', $debit->amount);
+            $savings->deposit(
+                $account,
+                (float) $debit->amount,
+                'recurring:'.$debit->id.':'.$runDate,
+                null,
+                'recurring_debit',
+            );
 
             // Calculate next run date
             $nextDate = match ($debit->frequency) {

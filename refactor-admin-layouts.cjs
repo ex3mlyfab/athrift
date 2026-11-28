@@ -10,12 +10,16 @@ function walkDir(dir, callback) {
 }
 
 function processFile(filePath) {
-    if (!filePath.endsWith('.tsx')) return;
+    if (!filePath.endsWith('.tsx')) {
+return;
+}
     
     let content = fs.readFileSync(filePath, 'utf8');
     
     // Check if it imports AdminLayout
-    if (!content.includes('AdminLayout')) return;
+    if (!content.includes('AdminLayout')) {
+return;
+}
 
     let modified = false;
 
@@ -30,6 +34,7 @@ function processFile(filePath) {
 
     if (!componentName) {
         console.log(`Could not find component name in ${filePath}`);
+
         return;
     }
 
@@ -41,6 +46,7 @@ function processFile(filePath) {
     if (layoutMatch) {
         const props = layoutMatch[1];
         const titleMatch = props.match(/title=(?:"([^"]+)"|\{([^}]+)\})/);
+
         if (titleMatch) {
             title = titleMatch[1] ? `"${titleMatch[1]}"` : `{${titleMatch[2]}}`;
         }
@@ -49,6 +55,7 @@ function processFile(filePath) {
         
         // Find the last </AdminLayout> and replace with </>
         const lastIndex = content.lastIndexOf('</AdminLayout>');
+
         if (lastIndex !== -1) {
             content = content.substring(0, lastIndex) + '</>' + content.substring(lastIndex + 14);
             modified = true;

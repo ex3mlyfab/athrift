@@ -5,23 +5,36 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Loan;
 use App\Models\LoanProduct;
 use App\Models\LoanRepayment;
 use App\Models\Product;
-use App\Services\LoanRepaymentService;
+use App\Services\LoanInterestRateResolver;
 use App\Services\LoanScoringService;
+use Athrift\Shared\Domain\Money;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class LoanController extends Controller
 {
-    public function index(Request $request, LoanScoringService $scoring)
+    public function index(Request $request, LoanScoringService $scoring, LoanInterestRateResolver $rateResolver): Response
     {
         $user = $request->user();
 
-        $products = LoanProduct::where('is_active', true)->get();
+        $products = LoanProduct::where('is_active', true)->get()
+            ->map(function (LoanProduct $product) use ($user, $rateResolver): array {
+                $rate = $rateResolver->resolve($user, $product);
+
+                return array_merge($product->toArray(), [
+                    'effective_interest_rate' => $rate['rate'],
+                    'interest_rate_category' => $rate['category'],
+                ]);
+            })
+            ->all();
         $catalogProducts = Product::where('is_active', true)->get();
 
         $loans = Loan::with('product')
@@ -44,7 +57,7 @@ class LoanController extends Controller
         ]);
     }
 
-    public function store(Request $request, LoanScoringService $scoring)
+    public function store(Request $request, LoanScoringService $scoring, LoanInterestRateResolver $rateResolver): RedirectResponse
     {
         $user = $request->user();
 
@@ -63,35 +76,57 @@ class LoanController extends Controller
             'items' => ['nullable', 'array'],
             'items.*.product_id' => ['required_with:items', 'exists:products,id'],
             'items.*.quantity' => ['required_with:items', 'integer', 'min:1'],
+            'payout_bank_name' => ['nullable', 'string', 'max:100'],
+            'payout_account_name' => ['nullable', 'string', 'max:120'],
+            'payout_account_number' => ['nullable', 'digits:10'],
         ]);
 
-        $product = LoanProduct::findOrFail($validated['loan_product_id']);
+        $product = LoanProduct::findOrFail((string) $validated['loan_product_id']);
+        $isCash = $product->type !== 'itemized';
 
-        $principalAmount = 0;
+        if ($isCash) {
+            $request->validate([
+                'payout_bank_name' => ['required', 'string', 'max:100'],
+                'payout_account_name' => ['required', 'string', 'max:120'],
+                'payout_account_number' => ['required', 'digits:10'],
+            ]);
+        }
+
         $loanItems = [];
 
-        if ($product->type === 'itemized') {
-            if (empty($validated['items'])) {
+        /** @var array<int, array{product_id: string, quantity: int}> $items */
+        $items = $validated['items'] ?? [];
+
+        if ($isCash) {
+            if (empty($validated['principal_amount'])) {
+                return back()->withErrors(['error' => 'Principal amount is required for a cash loan.']);
+            }
+
+            $principal = Money::ofNaira((string) $validated['principal_amount']);
+        } else {
+            if ($items === []) {
                 return back()->withErrors(['error' => 'Items are required for an itemized loan.']);
             }
-            foreach ($validated['items'] as $item) {
+
+            $principalKobo = 0;
+
+            foreach ($items as $item) {
                 $catalogProduct = Product::findOrFail($item['product_id']);
-                $totalPrice = $catalogProduct->price * $item['quantity'];
-                $principalAmount += $totalPrice;
+                $totalPrice = Money::ofNaira(round((float) $catalogProduct->price * $item['quantity'], 2));
+                $principalKobo += $totalPrice->amountInKobo;
 
                 $loanItems[] = [
                     'product_id' => $catalogProduct->id,
                     'quantity' => $item['quantity'],
                     'unit_price' => $catalogProduct->price,
-                    'total_price' => $totalPrice,
+                    'total_price' => $totalPrice->toDecimal(),
                 ];
             }
-        } else {
-            if (empty($validated['principal_amount'])) {
-                return back()->withErrors(['error' => 'Principal amount is required for a cash loan.']);
-            }
-            $principalAmount = $validated['principal_amount'];
+
+            $principal = Money::ofKobo($principalKobo);
         }
+
+        $principalAmount = (float) $principal->toDecimal();
 
         if ($principalAmount > $maxAmount) {
             return back()->withErrors(['error' => 'Total loan amount ('.number_format($principalAmount, 2).') exceeds your eligible limit of '.number_format($maxAmount, 2)]);
@@ -105,29 +140,43 @@ class LoanController extends Controller
             return back()->withErrors(['error' => 'Exceeds product maximum tenure.']);
         }
 
-        // Calculate total interest (Flat Rate)
-        // Interest = Principal * Rate * (Tenure/12) if rate is annual, or just Rate * Tenure if rate is monthly?
-        // Let's assume rate is monthly for simplicity in thrifts, or annual. Let's do Monthly Rate = interest_rate%.
-        // Total Interest = Principal * (interest_rate / 100) * tenure_months
-        $interestRate = $product->interest_rate;
-        $totalInterest = $principalAmount * ($interestRate / 100) * $validated['tenure_months'];
-        $totalPayable = $principalAmount + $totalInterest;
+        $rate = $rateResolver->resolve($user, $product);
+        $interestRate = (float) $rate['rate'];
+        $tenure = (int) $validated['tenure_months'];
 
-        DB::transaction(function () use ($user, $product, $validated, $principalAmount, $interestRate, $totalInterest, $totalPayable, $loanItems) {
+        $flatInterestKobo = (int) round($principal->amountInKobo * $interestRate * $tenure / 100);
+        $processingFeeKobo = Money::ofNaira((float) $product->processing_fee)->amountInKobo;
+
+        if ($isCash && $flatInterestKobo + $processingFeeKobo >= $principal->amountInKobo) {
+            return back()->withErrors(['error' => 'Interest and fees must be less than the principal amount.']);
+        }
+
+        $flatInterest = Money::ofKobo($flatInterestKobo);
+
+        $totalPayable = $isCash
+            ? $principal
+            : $principal->add($flatInterest);
+
+        DB::transaction(function () use ($user, $product, $validated, $principal, $isCash, $interestRate, $rate, $flatInterest, $totalPayable, $loanItems): void {
             $loan = Loan::create([
                 'user_id' => $user->id,
                 'loan_product_id' => $product->id,
                 'loan_type' => $product->type,
-                'principal_amount' => $principalAmount,
+                'principal_amount' => $principal->toDecimal(),
                 'interest_rate' => $interestRate,
+                'interest_rate_category' => $rate['category'],
+                'interest_upfront' => $isCash,
                 'tenure_months' => $validated['tenure_months'],
-                'total_interest' => $totalInterest,
-                'total_payable' => $totalPayable,
-                'balance' => $totalPayable,
+                'total_interest' => $flatInterest->toDecimal(),
+                'total_payable' => $totalPayable->toDecimal(),
+                'balance' => $totalPayable->toDecimal(),
+                'payout_bank_name' => $isCash ? $validated['payout_bank_name'] : null,
+                'payout_account_name' => $isCash ? $validated['payout_account_name'] : null,
+                'payout_account_number' => $isCash ? $validated['payout_account_number'] : null,
                 'status' => 'pending',
             ]);
 
-            if ($product->type === 'itemized' && count($loanItems) > 0) {
+            if (! $isCash) {
                 $loan->items()->createMany($loanItems);
             }
         });
@@ -135,11 +184,9 @@ class LoanController extends Controller
         return back()->with('success', 'Loan application submitted successfully.');
     }
 
-    public function show(Request $request, Loan $loan)
+    public function show(Request $request, Loan $loan): Response
     {
-        if ($loan->user_id !== $request->user()->id) {
-            abort(403);
-        }
+        abort_unless($loan->user_id === $request->user()->id, 404);
 
         $loan->load(['product', 'items.product', 'repayments' => function ($query) {
             $query->orderBy('due_date');
@@ -150,21 +197,44 @@ class LoanController extends Controller
         ]);
     }
 
-    public function pay(Request $request, LoanRepayment $repayment, LoanRepaymentService $service)
+    /**
+     * Record a member's intent to pay an installment.
+     *
+     * Members cannot mark a repayment paid: only an authorised admin may do that
+     * once the money is confirmed (admin.loans.repayments.record). This endpoint
+     * leaves the repayment and loan balance untouched.
+     */
+    public function pay(Request $request, LoanRepayment $repayment): RedirectResponse
     {
         $loan = $repayment->loan;
 
-        if ($loan->user_id !== $request->user()->id) {
-            abort(403);
+        abort_unless($loan->user_id === $request->user()->id, 404);
+
+        if ($repayment->status === 'paid') {
+            return back()->withErrors(['error' => 'This repayment has already been paid.']);
         }
 
-        try {
-            // Hardcoding 'bank_transfer' for manual portal payments for now
-            $service->repay($repayment, $request->user(), 'bank_transfer');
+        ActivityLog::create([
+            'actor_id' => $request->user()->id,
+            'actor_type' => 'member',
+            'action' => 'loan.repayment.intent',
+            'subject_type' => LoanRepayment::class,
+            'subject_id' => $repayment->id,
+            'new_values' => [
+                'loan_id' => $loan->id,
+                'amount' => (float) $repayment->amount,
+                'due_date' => $repayment->due_date->toDateString(),
+            ],
+            'metadata' => [
+                'ip' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ],
+            'occurred_at' => now(),
+        ]);
 
-            return back()->with('success', 'Repayment processed successfully.');
-        } catch (\Exception $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
-        }
+        return back()->with(
+            'success',
+            'Payment request recorded. Pay by bank transfer or salary deduction; an admin will confirm and record it once received.',
+        );
     }
 }

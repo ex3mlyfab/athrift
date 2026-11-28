@@ -2,17 +2,21 @@
 
 namespace App\Http\Controllers\Admin\Accounting;
 
+use App\Accounting\AccountMappingResolver;
 use App\Http\Controllers\Controller;
-use App\Models\Account;
 use App\Models\LedgerLine;
+use App\Services\PettyCashService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class PettyCashController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
-        $account = Account::where('code', '1100')->firstOrFail();
+        $account = app(AccountMappingResolver::class)->resolve('cash.petty');
 
         $query = LedgerLine::with(['journalEntry'])
             ->where('account_id', $account->id)
@@ -47,7 +51,9 @@ class PettyCashController extends Controller
 
         $lines = $query->get();
 
-        $currentBalance = LedgerLine::where('account_id', $account->id)->latest('recorded_at')->first()?->balance_after ?? 0;
+        /** @var LedgerLine|null $latest */
+        $latest = LedgerLine::where('account_id', $account->id)->latest('recorded_at')->first();
+        $currentBalance = $latest->balance_after ?? '0';
 
         $inflow = (clone $query)->where('type', 'debit')->sum('amount');
         $outflow = (clone $query)->where('type', 'credit')->sum('amount');
@@ -57,6 +63,49 @@ class PettyCashController extends Controller
             'currentBalance' => $currentBalance,
             'inflow' => (float) $inflow,
             'outflow' => (float) $outflow,
+            'expensePurposes' => PettyCashService::EXPENSE_PURPOSES,
         ]);
+    }
+
+    public function fund(Request $request, PettyCashService $service): RedirectResponse
+    {
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'reference' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        try {
+            $service->fund(
+                (float) $validated['amount'],
+                $validated['reference'] ?? null,
+                auth('admin')->id(),
+            );
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Petty cash funded and posted to the ledger.');
+    }
+
+    public function disburse(Request $request, PettyCashService $service): RedirectResponse
+    {
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'purpose' => ['required', 'string', Rule::in(array_keys(PettyCashService::EXPENSE_PURPOSES))],
+            'reference' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        try {
+            $service->spend(
+                (float) $validated['amount'],
+                $validated['purpose'],
+                $validated['reference'] ?? null,
+                auth('admin')->id(),
+            );
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Petty cash expense recorded and posted to the ledger.');
     }
 }

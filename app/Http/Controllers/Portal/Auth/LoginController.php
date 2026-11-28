@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Portal\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\LoginAuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,7 +27,7 @@ final class LoginController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, LoginAuditLogger $audit): RedirectResponse
     {
         $credentials = $request->validate([
             'email' => ['required', 'email'],
@@ -34,6 +35,8 @@ final class LoginController extends Controller
         ]);
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            $audit->failed($request, 'web', $credentials['email']);
+
             return back()->withErrors([
                 'email' => 'These credentials do not match our records.',
             ])->onlyInput('email');
@@ -44,8 +47,20 @@ final class LoginController extends Controller
         if ($user?->isAdmin()) {
             Auth::logout();
 
+            $audit->failed($request, 'web', $credentials['email'], 'admin_account_on_portal');
+
             return back()->withErrors([
                 'email' => 'Please use the Admin login page.',
+            ])->onlyInput('email');
+        }
+
+        if ($user?->isExited()) {
+            Auth::logout();
+
+            $audit->failed($request, 'web', $credentials['email'], 'membership_exited');
+
+            return back()->withErrors([
+                'email' => 'Your membership has ended. Please contact the cooperative for assistance.',
             ])->onlyInput('email');
         }
 

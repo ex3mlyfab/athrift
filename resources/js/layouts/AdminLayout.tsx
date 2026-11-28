@@ -1,26 +1,20 @@
+import { Link, router, usePage } from '@inertiajs/react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
-    BarChart3,
     Bell,
     ChevronDown,
-    CreditCard,
-    FileText,
     LayoutDashboard,
     LogOut,
     Settings,
     Shield,
     Users,
     X,
-    Briefcase,
-    Receipt,
     Wallet,
-    BookOpen,
     ChevronRight,
     PiggyBank,
     ShoppingCart,
 } from 'lucide-react';
-import { useState, useEffect } from 'react';
-import { Link, router, usePage } from '@inertiajs/react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState } from 'react';
 
 /**
  * Admin Layout — Precision Fiscal Design System
@@ -48,62 +42,236 @@ interface SharedProps {
     [key: string]: unknown;
 }
 
-const NAV_MENU = [
-    { label: 'Dashboard', icon: LayoutDashboard, url: '/admin/dashboard', permission: null },
+interface NavLinkItem {
+    label: string;
+    icon: typeof LayoutDashboard;
+    url: string;
+    permission: string | null;
+    submenu?: undefined;
+}
+
+interface NavSubItem {
+    label: string;
+    url: string;
+    permission: string;
+}
+
+interface NavGroupItem {
+    label: string;
+    icon: typeof LayoutDashboard;
+    submenu: NavSubItem[];
+    url?: undefined;
+    permission?: undefined;
+}
+
+type NavEntry = NavLinkItem | NavGroupItem;
+
+const NAV_MENU: NavEntry[] = [
+    {
+        label: 'Dashboard',
+        icon: LayoutDashboard,
+        url: '/admin/dashboard',
+        permission: null,
+    },
     {
         label: 'Cooperative',
         icon: Users,
         submenu: [
-            { label: 'Members', url: '/admin/members', permission: 'members.view' },
+            {
+                label: 'Members',
+                url: '/admin/members',
+                permission: 'members.view',
+            },
+            {
+                label: 'Membership Exits',
+                url: '/admin/membership-exits',
+                permission: 'members.exit.view',
+            },
+            {
+                label: 'Executives',
+                url: '/admin/executives',
+                permission: 'executives.view',
+            },
             { label: 'Loans', url: '/admin/loans', permission: 'loans.view' },
+            {
+                label: 'Loan Disbursements',
+                url: '/admin/loans/disbursements',
+                permission: 'loans.disbursements.view',
+            },
         ],
     },
     {
         label: 'Savings Core',
         icon: PiggyBank,
         submenu: [
-            { label: 'Overview', url: '/admin/savings', permission: 'savings.plans.view' },
-            { label: 'TSCA Uploads', url: '/admin/uploads/tsca', permission: 'uploads.tsca.manage' },
+            {
+                label: 'Overview',
+                url: '/admin/savings',
+                permission: 'savings.plans.view',
+            },
+            {
+                label: 'Deposit Confirmations',
+                url: '/admin/savings/contributions/pending',
+                permission: 'savings.contributions.approve',
+            },
+            {
+                label: 'TSCA Uploads',
+                url: '/admin/uploads/tsca',
+                permission: 'uploads.tsca.manage',
+            },
+            {
+                label: 'TSCC Uploads',
+                url: '/admin/uploads/tscc',
+                permission: 'uploads.tscc.manage',
+            },
         ],
     },
     {
         label: 'Commerce',
         icon: ShoppingCart,
         submenu: [
-            { label: 'Sales (POS)', url: '/admin/commerce/pos', permission: 'commerce.sales.process' },
-            { label: 'Sale History', url: '/admin/commerce/sales', permission: 'commerce.sales.view' },
-            { label: 'Inventory', url: '/admin/commerce/inventory', permission: 'commerce.inventory.manage' },
-            { label: 'Products Catalog', url: '/admin/commerce/catalog/products', permission: 'commerce.catalog.manage' },
-            { label: 'Categories', url: '/admin/commerce/catalog/categories', permission: 'commerce.catalog.manage' },
-            { label: 'Units of Measure', url: '/admin/commerce/catalog/units', permission: 'commerce.catalog.manage' },
+            {
+                label: 'Sales (POS)',
+                url: '/admin/commerce/pos',
+                permission: 'commerce.sales.process',
+            },
+            {
+                label: 'Sale History',
+                url: '/admin/commerce/sales',
+                permission: 'commerce.sales.view',
+            },
+            {
+                label: 'Orders',
+                url: '/admin/commerce/orders',
+                permission: 'commerce.orders.view',
+            },
+            {
+                label: 'Returns',
+                url: '/admin/commerce/returns',
+                permission: 'commerce.returns.manage',
+            },
+            {
+                label: 'Inventory',
+                url: '/admin/commerce/inventory',
+                permission: 'commerce.inventory.manage',
+            },
+            {
+                label: 'Trade Reports',
+                url: '/admin/commerce/reports',
+                permission: 'reports.view',
+            },
+            {
+                label: 'Products Catalog',
+                url: '/admin/commerce/catalog/products',
+                permission: 'commerce.catalog.manage',
+            },
+            {
+                label: 'Categories',
+                url: '/admin/commerce/catalog/categories',
+                permission: 'commerce.catalog.manage',
+            },
+            {
+                label: 'Units of Measure',
+                url: '/admin/commerce/catalog/units',
+                permission: 'commerce.catalog.manage',
+            },
         ],
     },
     {
         label: 'Administration',
         icon: Settings,
         submenu: [
-            { label: 'Roles & Permissions', url: '/admin/rbac/roles', permission: 'rbac.roles.manage' },
-            { label: 'Reports', url: '/admin/reports', permission: 'reports.view' },
-            { label: 'Settings', url: '/admin/settings', permission: 'settings.view' },
+            {
+                label: 'Roles & Permissions',
+                url: '/admin/rbac/roles',
+                permission: 'rbac.roles.manage',
+            },
+            {
+                label: 'Reports',
+                url: '/admin/reports',
+                permission: 'reports.view',
+            },
+            {
+                label: 'Landing Page',
+                url: '/admin/landing',
+                permission: 'settings.view',
+            },
+            {
+                label: 'Settings',
+                url: '/admin/settings',
+                permission: 'settings.view',
+            },
         ],
     },
     {
         label: 'Accounting',
         icon: Wallet,
         submenu: [
-            { label: 'Overview', url: '/admin/accounting', permission: 'accounting.dashboard' },
-            { label: 'Journals', url: '/admin/accounting/journals', permission: 'accounting.journals.view' },
-            { label: 'Petty Cash', url: '/admin/accounting/petty-cash', permission: 'accounting.petty-cash.view' },
-            { label: 'Bills', url: '/admin/accounting/bills', permission: 'accounting.bills.view' },
-            { label: 'Suppliers', url: '/admin/accounting/suppliers', permission: 'accounting.suppliers.manage' },
-            { label: 'Chart of Accounts', url: '/admin/accounting/accounts', permission: 'accounting.accounts.manage' },
-            { label: 'Payment Vouchers', url: '/admin/accounting/vouchers', permission: 'accounting.vouchers.manage' },
-            { label: 'General Ledger', url: '/admin/accounting/ledger', permission: 'accounting.ledger.view' },
+            {
+                label: 'Overview',
+                url: '/admin/accounting',
+                permission: 'accounting.dashboard',
+            },
+            {
+                label: 'Journals',
+                url: '/admin/accounting/journals',
+                permission: 'accounting.journals.view',
+            },
+            {
+                label: 'Petty Cash',
+                url: '/admin/accounting/petty-cash',
+                permission: 'accounting.petty-cash.view',
+            },
+            {
+                label: 'Bills',
+                url: '/admin/accounting/bills',
+                permission: 'accounting.bills.view',
+            },
+            {
+                label: 'Suppliers',
+                url: '/admin/accounting/suppliers',
+                permission: 'accounting.suppliers.manage',
+            },
+            {
+                label: 'Chart of Accounts',
+                url: '/admin/accounting/accounts',
+                permission: 'accounting.accounts.manage',
+            },
+            {
+                label: 'Payment Vouchers',
+                url: '/admin/accounting/vouchers',
+                permission: 'accounting.vouchers.manage',
+            },
+            {
+                label: 'General Ledger',
+                url: '/admin/accounting/ledger',
+                permission: 'accounting.ledger.view',
+            },
+            {
+                label: 'Equity',
+                url: '/admin/equity',
+                permission: 'equity.view',
+            },
+            {
+                label: 'Share Register',
+                url: '/admin/equity/shares',
+                permission: 'equity.view',
+            },
+            {
+                label: 'Dividends',
+                url: '/admin/equity/dividends',
+                permission: 'equity.view',
+            },
+            {
+                label: 'Fines',
+                url: '/admin/equity/fines',
+                permission: 'equity.view',
+            },
         ],
     },
 ];
 
-function NavItem({ item, active }: { item: any; active: boolean }) {
+function NavItem({ item, active }: { item: NavLinkItem; active: boolean }) {
     const Icon = item.icon;
 
     return (
@@ -119,36 +287,58 @@ function NavItem({ item, active }: { item: any; active: boolean }) {
     );
 }
 
-function ExpandableMenu({ menu, currentUrl, authUser }: { menu: any; currentUrl: string; authUser: any }) {
-    const visibleSubItems = menu.submenu.filter((subItem: any) =>
-        !subItem.permission ||
-        authUser.roles.includes('super_admin') ||
-        authUser.permissions.includes(subItem.permission)
+function ExpandableMenu({
+    menu,
+    currentUrl,
+    authUser,
+}: {
+    menu: NavGroupItem;
+    currentUrl: string;
+    authUser: SharedProps['auth']['user'];
+}) {
+    const visibleSubItems = menu.submenu.filter(
+        (subItem: any) =>
+            !subItem.permission ||
+            authUser.roles.includes('super_admin') ||
+            authUser.permissions.includes(subItem.permission),
     );
 
-    if (visibleSubItems.length === 0) return null;
-
-    const isActive = visibleSubItems.some((subItem: any) => currentUrl.startsWith(subItem.url));
+    const isActive = visibleSubItems.some((subItem: any) =>
+        currentUrl.startsWith(subItem.url),
+    );
     const [isOpen, setIsOpen] = useState(isActive);
+
+    if (visibleSubItems.length === 0) {
+        return null;
+    }
 
     const Icon = menu.icon;
 
     return (
-        <div className={`nav-expandable ${isOpen ? 'nav-expandable--open' : ''}`}>
+        <div
+            className={`nav-expandable ${isOpen ? 'nav-expandable--open' : ''}`}
+        >
             <button
                 type="button"
                 className={`nav-item nav-item--parent ${isActive ? 'nav-item--active-parent' : ''}`}
                 onClick={() => setIsOpen(!isOpen)}
                 aria-expanded={isOpen}
             >
-                {isActive && <span className="nav-item__bar" aria-hidden="true" />}
+                {isActive && (
+                    <span className="nav-item__bar" aria-hidden="true" />
+                )}
                 <Icon size={18} className="nav-item__icon" aria-hidden="true" />
                 <span className="nav-item__label">{menu.label}</span>
-                <ChevronRight size={14} className="nav-item__chevron" aria-hidden="true" />
+                <ChevronRight
+                    size={14}
+                    className="nav-item__chevron"
+                    aria-hidden="true"
+                />
             </button>
             <div className="nav-submenu">
                 {visibleSubItems.map((subItem: any) => {
                     const isSubActive = currentUrl.startsWith(subItem.url);
+
                     return (
                         <Link
                             key={subItem.url}
@@ -180,7 +370,11 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
             <div className="sidebar-header">
                 <div className="sidebar-logo">
                     <div className="sidebar-logo__icon">
-                        <Shield size={20} className="text-emerald-400" aria-hidden="true" />
+                        <Shield
+                            size={20}
+                            className="text-emerald-400"
+                            aria-hidden="true"
+                        />
                     </div>
                     <span className="sidebar-logo__text">Athrift</span>
                 </div>
@@ -198,13 +392,31 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
             <nav className="sidebar-nav" aria-label="Main navigation">
                 {NAV_MENU.map((menu) => {
                     if (menu.submenu) {
-                        return <ExpandableMenu key={menu.label} menu={menu} currentUrl={url} authUser={auth.user} />;
+                        return (
+                            <ExpandableMenu
+                                key={menu.label}
+                                menu={menu}
+                                currentUrl={url}
+                                authUser={auth.user}
+                            />
+                        );
                     } else {
                         // Regular item
-                        if (menu.permission && !auth.user.roles.includes('super_admin') && !auth.user.permissions.includes(menu.permission)) {
+                        if (
+                            menu.permission &&
+                            !auth.user.roles.includes('super_admin') &&
+                            !auth.user.permissions.includes(menu.permission)
+                        ) {
                             return null;
                         }
-                        return <NavItem key={menu.url} item={menu} active={url.startsWith(menu.url)} />;
+
+                        return (
+                            <NavItem
+                                key={menu.url}
+                                item={menu}
+                                active={url.startsWith(menu.url)}
+                            />
+                        );
                     }
                 })}
             </nav>
@@ -249,7 +461,9 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
             <div className="admin-sidebar-desktop">{sidebar}</div>
 
             {/* Mobile sidebar (slide-over) */}
-            <div className={`admin-sidebar-mobile ${sidebarOpen ? 'admin-sidebar-mobile--open' : ''}`}>
+            <div
+                className={`admin-sidebar-mobile ${sidebarOpen ? 'admin-sidebar-mobile--open' : ''}`}
+            >
                 {sidebar}
             </div>
 
@@ -269,7 +483,9 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                             <span className="hamburger-line" />
                             <span className="hamburger-line" />
                         </button>
-                        {title && <h1 className="admin-topbar__title">{title}</h1>}
+                        {title && (
+                            <h1 className="admin-topbar__title">{title}</h1>
+                        )}
                     </div>
                     <div className="admin-topbar__right">
                         <button
@@ -280,23 +496,30 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                             <Bell size={18} />
                         </button>
                         <div className="topbar-user">
-                            <div className="topbar-user__avatar" aria-hidden="true">
+                            <div
+                                className="topbar-user__avatar"
+                                aria-hidden="true"
+                            >
                                 {auth.user.name.charAt(0).toUpperCase()}
                             </div>
-                            <ChevronDown size={14} className="topbar-user__chevron" aria-hidden="true" />
+                            <ChevronDown
+                                size={14}
+                                className="topbar-user__chevron"
+                                aria-hidden="true"
+                            />
                         </div>
                     </div>
                 </header>
 
                 {/* Page content */}
                 <AnimatePresence mode="wait">
-                    <motion.main 
+                    <motion.main
                         key={url}
                         initial={{ opacity: 0, y: 15 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -15 }}
                         transition={{ duration: 0.3, ease: 'easeOut' }}
-                        className="admin-content" 
+                        className="admin-content"
                         id="main-content"
                     >
                         {children}

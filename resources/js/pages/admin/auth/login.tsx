@@ -15,7 +15,10 @@ type Props = {
     canResetPassword?: boolean;
 };
 
-export default function AdminLogin({ status, canResetPassword = false }: Props) {
+export default function AdminLogin({
+    status,
+    canResetPassword = false,
+}: Props) {
     return (
         <>
             <Head title="Admin Login" />

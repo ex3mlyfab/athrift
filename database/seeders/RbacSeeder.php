@@ -7,6 +7,7 @@ namespace Database\Seeders;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use Database\Seeders\Concerns\ReportsProgress;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\Hash;
  */
 final class RbacSeeder extends Seeder
 {
+    use ReportsProgress;
+
     /**
      * All platform permissions, grouped by module.
      * Format: 'module.action' => 'Human-readable label'
@@ -33,6 +36,18 @@ final class RbacSeeder extends Seeder
             'members.delete' => 'Delete Members',
             'members.impersonate' => 'Impersonate Members',
             'members.kyc.verify' => 'Verify Member KYC',
+            'members.exit.view' => 'View Membership Exits',
+            'members.exit.approve' => 'Approve Membership Exits',
+        ],
+        'executives' => [
+            'executives.view' => 'View Executives',
+            'executives.manage' => 'Manage Executives',
+        ],
+        'equity' => [
+            'equity.view' => 'View Equity',
+            'equity.shares.manage' => 'Manage Share Transactions',
+            'equity.dividends.manage' => 'Manage Dividends',
+            'equity.fines.manage' => 'Record Fines',
         ],
         'savings' => [
             'savings.plans.view' => 'View Savings Plans',
@@ -51,6 +66,8 @@ final class RbacSeeder extends Seeder
             'loans.approve' => 'Approve Loans',
             'loans.reject' => 'Reject Loans',
             'loans.disburse' => 'Disburse Loans',
+            'loans.disbursements.view' => 'View Loan Disbursements',
+            'loans.disbursements.export' => 'Export Loan Disbursements',
             'loans.repayments.record' => 'Record Loan Repayments',
         ],
         'reports' => [
@@ -64,12 +81,18 @@ final class RbacSeeder extends Seeder
         ],
         'uploads' => [
             'uploads.tsca.manage' => 'Manage TSCA Uploads',
+            'uploads.tscc.manage' => 'Manage TSCC Uploads',
         ],
         'commerce' => [
             'commerce.sales.view' => 'View Sales',
             'commerce.sales.process' => 'Process Sales',
             'commerce.inventory.manage' => 'Manage Inventory',
             'commerce.catalog.manage' => 'Manage Catalog',
+            'commerce.orders.view' => 'View Orders',
+            'commerce.orders.manage' => 'Manage Orders',
+            'commerce.orders.approve' => 'Approve Order Refunds',
+            'commerce.returns.manage' => 'Manage Returns',
+            'commerce.stock.adjust' => 'Adjust Stock',
         ],
         'accounting' => [
             'accounting.dashboard.view' => 'View Accounting Dashboard',
@@ -117,14 +140,19 @@ final class RbacSeeder extends Seeder
             'description' => 'General administrative access.',
             'permissions' => [
                 'members.view', 'members.create', 'members.edit', 'members.kyc.verify',
+                'members.exit.view', 'members.exit.approve',
+                'executives.view', 'executives.manage',
+                'equity.view', 'equity.shares.manage', 'equity.dividends.manage', 'equity.fines.manage',
                 'savings.plans.view', 'savings.contributions.view', 'savings.contributions.record',
-                'savings.payouts.view', 'loans.view', 'loans.apply',
-                'reports.view', 'audit.view', 'accounting.dashboard.view', 'accounting.suppliers.manage',
+                'savings.contributions.approve', 'savings.payouts.view', 'loans.view', 'loans.apply',
+                'loans.disbursements.view', 'loans.disbursements.export',
+                'reports.view', 'reports.financial', 'audit.view', 'accounting.dashboard.view', 'accounting.suppliers.manage',
                 'accounting.accounts.manage', 'accounting.vouchers.manage', 'accounting.ledger.view',
                 'accounting.petty-cash.view', 'accounting.petty-cash.manage', 'accounting.journals.view',
                 'accounting.journals.manage', 'accounting.bills.view', 'accounting.bills.manage',
                 'commerce.sales.view', 'commerce.sales.process', 'commerce.inventory.manage',
-                'commerce.catalog.manage', 'uploads.tsca.manage',
+                'commerce.catalog.manage', 'commerce.orders.view', 'commerce.orders.manage',
+                'commerce.orders.approve', 'commerce.returns.manage', 'commerce.stock.adjust', 'uploads.tsca.manage', 'uploads.tscc.manage',
             ],
         ],
         'loan_officer' => [
@@ -135,7 +163,8 @@ final class RbacSeeder extends Seeder
             'permissions' => [
                 'members.view', 'loans.view', 'loans.apply', 'loans.approve',
                 'loans.reject', 'loans.disburse', 'loans.repayments.record',
-                'reports.view',
+                'loans.disbursements.view', 'loans.disbursements.export',
+                'executives.view', 'commerce.orders.view', 'reports.view',
             ],
         ],
         'auditor' => [
@@ -147,6 +176,8 @@ final class RbacSeeder extends Seeder
                 'members.view', 'savings.plans.view', 'savings.contributions.view',
                 'savings.payouts.view', 'loans.view', 'reports.view', 'reports.export',
                 'reports.financial', 'audit.view', 'audit.export', 'accounting.ledger.view',
+                'loans.disbursements.view', 'loans.disbursements.export',
+                'executives.view', 'equity.view', 'commerce.orders.view', 'members.exit.view',
             ],
         ],
         'member' => [
@@ -205,12 +236,23 @@ final class RbacSeeder extends Seeder
         }
 
         // 3. Seed the initial Super Admin user (if no admin exists).
+        $email = (string) (config('seed.admin.email') ?? 'admin@athrift.local');
+        $password = config('seed.admin.password');
+
+        if ($password === null && app()->environment('production')) {
+            $this->consoleCommand()?->warn('No SEED_ADMIN_PASSWORD/SUPER_ADMIN_PASSWORD set; skipping super admin creation.');
+
+            return;
+        }
+
+        $password = $password ?? 'Admin@12345!';
+
         if (! User::where('type', 'admin')->exists()) {
             $superAdmin = User::create([
                 'first_name' => 'Super',
                 'last_name' => 'Administrator',
-                'email' => env('SUPER_ADMIN_EMAIL', 'admin@athrift.local'),
-                'password' => Hash::make(env('SUPER_ADMIN_PASSWORD', 'Admin@12345!')),
+                'email' => $email,
+                'password' => Hash::make($password),
                 'type' => 'admin',
                 'status' => 'active',
                 'email_verified_at' => now(),
@@ -225,8 +267,8 @@ final class RbacSeeder extends Seeder
                 ]);
             }
 
-            $this->command->info("Super Admin created: {$superAdmin->email}");
-            $this->command->warn('Change the Super Admin password immediately after first login!');
+            $this->consoleCommand()?->info("Super Admin created: {$superAdmin->email}");
+            $this->consoleCommand()?->warn('Change the Super Admin password immediately after first login!');
         }
     }
 }

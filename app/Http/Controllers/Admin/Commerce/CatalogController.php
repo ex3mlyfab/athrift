@@ -6,12 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\UnitOfMeasure;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class CatalogController extends Controller
 {
-    public function products()
+    public function products(): Response
     {
         $products = Product::with(['category', 'unitOfMeasure'])->latest()->get();
 
@@ -22,7 +24,7 @@ class CatalogController extends Controller
         ]);
     }
 
-    public function storeProduct(Request $request)
+    public function storeProduct(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -46,7 +48,7 @@ class CatalogController extends Controller
         return back()->with('success', 'Product created successfully.');
     }
 
-    public function updateProduct(Request $request, Product $product)
+    public function updateProduct(Request $request, Product $product): RedirectResponse
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -71,7 +73,7 @@ class CatalogController extends Controller
         return back()->with('success', 'Product updated successfully.');
     }
 
-    public function categories()
+    public function categories(): Response
     {
         $categories = ProductCategory::with('parent')->latest()->get();
 
@@ -80,7 +82,7 @@ class CatalogController extends Controller
         ]);
     }
 
-    public function units()
+    public function units(): Response
     {
         $units = UnitOfMeasure::latest()->get();
 

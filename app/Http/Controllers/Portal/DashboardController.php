@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
-use App\Models\Loan;
 use App\Models\LoanRepayment;
 use App\Models\SavingsContribution;
-use App\Models\UserSavingsAccount;
+use App\Reporting\DashboardMetrics;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -18,16 +17,15 @@ use Inertia\Response;
  */
 final class DashboardController extends Controller
 {
+    public function __construct(private readonly DashboardMetrics $metrics) {}
+
     public function index(): Response
     {
         $member = Auth::user();
 
-        $totalSavings = UserSavingsAccount::where('user_id', $member->id)->sum('balance');
-        $activeLoans = Loan::where('user_id', $member->id)->where('status', 'active')->sum('balance');
-
         $recentSavings = SavingsContribution::whereHas('userSavingsAccount', function ($q) use ($member) {
             $q->where('user_id', $member->id);
-        })->latest()->take(3)->get()->map(function ($c) {
+        })->where('status', 'completed')->latest()->take(3)->get()->map(function ($c) {
             return [
                 'id' => $c->id,
                 'type' => 'savings',
@@ -60,11 +58,7 @@ final class DashboardController extends Controller
                 'status' => $member?->status,
                 'profile' => $member?->profile,
             ],
-            'stats' => [
-                'total_savings' => $totalSavings,
-                'active_loans' => $activeLoans,
-                'wallet_balance' => 0, // Placeholder
-            ],
+            'stats' => $this->metrics->forMember($member),
             'transactions' => $transactions,
         ]);
     }

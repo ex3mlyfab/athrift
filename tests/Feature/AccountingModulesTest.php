@@ -7,6 +7,8 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\User;
+use Database\Seeders\AccountMappingSeeder;
+use Database\Seeders\ChartOfAccountsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -27,9 +29,11 @@ beforeEach(function () {
 
     $role->users()->syncWithoutDetaching([$this->superAdmin->id]);
 
-    $this->assetAcc = Account::create(['name' => 'Cash', 'type' => 'asset', 'code' => '1000', 'currency' => 'NGN']);
-    $this->expenseAcc = Account::create(['name' => 'Office', 'type' => 'expense', 'code' => '5000', 'currency' => 'NGN']);
-    $this->pettyCashAcc = Account::create(['name' => 'Petty Cash', 'type' => 'asset', 'code' => '1100', 'currency' => 'NGN']);
+    $this->seed([ChartOfAccountsSeeder::class, AccountMappingSeeder::class]);
+
+    $this->assetAcc = Account::where('code', '1000')->firstOrFail();
+    $this->expenseAcc = Account::where('code', '5000')->firstOrFail();
+    $this->pettyCashAcc = Account::where('code', '1100')->firstOrFail();
 });
 
 it('can view accounting dashboard', function () {
@@ -88,6 +92,7 @@ it('can create a bill', function () {
             'issue_date' => now()->toDateString(),
             'due_date' => now()->addDays(7)->toDateString(),
             'amount' => '5000.00',
+            'purpose' => 'expense.admin',
             'notes' => 'Office Supplies',
         ])
         ->assertRedirect(route('admin.accounting.bills.index'));

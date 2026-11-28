@@ -25,6 +25,8 @@ class LoanScoringService
 
     /**
      * Check if the user meets all criteria to apply for a loan.
+     *
+     * @return array{0: bool, 1: string}
      */
     public function canApplyForLoan(User $user): array
     {

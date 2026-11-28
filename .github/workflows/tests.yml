@@ -60,5 +60,46 @@ jobs:
       - name: Run Type Analysis
         run: composer types:check
 
+      - name: TypeScript
+        run: npm run types:check
+
+      - name: ESLint
+        run: npm run lint:check
+
+      - name: Prettier
+        run: npm run format:check
+
+      - name: Pint
+        run: vendor/bin/pint --test --format=github
+
+      - name: PWA assets
+        run: php artisan test --compact --filter=Pwa
+
       - name: Tests
         run: php artisan test
+
+  security:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+
+      - name: Setup Node
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version: '22'
+
+      - name: Composer audit
+        run: composer audit --locked
+
+      - name: NPM audit
+        run: npm audit --audit-level=high

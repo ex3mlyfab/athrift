@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\BatchStatus;
 use App\Models\InventoryTransaction;
 use App\Models\Product;
 use App\Models\ProductBatch;
@@ -27,7 +28,7 @@ class InventoryService
                 'quantity_current' => $quantity,
                 'unit_cost' => $unitCost,
                 'expiry_date' => $expiryDate,
-                'status' => 'available',
+                'status' => BatchStatus::Active,
             ]);
 
             InventoryTransaction::create([
@@ -56,6 +57,8 @@ class InventoryService
     /**
      * Deduct stock for a sale using FIFO logic.
      * Returns an array of batches and quantities used, along with their unit costs for COGS calculation.
+     *
+     * @return array<int, array{batch: ProductBatch, quantity: int, unit_cost: string}>
      */
     public function deductStock(Product $product, int $quantityToDeduct, string $referenceType, string $referenceId, ?Store $store = null): array
     {
@@ -67,9 +70,9 @@ class InventoryService
             $remainingToDeduct = $quantityToDeduct;
             $batchesUsed = [];
 
-            // Fetch available batches for this product (FIFO: oldest first)
+            // Fetch active batches for this product (FIFO: oldest first)
             $query = ProductBatch::where('product_id', $product->id)
-                ->where('status', 'available')
+                ->where('status', BatchStatus::Active->value)
                 ->where('quantity_current', '>', 0)
                 ->orderBy('created_at', 'asc');
 
@@ -88,7 +91,7 @@ class InventoryService
 
                 $batch->quantity_current -= $deductFromThisBatch;
                 if ($batch->quantity_current === 0) {
-                    $batch->status = 'depleted';
+                    $batch->status = BatchStatus::Depleted;
                 }
                 $batch->save();
 
@@ -118,6 +121,90 @@ class InventoryService
             }
 
             return $batchesUsed;
+        });
+    }
+
+    /**
+     * Quantities currently on hand across active batches. Services are unbounded.
+     */
+    public function availableStock(Product $product): ?int
+    {
+        if (! $product->is_inventory_tracked) {
+            return null;
+        }
+
+        return (int) ProductBatch::where('product_id', $product->id)
+            ->where('status', BatchStatus::Active->value)
+            ->sum('quantity_current');
+    }
+
+    /**
+     * Weighted FIFO unit cost for the requested quantity without moving stock.
+     */
+    public function estimateFifoUnitCost(Product $product, int $quantity): float
+    {
+        if (! $product->is_inventory_tracked) {
+            return 0.0;
+        }
+
+        $remaining = $quantity;
+        $cost = 0.0;
+
+        $batches = ProductBatch::where('product_id', $product->id)
+            ->where('status', BatchStatus::Active->value)
+            ->where('quantity_current', '>', 0)
+            ->orderBy('created_at', 'asc')
+            ->get();
+
+        foreach ($batches as $batch) {
+            if ($remaining <= 0) {
+                break;
+            }
+
+            $take = min((int) $batch->quantity_current, $remaining);
+            $cost += $take * (float) $batch->unit_cost;
+            $remaining -= $take;
+        }
+
+        if ($remaining > 0) {
+            throw new Exception("Insufficient stock for product: {$product->name}");
+        }
+
+        return $cost / max($quantity, 1);
+    }
+
+    /**
+     * Return previously sold stock to its original batch (returns and reversals).
+     */
+    public function restoreStock(
+        ProductBatch $batch,
+        int $quantity,
+        string $referenceType,
+        string $referenceId,
+        string $note,
+    ): void {
+        if ($quantity <= 0) {
+            return;
+        }
+
+        DB::transaction(function () use ($batch, $quantity, $referenceType, $referenceId, $note): void {
+            $locked = ProductBatch::whereKey($batch->getKey())->lockForUpdate()->firstOrFail();
+
+            $locked->quantity_current += $quantity;
+            $locked->status = BatchStatus::Active;
+            $locked->save();
+
+            InventoryTransaction::create([
+                'product_id' => $locked->product_id,
+                'batch_id' => $locked->id,
+                'store_id' => $locked->store_id,
+                'type' => 'IN',
+                'quantity' => $quantity,
+                'unit_cost' => $locked->unit_cost,
+                'reference_type' => $referenceType,
+                'reference_id' => $referenceId,
+                'notes' => $note,
+            ]);
         });
     }
 }

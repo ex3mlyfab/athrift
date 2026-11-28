@@ -3,17 +3,25 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
+use App\Models\PaymentTransaction;
 use App\Models\RecurringDebit;
 use App\Models\SavingsContribution;
 use App\Models\SavingsPlan;
 use App\Models\UserSavingsAccount;
+use App\Payments\Contracts\PaymentGateway;
+use App\Services\SavingsService;
+use DomainException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Inertia\Response;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class SavingsController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $user = $request->user();
 
@@ -23,13 +31,32 @@ class SavingsController extends Controller
 
         $plans = SavingsPlan::all();
 
+        $declarations = SavingsContribution::with('userSavingsAccount.savingsPlan')
+            ->whereHas('userSavingsAccount', fn ($query) => $query->where('user_id', $user->id))
+            ->where('type', 'deposit')
+            ->where('status', 'pending')
+            ->latest('declared_at')
+            ->get()
+            ->map(fn (SavingsContribution $contribution): array => [
+                'id' => $contribution->id,
+                'account' => $contribution->userSavingsAccount->savingsPlan->name,
+                'amount' => (float) $contribution->amount,
+                'channel' => $contribution->channel,
+                'reference' => $contribution->reference,
+                'external_reference' => $contribution->external_reference,
+                'declared_at' => $contribution->declared_at?->toIso8601String(),
+            ])
+            ->values();
+
         return Inertia::render('portal/savings/index', [
             'accounts' => $accounts,
             'plans' => $plans,
+            'declarations' => $declarations,
+            'channels' => SavingsService::DEPOSIT_CHANNELS,
         ]);
     }
 
-    public function storeAccount(Request $request)
+    public function storeAccount(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'savings_plan_id' => 'required|exists:savings_plans,id',
@@ -61,69 +88,86 @@ class SavingsController extends Controller
         return redirect()->back()->with('success', 'Savings account created successfully.');
     }
 
-    public function deposit(Request $request, UserSavingsAccount $account)
-    {
-        if ($account->user_id !== $request->user()->id) {
-            abort(403);
-        }
+    public function deposit(
+        Request $request,
+        UserSavingsAccount $account,
+        SavingsService $savings,
+        PaymentGateway $gateway
+    ): RedirectResponse|SymfonyResponse {
+        abort_unless($account->user_id === $request->user()->id, 404);
 
         $validated = $request->validate([
-            'amount' => 'required|numeric|min:1',
+            'amount' => ['required', 'numeric', 'min:1'],
+            'channel' => ['nullable', Rule::in(SavingsService::DEPOSIT_CHANNELS)],
+            'external_reference' => ['nullable', 'string', 'max:100'],
+            'idempotency_key' => ['nullable', 'string', 'max:100'],
         ]);
 
-        // Note: In a real app, this would involve a payment gateway or internal wallet deduction.
-        // We'll simulate a direct successful deposit for now.
+        try {
+            $contribution = $savings->declareDeposit(
+                $account,
+                (float) $validated['amount'],
+                $validated['channel'] ?? 'bank_transfer',
+                $validated['external_reference'] ?? null,
+                $validated['idempotency_key'] ?? null,
+                $request->user()->id,
+            );
+        } catch (DomainException $e) {
+            return redirect()->back()->withErrors(['amount' => $e->getMessage()]);
+        }
 
-        SavingsContribution::create([
-            'user_savings_account_id' => $account->id,
-            'amount' => $validated['amount'],
-            'type' => 'deposit',
-            'status' => 'completed',
-            'reference' => 'DEP-'.strtoupper(Str::random(8)),
-        ]);
+        if (config('payments.driver') !== 'paystack') {
+            return redirect()->back()->with('success', 'Deposit declared — finance will credit it once your payment is confirmed.');
+        }
 
-        $account->increment('balance', $validated['amount']);
-
-        return redirect()->back()->with('success', 'Deposit successful.');
+        return $this->startCheckout($request, $contribution, $gateway);
     }
 
-    public function withdraw(Request $request, UserSavingsAccount $account)
-    {
-        if ($account->user_id !== $request->user()->id) {
-            abort(403);
+    private function startCheckout(
+        Request $request,
+        SavingsContribution $contribution,
+        PaymentGateway $gateway
+    ): RedirectResponse|SymfonyResponse {
+        $pending = PaymentTransaction::query()
+            ->where('savings_contribution_id', $contribution->id)
+            ->where('provider', 'paystack')
+            ->where('status', 'pending')
+            ->latest('created_at')
+            ->first();
+
+        if ($pending !== null) {
+            $url = $pending->payload['authorization_url'] ?? null;
+
+            if (is_string($url) && $url !== '') {
+                return Inertia::location($url);
+            }
+
+            return redirect()->back()->with('success', 'A Paystack payment for this deposit is already in progress.');
         }
 
-        $validated = $request->validate([
-            'amount' => 'required|numeric|min:1',
+        try {
+            $initialized = $gateway->initialize($contribution);
+        } catch (DomainException|RuntimeException $e) {
+            return redirect()->back()->withErrors(['amount' => $e->getMessage()]);
+        }
+
+        PaymentTransaction::create([
+            'user_id' => $request->user()->id,
+            'savings_contribution_id' => $contribution->id,
+            'provider' => 'paystack',
+            'reference' => $initialized['reference'],
+            'amount' => (float) $contribution->amount,
+            'currency' => (string) config('payments.paystack.currency', 'NGN'),
+            'status' => 'pending',
+            'payload' => ['authorization_url' => $initialized['authorization_url']],
         ]);
 
-        if ($account->maturity_date && $account->maturity_date->isFuture()) {
-            return redirect()->back()->withErrors(['amount' => 'Account has not yet matured.']);
-        }
-
-        $minBalance = $account->savingsPlan->minimum_balance;
-        if (($account->balance - $validated['amount']) < $minBalance) {
-            return redirect()->back()->withErrors(['amount' => 'Withdrawal exceeds minimum balance requirement.']);
-        }
-
-        SavingsContribution::create([
-            'user_savings_account_id' => $account->id,
-            'amount' => -$validated['amount'],
-            'type' => 'withdrawal',
-            'status' => 'completed',
-            'reference' => 'WD-'.strtoupper(Str::random(8)),
-        ]);
-
-        $account->decrement('balance', $validated['amount']);
-
-        return redirect()->back()->with('success', 'Withdrawal successful.');
+        return Inertia::location($initialized['authorization_url']);
     }
 
-    public function updateCommitment(Request $request, UserSavingsAccount $account)
+    public function updateCommitment(Request $request, UserSavingsAccount $account): RedirectResponse
     {
-        if ($account->user_id !== $request->user()->id) {
-            abort(403);
-        }
+        abort_unless($account->user_id === $request->user()->id, 404);
 
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0',
@@ -142,11 +186,9 @@ class SavingsController extends Controller
         return redirect()->back()->with('success', 'Monthly commitment updated successfully.');
     }
 
-    public function show(Request $request, UserSavingsAccount $account)
+    public function show(Request $request, UserSavingsAccount $account): Response
     {
-        if ($account->user_id !== $request->user()->id) {
-            abort(403);
-        }
+        abort_unless($account->user_id === $request->user()->id, 404);
 
         $account->load(['savingsPlan', 'recurringDebits']);
 
@@ -160,8 +202,8 @@ class SavingsController extends Controller
             ->where('status', 'completed')
             ->sum('amount');
 
-        $totalWithdrawn = abs($account->contributions()
-            ->where('type', 'withdrawal')
+        $totalWithdrawn = abs((float) $account->contributions()
+            ->whereIn('type', ['withdrawal', 'fee'])
             ->where('status', 'completed')
             ->sum('amount'));
 

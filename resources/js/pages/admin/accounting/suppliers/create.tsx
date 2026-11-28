@@ -1,13 +1,19 @@
-import React from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
-import AdminLayout from '@/layouts/AdminLayout';
+import { ArrowLeft } from 'lucide-react';
+import React from 'react';
+import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft } from 'lucide-react';
-import InputError from '@/components/input-error';
+import AdminLayout from '@/layouts/AdminLayout';
 
 export default function SupplierCreate() {
     const { data, setData, post, processing, errors } = useForm({
@@ -28,27 +34,36 @@ export default function SupplierCreate() {
     return (
         <>
             <Head title="Create Supplier — Accounting" />
-            
+
             <div className="mb-6">
-                <Link href="/admin/accounting/suppliers" className="text-sm text-muted-foreground flex items-center hover:text-primary">
+                <Link
+                    href="/admin/accounting/suppliers"
+                    className="flex items-center text-sm text-muted-foreground hover:text-primary"
+                >
                     <ArrowLeft className="mr-1 h-4 w-4" /> Back to Suppliers
                 </Link>
             </div>
-            
-            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 max-w-3xl mx-auto">
+
+            <div className="mx-auto max-w-3xl rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
                 <div className="mb-6 border-b pb-4">
-                    <h3 className="text-lg font-semibold m-0">Create Supplier</h3>
-                    <p className="text-sm text-secondary">Add a new supplier to the system.</p>
+                    <h3 className="m-0 text-lg font-semibold">
+                        Create Supplier
+                    </h3>
+                    <p className="text-sm text-secondary">
+                        Add a new supplier to the system.
+                    </p>
                 </div>
 
                 <form onSubmit={submit} className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                         <div className="space-y-2">
                             <Label htmlFor="name">Supplier Name *</Label>
                             <Input
                                 id="name"
                                 value={data.name}
-                                onChange={e => setData('name', e.target.value)}
+                                onChange={(e) =>
+                                    setData('name', e.target.value)
+                                }
                                 placeholder="e.g. Acme Corp"
                                 required
                             />
@@ -56,11 +71,15 @@ export default function SupplierCreate() {
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="contact_person">Contact Person</Label>
+                            <Label htmlFor="contact_person">
+                                Contact Person
+                            </Label>
                             <Input
                                 id="contact_person"
                                 value={data.contact_person}
-                                onChange={e => setData('contact_person', e.target.value)}
+                                onChange={(e) =>
+                                    setData('contact_person', e.target.value)
+                                }
                                 placeholder="e.g. John Doe"
                             />
                             <InputError message={errors.contact_person} />
@@ -72,7 +91,9 @@ export default function SupplierCreate() {
                                 id="email"
                                 type="email"
                                 value={data.email}
-                                onChange={e => setData('email', e.target.value)}
+                                onChange={(e) =>
+                                    setData('email', e.target.value)
+                                }
                                 placeholder="e.g. contact@acme.com"
                             />
                             <InputError message={errors.email} />
@@ -83,7 +104,9 @@ export default function SupplierCreate() {
                             <Input
                                 id="phone"
                                 value={data.phone}
-                                onChange={e => setData('phone', e.target.value)}
+                                onChange={(e) =>
+                                    setData('phone', e.target.value)
+                                }
                                 placeholder="e.g. +234 800 000 0000"
                             />
                             <InputError message={errors.phone} />
@@ -94,7 +117,9 @@ export default function SupplierCreate() {
                             <Input
                                 id="tax_id"
                                 value={data.tax_id}
-                                onChange={e => setData('tax_id', e.target.value)}
+                                onChange={(e) =>
+                                    setData('tax_id', e.target.value)
+                                }
                                 placeholder="Optional"
                             />
                             <InputError message={errors.tax_id} />
@@ -102,13 +127,20 @@ export default function SupplierCreate() {
 
                         <div className="space-y-2">
                             <Label>Status *</Label>
-                            <Select value={data.status} onValueChange={v => setData('status', v)}>
+                            <Select
+                                value={data.status}
+                                onValueChange={(v) => setData('status', v)}
+                            >
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select Status" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="active">Active</SelectItem>
-                                    <SelectItem value="inactive">Inactive</SelectItem>
+                                    <SelectItem value="active">
+                                        Active
+                                    </SelectItem>
+                                    <SelectItem value="inactive">
+                                        Inactive
+                                    </SelectItem>
                                 </SelectContent>
                             </Select>
                             <InputError message={errors.status} />
@@ -119,7 +151,9 @@ export default function SupplierCreate() {
                             <Textarea
                                 id="address"
                                 value={data.address}
-                                onChange={e => setData('address', e.target.value)}
+                                onChange={(e) =>
+                                    setData('address', e.target.value)
+                                }
                                 rows={3}
                                 placeholder="Full physical or mailing address"
                             />
@@ -127,7 +161,7 @@ export default function SupplierCreate() {
                         </div>
                     </div>
 
-                    <div className="pt-4 flex justify-end">
+                    <div className="flex justify-end pt-4">
                         <Button type="submit" disabled={processing}>
                             Create Supplier
                         </Button>
@@ -139,7 +173,5 @@ export default function SupplierCreate() {
 }
 
 SupplierCreate.layout = (page: any) => (
-    <AdminLayout title="Create Supplier">
-        {page}
-    </AdminLayout>
+    <AdminLayout title="Create Supplier">{page}</AdminLayout>
 );

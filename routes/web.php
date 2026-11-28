@@ -1,21 +1,13 @@
 <?php
 
-use App\Http\Controllers\Commerce\POSController;
-use App\Http\Controllers\Commerce\StockLevelController;
+use App\Http\Controllers\LandingController;
+use App\Http\Controllers\Webhooks\PaymentWebhookController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'welcome')->name('home');
+Route::get('/', LandingController::class)->name('home');
+
+Route::post('/webhooks/payments/paystack', [PaymentWebhookController::class, 'paystack'])
+    ->middleware('throttle:120,1')
+    ->name('webhooks.payments.paystack');
 
 require __DIR__.'/settings.php';
-
-Route::middleware(['auth'])->group(function () {
-    // POS
-    Route::get('/commerce/pos', [POSController::class, 'index'])->name('pos.index');
-    Route::post('/commerce/pos/checkout', [POSController::class, 'checkout'])->name('pos.checkout');
-
-    // Stock Levels
-    Route::get('/commerce/stock', [StockLevelController::class, 'index'])->name('stock.index');
-
-    // Uploads removed to admin.php
-
-});

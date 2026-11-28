@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -49,6 +51,36 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'impersonating' => $this->impersonating($request),
+            'unread_notifications' => $request->user()?->unreadNotifications()->count() ?? 0,
+            'vapid_public_key' => config('webpush.vapid.public_key'),
+        ];
+    }
+
+    /**
+     * Session context for the portal impersonation banner, or null.
+     *
+     * @return array{admin_name: string, admin_email: string|null, started_at: string|null, expires_at: string|null, stop_url: string}|null
+     */
+    private function impersonating(Request $request): ?array
+    {
+        $adminId = $request->session()->get(BlockDuringImpersonation::ADMIN_ID_KEY);
+
+        if (! $adminId) {
+            return null;
+        }
+
+        $admin = is_string($adminId) || is_int($adminId) ? User::find($adminId) : null;
+        $startedAt = $request->session()->get(BlockDuringImpersonation::STARTED_AT_KEY);
+
+        return [
+            'admin_name' => $admin->name ?? 'Administrator',
+            'admin_email' => $admin?->email,
+            'started_at' => $startedAt,
+            'expires_at' => $startedAt
+                ? Carbon::parse($startedAt)->addMinutes(BlockDuringImpersonation::TTL_MINUTES)->toIso8601String()
+                : null,
+            'stop_url' => route('portal.impersonation.stop', absolute: false),
         ];
     }
 }

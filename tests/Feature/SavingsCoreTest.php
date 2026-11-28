@@ -7,7 +7,14 @@ use App\Models\Role;
 use App\Models\SavingsPlan;
 use App\Models\User;
 use App\Models\UserSavingsAccount;
+use App\Services\SavingsService;
+use Database\Seeders\AccountMappingSeeder;
+use Database\Seeders\ChartOfAccountsSeeder;
 use Illuminate\Support\Facades\Gate;
+
+beforeEach(function () {
+    $this->seed([ChartOfAccountsSeeder::class, AccountMappingSeeder::class]);
+});
 
 it('allows admin to create savings plan', function () {
     $admin = User::factory()->create([
@@ -130,14 +137,10 @@ it('prevents withdrawal if balance is insufficient', function () {
     ]);
 
     // Trying to withdraw 600, which leaves 400 (below min 500)
-    $response = $this->actingAs($user)->post("/portal/savings/{$account->id}/withdraw", [
-        'amount' => 600,
-    ]);
+    expect(fn () => app(SavingsService::class)->withdraw($account->fresh(), 600, null, $user->id))
+        ->toThrow(DomainException::class, 'Insufficient available balance for this withdrawal.');
 
-    $response->assertSessionHasErrors(['amount' => 'Withdrawal exceeds minimum balance requirement.']);
-
-    $account->refresh();
-    expect((float) $account->balance)->toEqual(1000.0);
+    expect((float) $account->fresh()->balance)->toEqual(1000.0);
 });
 
 it('prevents withdrawal if fixed savings maturity date is in the future', function () {
@@ -157,14 +160,10 @@ it('prevents withdrawal if fixed savings maturity date is in the future', functi
         'maturity_date' => now()->addDays(30),
     ]);
 
-    $response = $this->actingAs($user)->post("/portal/savings/{$account->id}/withdraw", [
-        'amount' => 1000,
-    ]);
+    expect(fn () => app(SavingsService::class)->withdraw($account->fresh(), 1000, null, $user->id))
+        ->toThrow(DomainException::class, 'This account has not yet matured.');
 
-    $response->assertSessionHasErrors(['amount' => 'Account has not yet matured.']);
-
-    $account->refresh();
-    expect((float) $account->balance)->toEqual(5000.0);
+    expect((float) $account->fresh()->balance)->toEqual(5000.0);
 });
 
 it('allows withdrawal if maturity date is in the past and sufficient balance', function () {
@@ -184,15 +183,9 @@ it('allows withdrawal if maturity date is in the past and sufficient balance', f
         'maturity_date' => now()->subDays(1),
     ]);
 
-    $response = $this->actingAs($user)->post("/portal/savings/{$account->id}/withdraw", [
-        'amount' => 1000,
-    ]);
+    app(SavingsService::class)->withdraw($account->fresh(), 1000, null, $user->id);
 
-    $response->assertSessionHasNoErrors();
-    $response->assertRedirect();
-
-    $account->refresh();
-    expect((float) $account->balance)->toEqual(4000.0);
+    expect((float) $account->fresh()->balance)->toEqual(4000.0);
 
     $this->assertDatabaseHas('savings_contributions', [
         'user_savings_account_id' => $account->id,

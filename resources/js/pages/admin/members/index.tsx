@@ -1,58 +1,97 @@
-import AdminLayout from '@/layouts/AdminLayout';
 import { Head, Link, router } from '@inertiajs/react';
-import { useState, useMemo } from 'react';
-import { 
-    Users, UserCheck, Clock, Download, Plus, Search, 
-    ChevronDown, SlidersHorizontal, ArrowUpDown 
-} from 'lucide-react';
+import * as Dialog from '@radix-ui/react-dialog';
+import type { SortingState, VisibilityState } from '@tanstack/react-table';
 import {
     useReactTable,
     getCoreRowModel,
-    getPaginationRowModel,
-    getSortedRowModel,
     flexRender,
-    SortingState,
-    VisibilityState,
 } from '@tanstack/react-table';
-import * as Dialog from '@radix-ui/react-dialog';
+import {
+    Users,
+    UserCheck,
+    Clock,
+    Download,
+    Plus,
+    Search,
+    ArrowUpDown,
+} from 'lucide-react';
+import { useState, useMemo } from 'react';
+import AdminLayout from '@/layouts/AdminLayout';
 
-export default function MemberIndex({ members, filters }: { members: any, filters: any }) {
+export default function MemberIndex({
+    members,
+    filters,
+}: {
+    members: any;
+    filters: any;
+}) {
     const [sorting, setSorting] = useState<SortingState>(
-        filters.sortField ? [{ id: filters.sortField, desc: filters.sortDirection === 'desc' }] : []
+        filters.sortField
+            ? [
+                  {
+                      id: filters.sortField,
+                      desc: filters.sortDirection === 'desc',
+                  },
+              ]
+            : [],
     );
-    const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+    const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(
+        {},
+    );
     const [search, setSearch] = useState(filters.search || '');
-    
+
     // Modals
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
 
     // Form states
-    const [createForm, setCreateForm] = useState({ 
-        first_name: '', 
-        middle_name: '', 
-        last_name: '', 
-        ippis_no: '', 
+    const [createForm, setCreateForm] = useState({
+        first_name: '',
+        middle_name: '',
+        last_name: '',
+        ippis_no: '',
         email: '',
         status: 'active',
-        monthly_savings_commitment: ''
+        monthly_savings_commitment: '',
     });
     const [importFile, setImportFile] = useState<File | null>(null);
 
     // Summary data calculation
     const totalMembers = members.total;
-    const activeMembers = members.data.filter((m: any) => m.status === 'active').length;
-    const pendingKyc = members.data.filter((m: any) => m.profile?.kyc_status === 'pending' || m.profile?.kyc_status === 'submitted').length;
+    const activeMembers = members.data.filter(
+        (m: any) => m.status === 'active',
+    ).length;
+    const pendingKyc = members.data.filter(
+        (m: any) =>
+            m.profile?.kyc_status === 'pending' ||
+            m.profile?.kyc_status === 'submitted',
+    ).length;
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
-        router.get('/admin/members', { ...filters, search, page: 1 }, { preserveState: true });
+        router.get(
+            '/admin/members',
+            { ...filters, search, page: 1 },
+            { preserveState: true },
+        );
     };
 
     const handleSort = (field: string) => {
-        const isDesc = sorting.length && sorting[0].id === field ? !sorting[0].desc : false;
+        const isDesc =
+            sorting.length && sorting[0].id === field
+                ? !sorting[0].desc
+                : false;
         setSorting([{ id: field, desc: isDesc }]);
-        router.get('/admin/members', { ...filters, sortField: field, sortDirection: isDesc ? 'desc' : 'asc', page: 1 }, { preserveState: true });
+        router.get(
+            '/admin/members',
+            {
+                ...filters,
+                sortField: field,
+                sortDirection: isDesc ? 'desc' : 'asc',
+                page: 1,
+            },
+            { preserveState: true },
+        );
     };
 
     const handleCreate = (e: React.FormEvent) => {
@@ -60,79 +99,111 @@ export default function MemberIndex({ members, filters }: { members: any, filter
         router.post('/admin/members', createForm, {
             onSuccess: () => {
                 setIsCreateOpen(false);
-                setCreateForm({ first_name: '', middle_name: '', last_name: '', ippis_no: '', email: '', status: 'active', monthly_savings_commitment: '' });
-            }
+                setCreateForm({
+                    first_name: '',
+                    middle_name: '',
+                    last_name: '',
+                    ippis_no: '',
+                    email: '',
+                    status: 'active',
+                    monthly_savings_commitment: '',
+                });
+            },
         });
     };
 
     const handleImport = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!importFile) return;
+
+        if (!importFile) {
+            return;
+        }
+
         const formData = new FormData();
         formData.append('file', importFile);
         router.post('/admin/members/import', formData, {
-            onSuccess: () => setIsImportOpen(false)
+            onSuccess: () => setIsImportOpen(false),
         });
     };
 
-    const columns = useMemo(() => [
-        {
-            accessorKey: 'name',
-            header: 'Name',
-            cell: (info: any) => <span className="font-medium text-gray-900">{info.getValue()}</span>,
-        },
-        {
-            accessorKey: 'ippis_no',
-            header: 'IPPIS No',
-            cell: (info: any) => <span className="text-gray-500">{info.getValue() || '-'}</span>,
-        },
-        {
-            accessorKey: 'email',
-            header: 'Email',
-        },
-        {
-            id: 'kyc_status',
-            accessorFn: (row: any) => row.profile?.kyc_status,
-            header: 'KYC Status',
-            cell: (info: any) => {
-                const status = info.getValue() || 'pending';
-                const styles: any = {
-                    verified: 'bg-emerald-100 text-emerald-800',
-                    submitted: 'bg-amber-100 text-amber-800',
-                    rejected: 'bg-red-100 text-red-800',
-                    pending: 'bg-gray-100 text-gray-800',
-                };
-                return (
-                    <span className={`px-2 py-1 text-xs font-semibold rounded-md ${styles[status] || styles.pending}`}>
-                        {status.toUpperCase()}
+    const columns = useMemo(
+        () => [
+            {
+                accessorKey: 'name',
+                header: 'Name',
+                cell: (info: any) => (
+                    <span className="font-medium text-gray-900">
+                        {info.getValue()}
                     </span>
-                );
-            }
-        },
-        {
-            accessorKey: 'status',
-            header: 'Account Status',
-            cell: (info: any) => {
-                const status = info.getValue();
-                return (
-                    <span className={`px-2 py-1 text-xs font-semibold rounded-md ${status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>
-                        {status.toUpperCase()}
+                ),
+            },
+            {
+                accessorKey: 'ippis_no',
+                header: 'IPPIS No',
+                cell: (info: any) => (
+                    <span className="text-gray-500">
+                        {info.getValue() || '-'}
                     </span>
-                );
-            }
-        },
-        {
-            id: 'actions',
-            header: 'Actions',
-            cell: (info: any) => (
-                <div className="text-right">
-                    <Link href={`/admin/members/${info.row.original.id}`} className="text-emerald-600 hover:text-emerald-700 font-medium">
-                        View Profile
-                    </Link>
-                </div>
-            )
-        }
-    ], []);
+                ),
+            },
+            {
+                accessorKey: 'email',
+                header: 'Email',
+            },
+            {
+                id: 'kyc_status',
+                accessorFn: (row: any) => row.profile?.kyc_status,
+                header: 'KYC Status',
+                cell: (info: any) => {
+                    const status = info.getValue() || 'pending';
+                    const styles: any = {
+                        verified: 'bg-emerald-100 text-emerald-800',
+                        submitted: 'bg-amber-100 text-amber-800',
+                        rejected: 'bg-red-100 text-red-800',
+                        pending: 'bg-gray-100 text-gray-800',
+                    };
+
+                    return (
+                        <span
+                            className={`rounded-md px-2 py-1 text-xs font-semibold ${styles[status] || styles.pending}`}
+                        >
+                            {status.toUpperCase()}
+                        </span>
+                    );
+                },
+            },
+            {
+                accessorKey: 'status',
+                header: 'Account Status',
+                cell: (info: any) => {
+                    const status = info.getValue();
+
+                    return (
+                        <span
+                            className={`rounded-md px-2 py-1 text-xs font-semibold ${status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}
+                        >
+                            {status.toUpperCase()}
+                        </span>
+                    );
+                },
+            },
+            {
+                id: 'actions',
+                header: 'Actions',
+                cell: (info: any) => (
+                    <div className="text-right">
+                        <Link
+                            href={`/admin/members/${info.row.original.id}`}
+                            className="font-medium text-emerald-600 hover:text-emerald-700"
+                        >
+                            View Profile
+                        </Link>
+                    </div>
+                ),
+            },
+        ],
+        [],
+    );
 
     const table = useReactTable({
         data: members.data,
@@ -150,54 +221,78 @@ export default function MemberIndex({ members, filters }: { members: any, filter
             <Head title="Members" />
 
             {/* Summary Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
-                <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
+            <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-3">
+                <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                     <div>
-                        <p className="text-sm font-medium text-gray-500">Total Members</p>
-                        <p className="text-2xl font-bold text-gray-900">{totalMembers}</p>
+                        <p className="text-sm font-medium text-gray-500">
+                            Total Members
+                        </p>
+                        <p className="text-2xl font-bold text-gray-900">
+                            {totalMembers}
+                        </p>
                     </div>
-                    <div className="bg-blue-50 p-3 rounded-lg"><Users className="text-blue-600" /></div>
+                    <div className="rounded-lg bg-blue-50 p-3">
+                        <Users className="text-blue-600" />
+                    </div>
                 </div>
-                <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
+                <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                     <div>
-                        <p className="text-sm font-medium text-gray-500">Active Members</p>
-                        <p className="text-2xl font-bold text-gray-900">{activeMembers}</p>
+                        <p className="text-sm font-medium text-gray-500">
+                            Active Members
+                        </p>
+                        <p className="text-2xl font-bold text-gray-900">
+                            {activeMembers}
+                        </p>
                     </div>
-                    <div className="bg-emerald-50 p-3 rounded-lg"><UserCheck className="text-emerald-600" /></div>
+                    <div className="rounded-lg bg-emerald-50 p-3">
+                        <UserCheck className="text-emerald-600" />
+                    </div>
                 </div>
-                <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
+                <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                     <div>
-                        <p className="text-sm font-medium text-gray-500">Pending KYC</p>
-                        <p className="text-2xl font-bold text-gray-900">{pendingKyc}</p>
+                        <p className="text-sm font-medium text-gray-500">
+                            Pending KYC
+                        </p>
+                        <p className="text-2xl font-bold text-gray-900">
+                            {pendingKyc}
+                        </p>
                     </div>
-                    <div className="bg-amber-50 p-3 rounded-lg"><Clock className="text-amber-600" /></div>
+                    <div className="rounded-lg bg-amber-50 p-3">
+                        <Clock className="text-amber-600" />
+                    </div>
                 </div>
             </div>
 
             {/* Controls */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-                <form onSubmit={handleSearch} className="relative w-full sm:w-96">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                    <input 
-                        type="text" 
+            <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+                <form
+                    onSubmit={handleSearch}
+                    className="relative w-full sm:w-96"
+                >
+                    <Search
+                        className="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400"
+                        size={18}
+                    />
+                    <input
+                        type="text"
                         value={search}
-                        onChange={e => setSearch(e.target.value)}
-                        placeholder="Search members by name or email..." 
-                        className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search members by name or email..."
+                        className="w-full rounded-lg border border-gray-300 py-2 pr-4 pl-10 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500"
                     />
                 </form>
 
-                <div className="flex gap-3 w-full sm:w-auto">
-                    <button 
+                <div className="flex w-full gap-3 sm:w-auto">
+                    <button
                         onClick={() => setIsImportOpen(true)}
-                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50"
+                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 font-medium text-gray-700 hover:bg-gray-50 sm:flex-none"
                     >
                         <Download size={18} />
                         Import CSV
                     </button>
-                    <button 
+                    <button
                         onClick={() => setIsCreateOpen(true)}
-                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 text-white font-medium rounded-lg hover:bg-emerald-700"
+                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700 sm:flex-none"
                     >
                         <Plus size={18} />
                         New Member
@@ -206,20 +301,32 @@ export default function MemberIndex({ members, filters }: { members: any, filter
             </div>
 
             {/* DataTable */}
-            <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden overflow-x-auto">
-                <table className="w-full text-left text-sm text-gray-600 min-w-[800px]">
-                    <thead className="bg-gray-50 border-b border-gray-200 text-gray-900">
-                        {table.getHeaderGroups().map(headerGroup => (
+            <div className="overflow-hidden overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+                <table className="w-full min-w-[800px] text-left text-sm text-gray-600">
+                    <thead className="border-b border-gray-200 bg-gray-50 text-gray-900">
+                        {table.getHeaderGroups().map((headerGroup) => (
                             <tr key={headerGroup.id}>
-                                {headerGroup.headers.map(header => (
-                                    <th 
-                                        key={header.id} 
-                                        className="px-6 py-4 font-medium cursor-pointer hover:bg-gray-100 transition-colors"
+                                {headerGroup.headers.map((header) => (
+                                    <th
+                                        key={header.id}
+                                        className="cursor-pointer px-6 py-4 font-medium transition-colors hover:bg-gray-100"
                                         onClick={() => handleSort(header.id)}
                                     >
                                         <div className="flex items-center gap-2">
-                                            {flexRender(header.column.columnDef.header, header.getContext())}
-                                            {['name', 'email', 'status'].includes(header.id) && <ArrowUpDown size={14} className="text-gray-400" />}
+                                            {flexRender(
+                                                header.column.columnDef.header,
+                                                header.getContext(),
+                                            )}
+                                            {[
+                                                'name',
+                                                'email',
+                                                'status',
+                                            ].includes(header.id) && (
+                                                <ArrowUpDown
+                                                    size={14}
+                                                    className="text-gray-400"
+                                                />
+                                            )}
                                         </div>
                                     </th>
                                 ))}
@@ -227,18 +334,27 @@ export default function MemberIndex({ members, filters }: { members: any, filter
                         ))}
                     </thead>
                     <tbody className="divide-y divide-gray-200">
-                        {table.getRowModel().rows.map(row => (
-                            <tr key={row.id} className="hover:bg-gray-50 transition-colors">
-                                {row.getVisibleCells().map(cell => (
+                        {table.getRowModel().rows.map((row) => (
+                            <tr
+                                key={row.id}
+                                className="transition-colors hover:bg-gray-50"
+                            >
+                                {row.getVisibleCells().map((cell) => (
                                     <td key={cell.id} className="px-6 py-4">
-                                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                        {flexRender(
+                                            cell.column.columnDef.cell,
+                                            cell.getContext(),
+                                        )}
                                     </td>
                                 ))}
                             </tr>
                         ))}
                         {table.getRowModel().rows.length === 0 && (
                             <tr>
-                                <td colSpan={columns.length} className="px-6 py-12 text-center text-gray-500">
+                                <td
+                                    colSpan={columns.length}
+                                    className="px-6 py-12 text-center text-gray-500"
+                                >
                                     No members found matching your filters.
                                 </td>
                             </tr>
@@ -249,19 +365,32 @@ export default function MemberIndex({ members, filters }: { members: any, filter
 
             {/* Pagination Controls */}
             {members.last_page > 1 && (
-                <div className="flex justify-between items-center mt-4">
+                <div className="mt-4 flex items-center justify-between">
                     <p className="text-sm text-gray-500">
-                        Showing <span className="font-medium">{members.from}</span> to <span className="font-medium">{members.to}</span> of <span className="font-medium">{members.total}</span> members
+                        Showing{' '}
+                        <span className="font-medium">{members.from}</span> to{' '}
+                        <span className="font-medium">{members.to}</span> of{' '}
+                        <span className="font-medium">{members.total}</span>{' '}
+                        members
                     </p>
                     <div className="flex gap-2">
                         {members.links.map((link: any, idx: number) => (
                             <button
                                 key={idx}
                                 disabled={!link.url}
-                                onClick={() => link.url && router.get(link.url, {}, { preserveState: true })}
-                                className={`px-3 py-1 rounded-md text-sm border ${
-                                    link.active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
-                                } ${!link.url ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                onClick={() =>
+                                    link.url &&
+                                    router.get(
+                                        link.url,
+                                        {},
+                                        { preserveState: true },
+                                    )
+                                }
+                                className={`rounded-md border px-3 py-1 text-sm ${
+                                    link.active
+                                        ? 'border-emerald-600 bg-emerald-600 text-white'
+                                        : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                                } ${!link.url ? 'cursor-not-allowed opacity-50' : ''}`}
                                 dangerouslySetInnerHTML={{ __html: link.label }}
                             />
                         ))}
@@ -272,92 +401,164 @@ export default function MemberIndex({ members, filters }: { members: any, filter
             {/* Create Member Modal */}
             <Dialog.Root open={isCreateOpen} onOpenChange={setIsCreateOpen}>
                 <Dialog.Portal>
-                    <Dialog.Overlay className="fixed inset-0 bg-black/40 z-40" />
-                    <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white rounded-xl shadow-xl w-full max-w-md p-6 z-50">
-                        <Dialog.Title className="text-lg font-bold text-gray-900 mb-4">Create New Member</Dialog.Title>
+                    <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+                    <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl bg-white p-6 shadow-xl">
+                        <Dialog.Title className="mb-4 text-lg font-bold text-gray-900">
+                            Create New Member
+                        </Dialog.Title>
                         <form onSubmit={handleCreate}>
                             <div className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">First Name</label>
-                                    <input 
-                                        type="text" 
+                                    <label className="mb-1 block text-sm font-medium text-gray-700">
+                                        First Name
+                                    </label>
+                                    <input
+                                        type="text"
                                         required
                                         value={createForm.first_name}
-                                        onChange={e => setCreateForm({...createForm, first_name: e.target.value})}
-                                        className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500"
+                                        onChange={(e) =>
+                                            setCreateForm({
+                                                ...createForm,
+                                                first_name: e.target.value,
+                                            })
+                                        }
+                                        className="w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Middle Name (Optional)</label>
-                                    <input 
-                                        type="text" 
+                                    <label className="mb-1 block text-sm font-medium text-gray-700">
+                                        Middle Name (Optional)
+                                    </label>
+                                    <input
+                                        type="text"
                                         value={createForm.middle_name}
-                                        onChange={e => setCreateForm({...createForm, middle_name: e.target.value})}
-                                        className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500"
+                                        onChange={(e) =>
+                                            setCreateForm({
+                                                ...createForm,
+                                                middle_name: e.target.value,
+                                            })
+                                        }
+                                        className="w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
-                                    <input 
-                                        type="text" 
+                                    <label className="mb-1 block text-sm font-medium text-gray-700">
+                                        Last Name
+                                    </label>
+                                    <input
+                                        type="text"
                                         required
                                         value={createForm.last_name}
-                                        onChange={e => setCreateForm({...createForm, last_name: e.target.value})}
-                                        className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500"
+                                        onChange={(e) =>
+                                            setCreateForm({
+                                                ...createForm,
+                                                last_name: e.target.value,
+                                            })
+                                        }
+                                        className="w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">IPPIS No (Optional)</label>
-                                    <input 
-                                        type="text" 
+                                    <label className="mb-1 block text-sm font-medium text-gray-700">
+                                        IPPIS No (Optional)
+                                    </label>
+                                    <input
+                                        type="text"
                                         value={createForm.ippis_no}
-                                        onChange={e => setCreateForm({...createForm, ippis_no: e.target.value})}
-                                        className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500"
+                                        onChange={(e) =>
+                                            setCreateForm({
+                                                ...createForm,
+                                                ippis_no: e.target.value,
+                                            })
+                                        }
+                                        className="w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
-                                    <input 
-                                        type="email" 
+                                    <label className="mb-1 block text-sm font-medium text-gray-700">
+                                        Email Address
+                                    </label>
+                                    <input
+                                        type="email"
                                         required
                                         value={createForm.email}
-                                        onChange={e => setCreateForm({...createForm, email: e.target.value})}
-                                        className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500"
+                                        onChange={(e) =>
+                                            setCreateForm({
+                                                ...createForm,
+                                                email: e.target.value,
+                                            })
+                                        }
+                                        className="w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                                    <select 
+                                    <label className="mb-1 block text-sm font-medium text-gray-700">
+                                        Status
+                                    </label>
+                                    <select
                                         required
                                         value={createForm.status}
-                                        onChange={e => setCreateForm({...createForm, status: e.target.value})}
-                                        className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500"
+                                        onChange={(e) =>
+                                            setCreateForm({
+                                                ...createForm,
+                                                status: e.target.value,
+                                            })
+                                        }
+                                        className="w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                                     >
                                         <option value="active">Active</option>
                                         <option value="pending">Pending</option>
-                                        <option value="suspended">Suspended</option>
-                                        <option value="inactive">Inactive</option>
+                                        <option value="suspended">
+                                            Suspended
+                                        </option>
+                                        <option value="inactive">
+                                            Inactive
+                                        </option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Monthly Savings Commitment</label>
-                                    <input 
-                                        type="number" 
+                                    <label className="mb-1 block text-sm font-medium text-gray-700">
+                                        Monthly Savings Commitment
+                                    </label>
+                                    <input
+                                        type="number"
                                         required
                                         min="0"
                                         step="0.01"
-                                        value={createForm.monthly_savings_commitment}
-                                        onChange={e => setCreateForm({...createForm, monthly_savings_commitment: e.target.value})}
-                                        className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-emerald-500 focus:border-emerald-500"
+                                        value={
+                                            createForm.monthly_savings_commitment
+                                        }
+                                        onChange={(e) =>
+                                            setCreateForm({
+                                                ...createForm,
+                                                monthly_savings_commitment:
+                                                    e.target.value,
+                                            })
+                                        }
+                                        className="w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
                                     />
                                 </div>
                                 <p className="text-xs text-gray-500">
-                                    Default password will be generated as <strong>FirstName1234</strong>. The user will be forced to change it upon first login.
+                                    Default password will be generated as{' '}
+                                    <strong>FirstName1234</strong>. The user
+                                    will be forced to change it upon first
+                                    login.
                                 </p>
                             </div>
                             <div className="mt-6 flex justify-end gap-3">
-                                <button type="button" onClick={() => setIsCreateOpen(false)} className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg">Cancel</button>
-                                <button type="submit" className="px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">Create Member</button>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsCreateOpen(false)}
+                                    className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+                                >
+                                    Create Member
+                                </button>
                             </div>
                         </form>
                     </Dialog.Content>
@@ -367,39 +568,59 @@ export default function MemberIndex({ members, filters }: { members: any, filter
             {/* Import CSV Modal */}
             <Dialog.Root open={isImportOpen} onOpenChange={setIsImportOpen}>
                 <Dialog.Portal>
-                    <Dialog.Overlay className="fixed inset-0 bg-black/40 z-40" />
-                    <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white rounded-xl shadow-xl w-full max-w-md p-6 z-50">
-                        <Dialog.Title className="text-lg font-bold text-gray-900 mb-4">Import Members via CSV</Dialog.Title>
+                    <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+                    <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl bg-white p-6 shadow-xl">
+                        <Dialog.Title className="mb-4 text-lg font-bold text-gray-900">
+                            Import Members via CSV
+                        </Dialog.Title>
                         <form onSubmit={handleImport}>
                             <div className="space-y-4">
-                                <div className="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center hover:border-emerald-500 transition-colors">
-                                    <input 
-                                        type="file" 
+                                <div className="rounded-xl border-2 border-dashed border-gray-300 p-8 text-center transition-colors hover:border-emerald-500">
+                                    <input
+                                        type="file"
                                         accept=".csv,.txt"
-                                        onChange={e => setImportFile(e.target.files?.[0] || null)}
-                                        className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100"
+                                        onChange={(e) =>
+                                            setImportFile(
+                                                e.target.files?.[0] || null,
+                                            )
+                                        }
+                                        className="block w-full text-sm text-gray-500 file:mr-4 file:rounded-full file:border-0 file:bg-emerald-50 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-emerald-700 hover:file:bg-emerald-100"
                                     />
                                 </div>
                                 <p className="text-xs text-gray-500">
-                                    Upload a CSV file containing at least <strong>first_name</strong>, <strong>last_name</strong>, <strong>email</strong>, and optionally <strong>monthly_savings_commitment</strong> columns. Default passwords (FirstName1234) will be generated automatically.
+                                    Upload a CSV file containing at least{' '}
+                                    <strong>first_name</strong>,{' '}
+                                    <strong>last_name</strong>,{' '}
+                                    <strong>email</strong>, and optionally{' '}
+                                    <strong>monthly_savings_commitment</strong>{' '}
+                                    columns. Default passwords (FirstName1234)
+                                    will be generated automatically.
                                 </p>
                             </div>
                             <div className="mt-6 flex justify-end gap-3">
-                                <button type="button" onClick={() => setIsImportOpen(false)} className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg">Cancel</button>
-                                <button type="submit" disabled={!importFile} className="px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-50">Upload & Import</button>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsImportOpen(false)}
+                                    className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={!importFile}
+                                    className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                                >
+                                    Upload & Import
+                                </button>
                             </div>
                         </form>
                     </Dialog.Content>
                 </Dialog.Portal>
             </Dialog.Root>
-
         </>
     );
 }
 
-
 MemberIndex.layout = (page: any) => (
-    <AdminLayout title="Members Directory">
-        {page}
-    </AdminLayout>
+    <AdminLayout title="Members Directory">{page}</AdminLayout>
 );
