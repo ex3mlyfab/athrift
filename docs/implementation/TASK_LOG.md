@@ -1536,3 +1536,33 @@ Follow-ups: guarantor obligations on other members' loans are not checked; payou
 details are not captured (admin records the disbursement outside the system); run
 `php artisan migrate --force` and re-run `db:seed --class=RbacSeeder` on deploy to add
 the new permissions.
+
+## 2026-11-28T09:55Z — EXIT-02 — completed
+
+Owner: AI assistant
+Summary: Closes the EXIT-01 payout-destination gap. Exit applications now capture the
+bank account that should receive the net payout (bank name, account name, 10-digit
+NUBAN) and store it on the request so finance has a definite disbursement destination.
+The portal application dialog requires the three fields with inline validation, the
+pending-application card shows the recorded destination, and the admin queue shows the
+bank and account number under the payout amount plus a full payout-account block in the
+approve dialog. `MembershipExitService::submit()` now takes a typed payout array and
+persists it alongside the fee snapshot. The other EXIT-01 follow-up (guarantor
+obligations) was assessed and is not applicable: the existing `guarantors` table holds
+KYC referees attached to `member_profiles`, and no loan-guarantor concept exists.
+Files: `database/migrations/2026_11_28_070200_add_payout_details_to_membership_exit_requests_table.php`
+(new), `app/Models/MembershipExitRequest.php`, `app/Services/MembershipExitService.php`,
+`app/Http/Controllers/Portal/MembershipExitController.php`,
+`resources/js/pages/portal/membership/exit.tsx`,
+`resources/js/pages/admin/membership-exits/index.tsx`,
+`tests/Feature/MembershipExitTest.php`
+Verification:
+- `artisan test --compact tests/Feature/MembershipExitTest.php` → 15 passed (124 assertions)
+- `artisan test --compact` (full suite) → 468 passed (2922 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → passed
+- `npm run types:check` → no errors; Prettier/ESLint on the changed pages → clean;
+  `npm run build` → succeeded
+- `artisan migrate --force` applied the payout-details migration to the local database
+Follow-ups: production needs `php artisan migrate --force`. Any exit requests created
+before this change have no bank details stored; finance must collect them out-of-band.
+Bank names are free text — there is no directory lookup or account-name verification.

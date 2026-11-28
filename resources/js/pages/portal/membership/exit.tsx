@@ -3,6 +3,7 @@ import {
     AlertTriangle,
     CheckCircle2,
     DoorOpen,
+    Landmark,
     ShieldCheck,
     Wallet,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
@@ -48,6 +50,9 @@ interface PendingRequest {
     id: string;
     status: string;
     reason: string | null;
+    payout_bank_name: string | null;
+    payout_account_name: string | null;
+    payout_account_number: string | null;
     total_savings: number;
     fee_percentage: number;
     fee_amount: number;
@@ -104,6 +109,9 @@ export default function MembershipExit({
     const [cancelOpen, setCancelOpen] = useState(false);
 
     const { data, setData, post, processing, errors, reset } = useForm({
+        payout_bank_name: '',
+        payout_account_name: '',
+        payout_account_number: '',
         reason: '',
     });
 
@@ -203,6 +211,27 @@ export default function MembershipExit({
                                     </dd>
                                 </div>
                             </dl>
+
+                            {pending_request.payout_bank_name && (
+                                <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-white/70 px-3 py-2 text-sm dark:border-amber-800 dark:bg-amber-950/40">
+                                    <Landmark className="mt-0.5 size-4 shrink-0 text-amber-800 dark:text-amber-300" />
+                                    <div>
+                                        <p className="font-semibold text-amber-900 dark:text-amber-200">
+                                            Payout account
+                                        </p>
+                                        <p className="text-amber-900/80 dark:text-amber-300/80">
+                                            {
+                                                pending_request.payout_account_name
+                                            }{' '}
+                                            · {pending_request.payout_bank_name}{' '}
+                                            ·{' '}
+                                            {
+                                                pending_request.payout_account_number
+                                            }
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
 
                             {pending_request.reason && (
                                 <p className="rounded-lg border border-amber-200 bg-white/70 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
@@ -455,14 +484,95 @@ export default function MembershipExit({
                                                         after the{' '}
                                                         {fee_percentage}% fee
                                                         once finance approves.
-                                                        This cannot be undone
-                                                        after approval.
+                                                        Enter the bank account
+                                                        that should receive the
+                                                        payout. This cannot be
+                                                        undone after approval.
                                                     </DialogDescription>
                                                 </DialogHeader>
                                                 <form
                                                     onSubmit={submit}
                                                     className="space-y-4"
                                                 >
+                                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                                        <div className="space-y-2">
+                                                            <Label htmlFor="payout_bank_name">
+                                                                Bank
+                                                            </Label>
+                                                            <Input
+                                                                id="payout_bank_name"
+                                                                value={
+                                                                    data.payout_bank_name
+                                                                }
+                                                                onChange={(e) =>
+                                                                    setData(
+                                                                        'payout_bank_name',
+                                                                        e.target
+                                                                            .value,
+                                                                    )
+                                                                }
+                                                                placeholder="e.g. GTBank"
+                                                            />
+                                                            <InputError
+                                                                message={
+                                                                    errors.payout_bank_name
+                                                                }
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-2">
+                                                            <Label htmlFor="payout_account_number">
+                                                                Account number
+                                                            </Label>
+                                                            <Input
+                                                                id="payout_account_number"
+                                                                inputMode="numeric"
+                                                                maxLength={10}
+                                                                value={
+                                                                    data.payout_account_number
+                                                                }
+                                                                onChange={(e) =>
+                                                                    setData(
+                                                                        'payout_account_number',
+                                                                        e.target.value.replace(
+                                                                            /\D/g,
+                                                                            '',
+                                                                        ),
+                                                                    )
+                                                                }
+                                                                placeholder="10-digit NUBAN"
+                                                            />
+                                                            <InputError
+                                                                message={
+                                                                    errors.payout_account_number
+                                                                }
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-2 sm:col-span-2">
+                                                            <Label htmlFor="payout_account_name">
+                                                                Account name
+                                                            </Label>
+                                                            <Input
+                                                                id="payout_account_name"
+                                                                value={
+                                                                    data.payout_account_name
+                                                                }
+                                                                onChange={(e) =>
+                                                                    setData(
+                                                                        'payout_account_name',
+                                                                        e.target
+                                                                            .value,
+                                                                    )
+                                                                }
+                                                                placeholder="Name on the bank account"
+                                                            />
+                                                            <InputError
+                                                                message={
+                                                                    errors.payout_account_name
+                                                                }
+                                                            />
+                                                        </div>
+                                                    </div>
+
                                                     <div className="space-y-2">
                                                         <Label htmlFor="reason">
                                                             Reason for leaving

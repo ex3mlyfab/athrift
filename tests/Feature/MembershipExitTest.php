@@ -82,17 +82,57 @@ function exitTestFeeSetting(float $percentage): void
     );
 }
 
+/**
+ * @return array{bank_name: string, account_name: string, account_number: string}
+ */
+function exitTestPayout(): array
+{
+    return [
+        'bank_name' => 'GTBank',
+        'account_name' => 'Test Member',
+        'account_number' => '0123456789',
+    ];
+}
+
 it('blocks an exit application while a loan is still outstanding', function () {
     $member = exitTestMember();
     exitTestAccount($member, 1000);
     exitTestLoan($member, 'active');
 
     $this->actingAs($member)
-        ->post('/portal/membership/exit', ['reason' => 'Relocating'])
+        ->post('/portal/membership/exit', [
+            'payout_bank_name' => 'GTBank',
+            'payout_account_name' => 'Test Member',
+            'payout_account_number' => '0123456789',
+            'reason' => 'Relocating',
+        ])
         ->assertSessionHasErrors('reason');
 
     expect(MembershipExitRequest::count())->toBe(0)
         ->and($member->fresh()->status)->toBe('active');
+});
+
+it('requires valid payout bank details when a member applies', function () {
+    $member = exitTestMember();
+    exitTestAccount($member, 1000);
+
+    $this->actingAs($member)
+        ->post('/portal/membership/exit', ['reason' => 'Relocating'])
+        ->assertSessionHasErrors([
+            'payout_bank_name',
+            'payout_account_name',
+            'payout_account_number',
+        ]);
+
+    $this->actingAs($member)
+        ->post('/portal/membership/exit', [
+            'payout_bank_name' => 'GTBank',
+            'payout_account_name' => 'Test Member',
+            'payout_account_number' => '12345',
+        ])
+        ->assertSessionHasErrors('payout_account_number');
+
+    expect(MembershipExitRequest::count())->toBe(0);
 });
 
 it('snapshots the fee percentage and totals when a member applies', function () {
@@ -103,12 +143,20 @@ it('snapshots the fee percentage and totals when a member applies', function () 
     exitTestAccount($member, 500, 'Target');
 
     $this->actingAs($member)
-        ->post('/portal/membership/exit', ['reason' => 'Relocating'])
+        ->post('/portal/membership/exit', [
+            'payout_bank_name' => 'GTBank',
+            'payout_account_name' => 'Test Member',
+            'payout_account_number' => '0123456789',
+            'reason' => 'Relocating',
+        ])
         ->assertRedirect();
 
     $exitRequest = MembershipExitRequest::sole();
 
     expect($exitRequest->status)->toBe('pending')
+        ->and($exitRequest->payout_bank_name)->toBe('GTBank')
+        ->and($exitRequest->payout_account_name)->toBe('Test Member')
+        ->and($exitRequest->payout_account_number)->toBe('0123456789')
         ->and((float) $exitRequest->total_savings)->toBe(1500.0)
         ->and((float) $exitRequest->fee_percentage)->toBe(5.0)
         ->and((float) $exitRequest->fee_amount)->toBe(75.0)
@@ -121,7 +169,7 @@ it('rounds the fee per account so fee plus payout equals the balance', function 
     $member = exitTestMember();
     exitTestAccount($member, 333.33);
 
-    app(MembershipExitService::class)->submit($member);
+    app(MembershipExitService::class)->submit($member, exitTestPayout());
 
     $exitRequest = MembershipExitRequest::sole();
 
@@ -145,7 +193,7 @@ it('approves an exit, closes accounts, pays out, and marks the member exited', f
         'status' => 'active',
     ]);
 
-    $exitRequest = app(MembershipExitService::class)->submit($member);
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
     $admin = exitTestAdmin();
 
     $this->actingAs($admin, 'admin')
@@ -191,7 +239,7 @@ it('is idempotent when an approved exit is approved again', function () {
     $member = exitTestMember();
     exitTestAccount($member, 1000);
 
-    $exitRequest = app(MembershipExitService::class)->submit($member);
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
     $admin = exitTestAdmin();
 
     $this->actingAs($admin, 'admin')
@@ -209,7 +257,7 @@ it('rejects an exit without moving money or ending membership', function () {
     $member = exitTestMember();
     $account = exitTestAccount($member, 1000);
 
-    $exitRequest = app(MembershipExitService::class)->submit($member);
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
     $admin = exitTestAdmin();
 
     $this->actingAs($admin, 'admin')
@@ -231,7 +279,7 @@ it('blocks approval when a loan was taken after the application', function () {
     $member = exitTestMember();
     $account = exitTestAccount($member, 1000);
 
-    $exitRequest = app(MembershipExitService::class)->submit($member);
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
     exitTestLoan($member);
 
     $admin = exitTestAdmin();
@@ -253,7 +301,7 @@ it('pays out the full balance when the fee is zero and nothing when the fee is o
     $member = exitTestMember();
     exitTestAccount($member, 1000);
 
-    $exitRequest = app(MembershipExitService::class)->submit($member);
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
     $admin = exitTestAdmin();
 
     $this->actingAs($admin, 'admin')
@@ -281,7 +329,7 @@ it('lets a member cancel a pending exit application', function () {
     $member = exitTestMember();
     exitTestAccount($member, 1000);
 
-    app(MembershipExitService::class)->submit($member);
+    app(MembershipExitService::class)->submit($member, exitTestPayout());
 
     $this->actingAs($member)
         ->delete('/portal/membership/exit')
@@ -312,7 +360,7 @@ it('blocks an exited member from signing in or using the portal', function () {
     exitTestAccount($member, 1000);
 
     app(MembershipExitService::class)->approve(
-        app(MembershipExitService::class)->submit($member),
+        app(MembershipExitService::class)->submit($member, exitTestPayout()),
         exitTestAdmin(),
     );
 
@@ -340,4 +388,29 @@ it('validates the withdrawal fee setting range and persists it', function () {
         ->assertSessionHasNoErrors();
 
     expect((float) app(MembershipExitService::class)->feePercentage())->toBe(7.5);
+});
+
+it('shows the payout account on the portal pending request and admin queue', function () {
+    $member = exitTestMember();
+    exitTestAccount($member, 1000);
+
+    app(MembershipExitService::class)->submit($member, exitTestPayout());
+
+    $this->actingAs($member)
+        ->get('/portal/membership/exit')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('portal/membership/exit')
+            ->where('pending_request.payout_bank_name', 'GTBank')
+            ->where('pending_request.payout_account_name', 'Test Member')
+            ->where('pending_request.payout_account_number', '0123456789'));
+
+    $this->actingAs(exitTestAdmin(), 'admin')
+        ->get('/admin/membership-exits')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('admin/membership-exits/index')
+            ->where('requests.data.0.payout_bank_name', 'GTBank')
+            ->where('requests.data.0.payout_account_name', 'Test Member')
+            ->where('requests.data.0.payout_account_number', '0123456789'));
 });

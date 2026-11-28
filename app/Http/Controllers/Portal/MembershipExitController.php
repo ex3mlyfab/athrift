@@ -41,11 +41,18 @@ class MembershipExitController extends Controller
     public function store(Request $request, MembershipExitService $service): RedirectResponse
     {
         $validated = $request->validate([
+            'payout_bank_name' => ['required', 'string', 'max:100'],
+            'payout_account_name' => ['required', 'string', 'max:120'],
+            'payout_account_number' => ['required', 'digits:10'],
             'reason' => ['nullable', 'string', 'max:1000'],
         ]);
 
         try {
-            $service->submit($request->user(), $validated['reason'] ?? null);
+            $service->submit($request->user(), [
+                'bank_name' => $validated['payout_bank_name'],
+                'account_name' => $validated['payout_account_name'],
+                'account_number' => $validated['payout_account_number'],
+            ], $validated['reason'] ?? null);
         } catch (DomainException $e) {
             return back()->withErrors(['reason' => $e->getMessage()]);
         }
@@ -83,6 +90,9 @@ class MembershipExitController extends Controller
             'id' => $exitRequest->id,
             'status' => $exitRequest->status,
             'reason' => $exitRequest->reason,
+            'payout_bank_name' => $exitRequest->payout_bank_name,
+            'payout_account_name' => $exitRequest->payout_account_name,
+            'payout_account_number' => $exitRequest->payout_account_number,
             'total_savings' => (float) $exitRequest->total_savings,
             'fee_percentage' => (float) $exitRequest->fee_percentage,
             'fee_amount' => (float) $exitRequest->fee_amount,

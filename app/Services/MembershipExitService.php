@@ -111,9 +111,12 @@ class MembershipExitService
         ];
     }
 
-    public function submit(User $member, ?string $reason = null): MembershipExitRequest
+    /**
+     * @param  array{bank_name: string, account_name: string, account_number: string}  $payout
+     */
+    public function submit(User $member, array $payout, ?string $reason = null): MembershipExitRequest
     {
-        return DB::transaction(function () use ($member, $reason): MembershipExitRequest {
+        return DB::transaction(function () use ($member, $payout, $reason): MembershipExitRequest {
             // Serialise submissions so two clicks cannot create two requests.
             $lockedMember = User::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
 
@@ -133,6 +136,9 @@ class MembershipExitService
                 'user_id' => $lockedMember->id,
                 'status' => 'pending',
                 'reason' => $reason,
+                'payout_bank_name' => $payout['bank_name'],
+                'payout_account_name' => $payout['account_name'],
+                'payout_account_number' => $payout['account_number'],
                 'total_savings' => $totalKobo / 100,
                 'fee_percentage' => $percentage,
                 'fee_amount' => $feeKobo / 100,

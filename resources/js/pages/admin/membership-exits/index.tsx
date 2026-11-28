@@ -35,6 +35,9 @@ interface ExitRequest {
     id: string;
     status: 'pending' | 'approved' | 'rejected' | 'cancelled';
     reason: string | null;
+    payout_bank_name: string | null;
+    payout_account_name: string | null;
+    payout_account_number: string | null;
     total_savings: string;
     fee_percentage: string;
     fee_amount: string;
@@ -336,6 +339,17 @@ export default function MembershipExitsIndex({
                                                         {formatCurrency(
                                                             exitRequest.net_payout,
                                                         )}
+                                                        {exitRequest.payout_bank_name && (
+                                                            <div className="text-xs font-normal text-muted-foreground">
+                                                                {
+                                                                    exitRequest.payout_bank_name
+                                                                }{' '}
+                                                                ·{' '}
+                                                                {
+                                                                    exitRequest.payout_account_number
+                                                                }
+                                                            </div>
+                                                        )}
                                                     </td>
                                                     <td className="py-3 pr-4">
                                                         <span
@@ -459,6 +473,20 @@ export default function MembershipExitsIndex({
                             )}
                         </DialogDescription>
                     </DialogHeader>
+                    {approving?.payout_bank_name && (
+                        <div className="rounded-lg border border-border bg-slate-50 px-4 py-3 text-sm dark:bg-slate-900">
+                            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                Payout account
+                            </p>
+                            <p className="mt-1 font-medium">
+                                {approving.payout_account_name}
+                            </p>
+                            <p className="text-muted-foreground">
+                                {approving.payout_bank_name} ·{' '}
+                                {approving.payout_account_number}
+                            </p>
+                        </div>
+                    )}
                     <DialogFooter className="gap-2">
                         <DialogClose asChild>
                             <Button type="button" variant="outline">

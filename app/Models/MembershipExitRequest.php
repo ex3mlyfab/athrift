@@ -16,6 +16,9 @@ use Illuminate\Support\Carbon;
  * @property string $user_id
  * @property string $status 'pending' | 'approved' | 'rejected' | 'cancelled'
  * @property string|null $reason
+ * @property string|null $payout_bank_name
+ * @property string|null $payout_account_name
+ * @property string|null $payout_account_number
  * @property string $total_savings
  * @property string $fee_percentage
  * @property string $fee_amount
