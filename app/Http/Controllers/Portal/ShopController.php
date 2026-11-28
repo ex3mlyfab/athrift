@@ -95,40 +95,41 @@ class ShopController extends Controller
         ]);
     }
 
-    public function updateCart(Request $request)
+    public function updateCart(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'product_id' => 'required|exists:products,id',
             'quantity' => 'required|integer|min:0|max:'.Cart::MAX_QUANTITY,
         ]);
 
-        $product = Product::findOrFail($validated['product_id']);
+        $product = Product::findOrFail((string) $validated['product_id']);
 
         if (! $product->is_active) {
             return back()->withErrors(['cart' => $product->name.' is no longer available.']);
         }
 
+        $quantity = (int) $validated['quantity'];
         $available = $this->inventory->availableStock($product);
 
-        if ($validated['quantity'] > 0 && $available !== null && $available < $validated['quantity']) {
+        if ($quantity > 0 && $available !== null && $available < $quantity) {
             return back()->withErrors([
                 'cart' => "Only {$available} unit(s) of {$product->name} are available.",
             ]);
         }
 
-        $this->cart->put($product->id, (int) $validated['quantity']);
+        $this->cart->put($product->id, $quantity);
 
         return back();
     }
 
-    public function removeFromCart(Product $product)
+    public function removeFromCart(Product $product): RedirectResponse
     {
         $this->cart->remove($product->id);
 
         return back();
     }
 
-    public function checkout(Request $request)
+    public function checkout(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'payment_method' => 'required|in:savings,transfer,cash,loan,card',
@@ -152,16 +153,16 @@ class ShopController extends Controller
         }
 
         $options = [
-            'payment_method' => $validated['payment_method'],
-            'idempotency_key' => $validated['idempotency_key'],
-            'savings_account_id' => $validated['savings_account_id'] ?? null,
-            'fulfilment_type' => $validated['fulfilment_type'],
-            'delivery_address' => $validated['delivery_address'] ?? null,
-            'notes' => $validated['notes'] ?? null,
+            'payment_method' => (string) $validated['payment_method'],
+            'idempotency_key' => (string) $validated['idempotency_key'],
+            'savings_account_id' => isset($validated['savings_account_id']) ? (string) $validated['savings_account_id'] : null,
+            'fulfilment_type' => (string) $validated['fulfilment_type'],
+            'delivery_address' => isset($validated['delivery_address']) ? (string) $validated['delivery_address'] : null,
+            'notes' => isset($validated['notes']) ? (string) $validated['notes'] : null,
         ];
 
         if ($validated['payment_method'] === 'loan') {
-            $options['loan_product'] = LoanProduct::findOrFail($validated['loan_product_id']);
+            $options['loan_product'] = LoanProduct::findOrFail((string) $validated['loan_product_id']);
             $options['tenure_months'] = (int) $validated['tenure_months'];
         }
 
@@ -301,7 +302,7 @@ class ShopController extends Controller
             ->get()
             ->map(fn (UserSavingsAccount $account): array => [
                 'id' => $account->id,
-                'plan' => $account->savingsPlan?->name,
+                'plan' => $account->savingsPlan->name,
                 'balance' => (float) $account->balance,
             ])
             ->all();
@@ -328,7 +329,7 @@ class ShopController extends Controller
             'notes' => $sale->notes,
             'items' => $sale->items->map(fn ($item): array => [
                 'id' => $item->id,
-                'name' => $item->product?->name,
+                'name' => $item->product->name,
                 'quantity' => (int) $item->quantity,
                 'unit_price' => (float) $item->unit_price,
                 'subtotal' => (float) $item->subtotal,

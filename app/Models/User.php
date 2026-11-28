@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use NotificationChannels\WebPush\HasPushSubscriptions;
 
 /**
  * The User Eloquent model — the single authentication entity for both guards.
@@ -59,6 +60,7 @@ class User extends Authenticatable implements PasskeyUser
     /** @use HasFactory<UserFactory> */
     use HasFactory;
 
+    use HasPushSubscriptions;
     use HasUlids;
     use Notifiable;
     use PasskeyAuthenticatable;
@@ -129,6 +131,9 @@ class User extends Authenticatable implements PasskeyUser
     /**
      * The roles assigned to this user.
      */
+    /**
+     * @return BelongsToMany<Role, $this>
+     */
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Role::class, 'user_roles')
@@ -137,6 +142,8 @@ class User extends Authenticatable implements PasskeyUser
 
     /**
      * The member profile (KYC details) associated with this user.
+     *
+     * @return HasOne<MemberProfile, $this>
      */
     public function profile(): HasOne
     {
@@ -145,6 +152,8 @@ class User extends Authenticatable implements PasskeyUser
 
     /**
      * The loans associated with this user.
+     *
+     * @return HasMany<Loan, $this>
      */
     public function loans(): HasMany
     {
@@ -153,6 +162,8 @@ class User extends Authenticatable implements PasskeyUser
 
     /**
      * The savings accounts associated with this user.
+     *
+     * @return HasMany<UserSavingsAccount, $this>
      */
     public function savingsAccounts(): HasMany
     {
@@ -209,6 +220,8 @@ class User extends Authenticatable implements PasskeyUser
 
     /**
      * Get the user's full name.
+     *
+     * @return Attribute<string, never>
      */
     protected function name(): Attribute
     {

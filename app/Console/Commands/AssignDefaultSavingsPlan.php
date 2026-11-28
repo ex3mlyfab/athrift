@@ -15,14 +15,14 @@ class AssignDefaultSavingsPlan extends Command
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(): int
     {
         $defaultPlan = SavingsPlan::where('is_default', true)->first();
 
         if (! $defaultPlan) {
             $this->error('No default savings plan found.');
 
-            return;
+            return self::FAILURE;
         }
 
         $members = User::where('type', 'member')
@@ -51,5 +51,7 @@ class AssignDefaultSavingsPlan extends Command
         }
 
         $this->info("Assigned default savings plan to {$count} members.");
+
+        return self::SUCCESS;
     }
 }

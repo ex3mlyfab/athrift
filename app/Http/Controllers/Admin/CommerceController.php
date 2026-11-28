@@ -16,7 +16,7 @@ use Inertia\Response;
 
 class CommerceController extends Controller
 {
-    public function sales()
+    public function sales(): Response
     {
         $sales = Sale::with('member')->orderBy('sale_date', 'desc')->get();
 
@@ -52,8 +52,8 @@ class CommerceController extends Controller
                 ->get()
                 ->map(fn (InventoryTransaction $transaction): array => [
                     'id' => $transaction->id,
-                    'product' => $transaction->product?->name,
-                    'sku' => $transaction->product?->sku,
+                    'product' => $transaction->product->name,
+                    'sku' => $transaction->product->sku,
                     'quantity' => (int) $transaction->quantity,
                     'reason' => $transaction->reason,
                     'notes' => $transaction->notes,
@@ -79,7 +79,7 @@ class CommerceController extends Controller
             'unit_cost' => ['nullable', 'numeric', 'min:0'],
         ]);
 
-        $product = Product::findOrFail($data['product_id']);
+        $product = Product::findOrFail((string) $data['product_id']);
         $admin = $request->user('admin');
 
         try {

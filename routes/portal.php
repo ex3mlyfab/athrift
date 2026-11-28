@@ -9,6 +9,8 @@ use App\Http\Controllers\Portal\Auth\LogoutController;
 use App\Http\Controllers\Portal\DashboardController;
 use App\Http\Controllers\Portal\KycController;
 use App\Http\Controllers\Portal\LoanController;
+use App\Http\Controllers\Portal\NotificationController;
+use App\Http\Controllers\Portal\PushSubscriptionController;
 use App\Http\Controllers\Portal\SavingsController;
 use App\Http\Controllers\Portal\ShopController;
 use App\Http\Controllers\Portal\StatementController;
@@ -105,6 +107,15 @@ Route::prefix('portal')->name('portal.')->group(function (): void {
                     ->name('checkout');
                 Route::get('/{product}', [ShopController::class, 'show'])->name('show');
             });
+
+            // Push subscriptions
+            Route::post('/push/subscriptions', [PushSubscriptionController::class, 'store'])->name('push.subscriptions.store');
+            Route::delete('/push/subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push.subscriptions.destroy');
+
+            // Notification inbox
+            Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+            Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+            Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
 
             Route::get('/orders', [ShopController::class, 'orders'])->name('orders.index');
             Route::post('/orders/{sale}/returns', [ShopController::class, 'requestReturn'])

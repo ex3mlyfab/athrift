@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use Database\Seeders\Concerns\ReportsProgress;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 
@@ -17,6 +18,8 @@ use RuntimeException;
  */
 final class ProductionSeeder extends Seeder
 {
+    use ReportsProgress;
+
     public function run(): void
     {
         $email = (string) config('seed.admin.email', '');
@@ -36,7 +39,7 @@ final class ProductionSeeder extends Seeder
             RbacSeeder::class,
         ]);
 
-        $this->command?->info('Production base data seeded. Super admin: '.$email);
+        $this->consoleCommand()?->info('Production base data seeded. Super admin: '.$email);
     }
 
     private function assertStrongPassword(string $password): void

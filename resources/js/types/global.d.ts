@@ -13,6 +13,8 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             sidebarOpen: boolean;
+            unread_notifications: number;
+            vapid_public_key: string | null;
             impersonating: {
                 admin_name: string;
                 admin_email: string | null;

@@ -4,15 +4,18 @@ namespace Database\Seeders;
 
 use App\Models\Role;
 use App\Models\User;
+use Database\Seeders\Concerns\ReportsProgress;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 class ManualTestSeeder extends Seeder
 {
+    use ReportsProgress;
+
     public function run(): void
     {
         if (app()->environment('production')) {
-            $this->command?->warn('ManualTestSeeder is disabled in production.');
+            $this->consoleCommand()?->warn('ManualTestSeeder is disabled in production.');
 
             return;
         }
@@ -80,9 +83,9 @@ class ManualTestSeeder extends Seeder
             }
         }
 
-        $this->command->info('Manual test users seeded successfully!');
-        $this->command->info('--------------------------------------');
-        $this->command->info('Admins: staff@athrift.local, loanofficer@athrift.local (Password: password)');
-        $this->command->info('Members: alice@athrift.local, bob@athrift.local, charlie@athrift.local (Password: password)');
+        $this->consoleCommand()?->info('Manual test users seeded successfully!');
+        $this->consoleCommand()?->info('--------------------------------------');
+        $this->consoleCommand()?->info('Admins: staff@athrift.local, loanofficer@athrift.local (Password: password)');
+        $this->consoleCommand()?->info('Members: alice@athrift.local, bob@athrift.local, charlie@athrift.local (Password: password)');
     }
 }

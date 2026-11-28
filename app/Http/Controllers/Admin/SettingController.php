@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\CooperativeSetting;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class SettingController extends Controller
 {
-    public function edit()
+    public function edit(): Response
     {
         $settings = CooperativeSetting::all()->pluck('value', 'key')->toArray();
 
@@ -18,7 +20,7 @@ class SettingController extends Controller
         ]);
     }
 
-    public function update(Request $request)
+    public function update(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'cooperative_name' => 'nullable|string|max:255',

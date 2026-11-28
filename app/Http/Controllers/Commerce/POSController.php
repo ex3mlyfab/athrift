@@ -7,12 +7,14 @@ use App\Http\Controllers\Controller;
 use App\Models\LoanProduct;
 use App\Models\Product;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class POSController extends Controller
 {
-    public function index()
+    public function index(): Response
     {
         $members = User::whereHas('roles', function ($q) {
             $q->where('name', 'member');
@@ -47,7 +49,7 @@ class POSController extends Controller
         ]);
     }
 
-    public function checkout(Request $request, OrderService $orders)
+    public function checkout(Request $request, OrderService $orders): RedirectResponse
     {
         $validated = $request->validate([
             'is_walk_in' => 'required|boolean',
@@ -69,26 +71,28 @@ class POSController extends Controller
             return redirect()->back()->withErrors(['sale_type' => 'Loan and credit sales can only be issued to registered members.']);
         }
 
-        $cartItems = collect($validated['items'])->map(function ($item) {
-            return [
-                'product' => Product::findOrFail($item['product_id']),
-                'quantity' => $item['quantity'],
-            ];
-        })->toArray();
+        /** @var array<int, array{product_id: string, quantity: int}> $rawItems */
+        $rawItems = $validated['items'];
 
-        $member = ! $validated['is_walk_in'] ? User::find($validated['member_id']) : null;
+        $cartItems = array_map(fn (array $item): array => [
+            'product' => Product::findOrFail($item['product_id']),
+            'quantity' => $item['quantity'],
+        ], $rawItems);
+
+        $isWalkIn = (bool) $validated['is_walk_in'];
+        $member = $isWalkIn ? null : User::find((string) $validated['member_id']);
 
         $options = [
-            'payment_method' => $validated['payment_method'] ?? null,
-            'notes' => $validated['notes'] ?? null,
-            'customer_name' => $validated['is_walk_in'] ? ($validated['customer_name'] ?? null) : null,
-            'customer_phone' => $validated['is_walk_in'] ? ($validated['customer_phone'] ?? null) : null,
-            'idempotency_key' => $validated['idempotency_key'] ?? null,
+            'payment_method' => isset($validated['payment_method']) ? (string) $validated['payment_method'] : null,
+            'notes' => isset($validated['notes']) ? (string) $validated['notes'] : null,
+            'customer_name' => $isWalkIn && isset($validated['customer_name']) ? (string) $validated['customer_name'] : null,
+            'customer_phone' => $isWalkIn && isset($validated['customer_phone']) ? (string) $validated['customer_phone'] : null,
+            'idempotency_key' => isset($validated['idempotency_key']) ? (string) $validated['idempotency_key'] : null,
             'actor' => $request->user('admin'),
         ];
 
         if (! empty($validated['loan_product_id'])) {
-            $options['loan_product'] = LoanProduct::find($validated['loan_product_id']);
+            $options['loan_product'] = LoanProduct::findOrFail((string) $validated['loan_product_id']);
             $options['tenure_months'] = (int) $validated['tenure_months'];
         }
 

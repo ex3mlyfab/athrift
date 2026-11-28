@@ -7,16 +7,17 @@ use App\Models\LoanRepayment;
 use App\Models\SavingsContribution;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class TransactionController extends Controller
 {
-    public function index()
+    public function index(): Response
     {
         $member = Auth::user();
 
         $savings = SavingsContribution::whereHas('userSavingsAccount', function ($q) use ($member) {
             $q->where('user_id', $member->id);
-        })->get()->map(function ($c) {
+        })->where('status', 'completed')->get()->map(function ($c) {
             return [
                 'id' => $c->id,
                 'type' => 'savings',

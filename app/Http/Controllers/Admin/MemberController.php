@@ -5,15 +5,17 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\SavingsPlan;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
+use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MemberController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $query = User::where('type', 'member')
             ->with('profile');
@@ -54,7 +56,7 @@ class MemberController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $request->validate([
             'first_name' => 'required|string|max:255',
@@ -102,7 +104,7 @@ class MemberController extends Controller
         return back()->with('success', 'Member created successfully.');
     }
 
-    public function import(Request $request)
+    public function import(Request $request): RedirectResponse
     {
         $request->validate([
             'file' => 'required|file|mimes:csv,txt|max:10240',
@@ -111,14 +113,21 @@ class MemberController extends Controller
         $file = $request->file('file');
 
         $handle = fopen($file->getPathname(), 'r');
+
+        if ($handle === false) {
+            return back()->with('error', 'The uploaded file could not be opened.');
+        }
+
         $header = fgetcsv($handle, 1000, ',');
 
         if (! $header) {
+            fclose($handle);
+
             return back()->with('error', 'Invalid CSV file format.');
         }
 
-        $header = array_map('strtolower', $header);
-        $header = array_map('trim', $header);
+        $header = array_map(fn (?string $value): string => strtolower((string) $value), $header);
+        $header = array_map(trim(...), $header);
 
         $firstNameIndex = array_search('first_name', $header);
         $lastNameIndex = array_search('last_name', $header);
@@ -188,7 +197,7 @@ class MemberController extends Controller
         return back()->with('success', "Successfully imported {$imported} members.");
     }
 
-    public function show(User $member)
+    public function show(User $member): Response
     {
         $member->load([
             'profile',
@@ -237,7 +246,7 @@ class MemberController extends Controller
         return Storage::disk('kyc')->download($path);
     }
 
-    public function verifyKyc(Request $request, User $member)
+    public function verifyKyc(Request $request, User $member): RedirectResponse
     {
         $request->validate([
             'status' => 'required|in:verified,rejected',

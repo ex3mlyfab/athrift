@@ -8,6 +8,7 @@ use App\Accounting\Exceptions\UnmappedPurposeException;
 use App\Accounting\LedgerService;
 use App\Models\ActivityLog;
 use App\Models\GoodsReceivedNote;
+use App\Models\JournalEntry;
 use App\Models\LedgerLine;
 use App\Models\Loan;
 use App\Models\LoanRepayment;
@@ -102,7 +103,7 @@ final class DashboardMetrics
         $net = LedgerLine::query()
             ->whereHas('account', fn (Builder $query) => $query->where('type', 'revenue'))
             ->whereHas('journalEntry', fn (Builder $query) => $query
-                ->onLedger()
+                ->whereIn('status', JournalEntry::LEDGER_STATUSES)
                 ->whereDate('transaction_date', '>=', $start->toDateString())
                 ->whereDate('transaction_date', '<=', $end->toDateString()))
             ->get()
@@ -120,7 +121,7 @@ final class DashboardMetrics
     {
         $current = CarbonImmutable::now()->startOfMonth();
 
-        return collect(range($months - 1, 0))
+        return array_values(collect(range($months - 1, 0))
             ->map(function (int $offset) use ($current): array {
                 $start = $current->subMonths($offset);
 
@@ -129,8 +130,7 @@ final class DashboardMetrics
                     'revenue' => (float) $this->revenueBetween($start, $start->endOfMonth()),
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -138,7 +138,7 @@ final class DashboardMetrics
      */
     private function recentActivity(): array
     {
-        return ActivityLog::query()
+        return array_values(ActivityLog::query()
             ->orderByDesc('occurred_at')
             ->take(10)
             ->get()
@@ -146,9 +146,9 @@ final class DashboardMetrics
                 'id' => $log->id,
                 'action' => $log->action,
                 'actor' => $log->actor_type,
-                'occurred_at' => $log->occurred_at?->toIso8601String(),
+                'occurred_at' => $log->occurred_at->toIso8601String(),
             ])
-            ->all();
+            ->all());
     }
 
     private function format(string $amount): string

@@ -129,7 +129,7 @@ it('leaves cash-on-pickup orders awaiting payment', function () {
         ->and((int) ProductBatch::sole()->quantity_current)->toBe(5);
 });
 
-it('creates a loan and settles a loan-financed order', function () {
+it('places a loan-financed order and waits for staff approval', function () {
     [$member] = mkt03MemberWithSavings(10000);
     $product = mkt03Product();
     $loanProduct = LoanProduct::factory()->create([
@@ -150,12 +150,16 @@ it('creates a loan and settles a loan-financed order', function () {
     $sale = Sale::sole();
     $loan = Loan::sole();
 
-    expect($sale->status)->toBe('processing')
-        ->and($sale->payment_status)->toBe('paid')
+    expect($sale->status)->toBe('pending_payment')
+        ->and($sale->payment_status)->toBe('unpaid')
         ->and($sale->loan_id)->toBe($loan->id)
         ->and($loan->user_id)->toBe($member->id)
+        ->and($loan->status)->toBe('pending')
+        ->and($loan->approved_by_id)->toBeNull()
         ->and((float) $loan->principal_amount)->toBe(4000.0)
-        ->and((int) ProductBatch::sole()->quantity_current)->toBe(3);
+        ->and($loan->repayments()->count())->toBe(0)
+        ->and((int) ProductBatch::sole()->quantity_current)->toBe(5)
+        ->and(JournalEntry::count())->toBe(0);
 });
 
 it('refuses to overdraw savings and rolls the order back', function () {

@@ -162,12 +162,13 @@ class StockAdjustmentService
      */
     private function latestUnitCost(Product $product, $activeBatches): float
     {
+        /** @var ProductBatch|null $latest */
         $latest = $activeBatches->last()
             ?? ProductBatch::query()
                 ->where('product_id', $product->id)
                 ->orderByDesc('created_at')
                 ->first();
 
-        return (float) ($latest?->unit_cost ?? 0);
+        return (float) ($latest->unit_cost ?? 0);
     }
 }

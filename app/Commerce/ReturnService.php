@@ -80,7 +80,7 @@ class ReturnService
                     throw new DomainException('A return line does not belong to this order.');
                 }
 
-                $quantity = (int) ($line['quantity'] ?? 0);
+                $quantity = $line['quantity'];
 
                 if ($quantity < 1) {
                     throw new DomainException('Every return line needs a quantity of at least one.');
@@ -90,7 +90,7 @@ class ReturnService
 
                 if ($alreadyRequested + $quantity > (int) $item->quantity) {
                     $remaining = (int) $item->quantity - $alreadyRequested;
-                    throw new DomainException("Only {$remaining} unit(s) of {$item->product?->name} remain returnable.");
+                    throw new DomainException("Only {$remaining} unit(s) of {$item->product->name} remain returnable.");
                 }
 
                 $requestedThisTime[$item->id] = ($requestedThisTime[$item->id] ?? 0) + $quantity;
@@ -157,10 +157,6 @@ class ReturnService
 
             foreach ($locked->items as $line) {
                 $item = $line->saleItem;
-
-                if ($item === null) {
-                    continue;
-                }
 
                 $amount += (float) $line->unit_price * (int) $line->quantity;
 
@@ -300,7 +296,7 @@ class ReturnService
         $days = max(1, (int) config('commerce.returns.window_days', 7));
         $startedAt = $sale->fulfilled_at ?? $sale->placed_at ?? $sale->sale_date;
 
-        if ($startedAt !== null && $startedAt->copy()->addDays($days)->isPast()) {
+        if ($startedAt->copy()->addDays($days)->isPast()) {
             throw new DomainException("The {$days}-day return window for this order has closed.");
         }
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Models\FiscalPeriod;
+use Database\Seeders\Concerns\ReportsProgress;
 use Illuminate\Database\Seeder;
 
 /**
@@ -14,6 +15,8 @@ use Illuminate\Database\Seeder;
  */
 final class FiscalPeriodSeeder extends Seeder
 {
+    use ReportsProgress;
+
     public function run(): void
     {
         foreach ([0, 1] as $offset) {
@@ -29,6 +32,6 @@ final class FiscalPeriodSeeder extends Seeder
             );
         }
 
-        $this->command?->info('Fiscal periods seeded for the current and next month.');
+        $this->consoleCommand()?->info('Fiscal periods seeded for the current and next month.');
     }
 }

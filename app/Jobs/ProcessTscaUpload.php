@@ -40,9 +40,26 @@ class ProcessTscaUpload implements ShouldQueue
         $members = app(UploadMemberResolver::class);
         $savings = app(SavingsService::class);
 
-        $rows = $this->upload->rows()->where('status', 'pending')->get();
+        $rows = $this->upload->rows()
+            ->where('status', 'pending')
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        $processedIppis = [];
 
         foreach ($rows as $row) {
+            $ippis = trim((string) $row->ippis_no);
+
+            if ($ippis !== '' && isset($processedIppis[$ippis])) {
+                $row->update([
+                    'status' => 'failed',
+                    'error_message' => 'Duplicate IPPIS in file: an earlier row for this member was already processed.',
+                ]);
+
+                continue;
+            }
+
             try {
                 DB::transaction(function () use ($row, $defaultPlan, $members, $savings) {
                     $amount = (float) $row->amount;
@@ -67,6 +84,10 @@ class ProcessTscaUpload implements ShouldQueue
 
                     $row->update(['status' => 'processed']);
                 });
+
+                if ($ippis !== '') {
+                    $processedIppis[$ippis] = true;
+                }
             } catch (Throwable $e) {
                 $row->update([
                     'status' => 'failed',

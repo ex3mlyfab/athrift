@@ -6,13 +6,15 @@ use App\Accounting\AccountMappingResolver;
 use App\Http\Controllers\Controller;
 use App\Models\LedgerLine;
 use App\Services\PettyCashService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class PettyCashController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $account = app(AccountMappingResolver::class)->resolve('cash.petty');
 
@@ -49,7 +51,9 @@ class PettyCashController extends Controller
 
         $lines = $query->get();
 
-        $currentBalance = LedgerLine::where('account_id', $account->id)->latest('recorded_at')->first()?->balance_after ?? 0;
+        /** @var LedgerLine|null $latest */
+        $latest = LedgerLine::where('account_id', $account->id)->latest('recorded_at')->first();
+        $currentBalance = $latest->balance_after ?? '0';
 
         $inflow = (clone $query)->where('type', 'debit')->sum('amount');
         $outflow = (clone $query)->where('type', 'credit')->sum('amount');
@@ -63,7 +67,7 @@ class PettyCashController extends Controller
         ]);
     }
 
-    public function fund(Request $request, PettyCashService $service)
+    public function fund(Request $request, PettyCashService $service): RedirectResponse
     {
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01'],
@@ -83,7 +87,7 @@ class PettyCashController extends Controller
         return back()->with('success', 'Petty cash funded and posted to the ledger.');
     }
 
-    public function disburse(Request $request, PettyCashService $service)
+    public function disburse(Request $request, PettyCashService $service): RedirectResponse
     {
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01'],

@@ -25,7 +25,7 @@ final class DashboardController extends Controller
 
         $recentSavings = SavingsContribution::whereHas('userSavingsAccount', function ($q) use ($member) {
             $q->where('user_id', $member->id);
-        })->latest()->take(3)->get()->map(function ($c) {
+        })->where('status', 'completed')->latest()->take(3)->get()->map(function ($c) {
             return [
                 'id' => $c->id,
                 'type' => 'savings',

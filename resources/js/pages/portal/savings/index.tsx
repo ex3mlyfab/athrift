@@ -39,10 +39,28 @@ interface Account {
     recurring_debits?: any[];
 }
 
+interface Declaration {
+    id: string;
+    account: string;
+    amount: number;
+    channel: string | null;
+    reference: string | null;
+    external_reference: string | null;
+    declared_at: string | null;
+}
+
 interface Props {
     accounts: Account[];
     plans: SavingsPlan[];
+    declarations: Declaration[];
+    channels: string[];
 }
+
+const CHANNEL_LABELS: Record<string, string> = {
+    bank_transfer: 'Bank transfer',
+    cash_deposit: 'Cash deposit',
+    pos: 'POS deposit',
+};
 
 function newIdempotencyKey(): string {
     if (
@@ -55,7 +73,12 @@ function newIdempotencyKey(): string {
     return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-export default function PortalSavingsIndex({ accounts, plans }: Props) {
+export default function PortalSavingsIndex({
+    accounts,
+    plans,
+    declarations,
+    channels,
+}: Props) {
     const {
         data: createData,
         setData: setCreateData,
@@ -80,6 +103,8 @@ export default function PortalSavingsIndex({ accounts, plans }: Props) {
         errors: depositErrors,
     } = useForm({
         amount: '',
+        channel: 'bank_transfer',
+        external_reference: '',
         idempotency_key: newIdempotencyKey(),
     });
 
@@ -114,6 +139,7 @@ export default function PortalSavingsIndex({ accounts, plans }: Props) {
         postDeposit(`/portal/savings/${depositAccountId}/deposit`, {
             onSuccess: () => {
                 setDepositData('amount', '');
+                setDepositData('external_reference', '');
                 setDepositData('idempotency_key', newIdempotencyKey());
                 setDepositAccountId('');
             },
@@ -275,6 +301,50 @@ export default function PortalSavingsIndex({ accounts, plans }: Props) {
                         </DialogContent>
                     </Dialog>
                 </div>
+
+                {declarations.length > 0 && (
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="text-base font-semibold text-amber-900">
+                                Pending deposit declarations
+                            </h2>
+                            <span className="rounded-full border border-amber-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                                {declarations.length} awaiting finance
+                            </span>
+                        </div>
+                        <ul className="mt-3 divide-y divide-amber-200/70">
+                            {declarations.map((declaration) => (
+                                <li
+                                    key={declaration.id}
+                                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+                                >
+                                    <div>
+                                        <p className="font-semibold text-slate-900">
+                                            {formatCurrency(declaration.amount)}{' '}
+                                            · {declaration.account}
+                                        </p>
+                                        <p className="text-xs text-slate-600">
+                                            {CHANNEL_LABELS[
+                                                declaration.channel ?? ''
+                                            ] ??
+                                                declaration.channel ??
+                                                'Deposit'}
+                                            {declaration.external_reference
+                                                ? ` · Ref ${declaration.external_reference}`
+                                                : ''}
+                                            {declaration.declared_at
+                                                ? ` · ${new Date(declaration.declared_at).toLocaleString()}`
+                                                : ''}
+                                        </p>
+                                    </div>
+                                    <span className="rounded-full border border-amber-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                                        Awaiting confirmation
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
 
                 {accounts.length === 0 ? (
                     <div className="mt-4 rounded-2xl border border-border bg-card p-12 text-center shadow-sm transition-all hover:shadow-md dark:bg-card/50">
@@ -502,12 +572,82 @@ export default function PortalSavingsIndex({ accounts, plans }: Props) {
                                                         }
                                                     />
                                                 </div>
+                                                <div className="space-y-2">
+                                                    <Label>Channel</Label>
+                                                    <Select
+                                                        value={
+                                                            depositData.channel
+                                                        }
+                                                        onValueChange={(v) =>
+                                                            setDepositData(
+                                                                'channel',
+                                                                v,
+                                                            )
+                                                        }
+                                                    >
+                                                        <SelectTrigger>
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            {channels.map(
+                                                                (channel) => (
+                                                                    <SelectItem
+                                                                        key={
+                                                                            channel
+                                                                        }
+                                                                        value={
+                                                                            channel
+                                                                        }
+                                                                    >
+                                                                        {CHANNEL_LABELS[
+                                                                            channel
+                                                                        ] ??
+                                                                            channel}
+                                                                    </SelectItem>
+                                                                ),
+                                                            )}
+                                                        </SelectContent>
+                                                    </Select>
+                                                    <InputError
+                                                        message={
+                                                            depositErrors.channel
+                                                        }
+                                                    />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label>
+                                                        Payment reference
+                                                        (optional)
+                                                    </Label>
+                                                    <Input
+                                                        value={
+                                                            depositData.external_reference
+                                                        }
+                                                        onChange={(e) =>
+                                                            setDepositData(
+                                                                'external_reference',
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        placeholder="e.g. bank transfer reference"
+                                                    />
+                                                    <InputError
+                                                        message={
+                                                            depositErrors.external_reference
+                                                        }
+                                                    />
+                                                </div>
+                                                <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                                    Deposits are credited after
+                                                    finance confirms the money
+                                                    arrived.
+                                                </p>
                                                 <Button
                                                     type="submit"
                                                     className="w-full"
                                                     disabled={depositProcessing}
                                                 >
-                                                    Confirm Deposit
+                                                    Declare deposit
                                                 </Button>
                                             </form>
                                         </DialogContent>

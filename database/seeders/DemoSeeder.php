@@ -24,6 +24,7 @@ use App\Models\User;
 use App\Models\UserSavingsAccount;
 use App\Services\LoanDisbursementService;
 use App\Services\SavingsService;
+use Database\Seeders\Concerns\ReportsProgress;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -35,10 +36,12 @@ use Illuminate\Support\Facades\Hash;
  */
 final class DemoSeeder extends Seeder
 {
+    use ReportsProgress;
+
     public function run(): void
     {
         if (! app()->environment(['local', 'testing'])) {
-            $this->command?->warn('DemoSeeder is disabled outside local/testing environments.');
+            $this->consoleCommand()?->warn('DemoSeeder is disabled outside local/testing environments.');
 
             return;
         }
@@ -65,7 +68,7 @@ final class DemoSeeder extends Seeder
         $this->seedPosSales($members, $products, $loanProducts, $admin);
         $this->seedPortalOrders($members, $products);
 
-        $this->command?->info('Demo data seeded: '.count($members).' members, '.count($products).' products, 10 POS sales, 5 portal orders.');
+        $this->consoleCommand()?->info('Demo data seeded: '.count($members).' members, '.count($products).' products, 10 POS sales, 5 portal orders.');
     }
 
     private function seedFiscalPeriod(): void

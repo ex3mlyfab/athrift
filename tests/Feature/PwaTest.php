@@ -56,7 +56,8 @@ test('the service worker registration is wired into the application entrypoint',
     expect($entrypoint)
         ->toContain("from '@/pwa'")
         ->toContain('registerServiceWorker(')
-        ->toContain('registerInstallPrompt(');
+        ->toContain('registerInstallPrompt(')
+        ->toContain('registerPushResubscribe(');
 });
 
 test('the service worker precaches the offline fallback and only caches public static assets', function () {
@@ -65,6 +66,10 @@ test('the service worker precaches the offline fallback and only caches public s
     expect($worker)
         ->toContain("'/offline.html'")
         ->toContain('networkFirstNavigation')
+        ->toContain("const VERSION = 'athrift-v2'")
+        ->toContain("addEventListener('push'")
+        ->toContain("addEventListener('notificationclick'")
+        ->toContain("addEventListener('pushsubscriptionchange'")
         ->and(preg_match('/const STATIC_PATH_PREFIXES = \[(.*?)\];/s', $worker, $matches))->toBe(1)
         ->and($matches[1])->not->toContain('portal')
         ->and($matches[1])->not->toContain('admin')

@@ -6,6 +6,7 @@ export type User = {
     last_name?: string;
     ippis_no?: string | null;
     email: string;
+    type?: 'admin' | 'member';
     avatar?: string;
     email_verified_at: string | null;
     two_factor_enabled?: boolean;

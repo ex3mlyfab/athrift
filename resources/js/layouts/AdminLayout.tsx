@@ -95,6 +95,11 @@ const NAV_MENU: NavEntry[] = [
                 permission: 'savings.plans.view',
             },
             {
+                label: 'Deposit Confirmations',
+                url: '/admin/savings/contributions/pending',
+                permission: 'savings.contributions.approve',
+            },
+            {
                 label: 'TSCA Uploads',
                 url: '/admin/uploads/tsca',
                 permission: 'uploads.tsca.manage',

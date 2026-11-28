@@ -52,6 +52,8 @@ class HandleInertiaRequests extends Middleware
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'impersonating' => $this->impersonating($request),
+            'unread_notifications' => $request->user()?->unreadNotifications()->count() ?? 0,
+            'vapid_public_key' => config('webpush.vapid.public_key'),
         ];
     }
 
@@ -68,11 +70,11 @@ class HandleInertiaRequests extends Middleware
             return null;
         }
 
-        $admin = User::find($adminId);
+        $admin = is_string($adminId) || is_int($adminId) ? User::find($adminId) : null;
         $startedAt = $request->session()->get(BlockDuringImpersonation::STARTED_AT_KEY);
 
         return [
-            'admin_name' => $admin?->name ?? 'Administrator',
+            'admin_name' => $admin->name ?? 'Administrator',
             'admin_email' => $admin?->email,
             'started_at' => $startedAt,
             'expires_at' => $startedAt

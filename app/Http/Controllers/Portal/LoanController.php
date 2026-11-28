@@ -15,10 +15,11 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class LoanController extends Controller
 {
-    public function index(Request $request, LoanScoringService $scoring)
+    public function index(Request $request, LoanScoringService $scoring): Response
     {
         $user = $request->user();
 
@@ -45,7 +46,7 @@ class LoanController extends Controller
         ]);
     }
 
-    public function store(Request $request, LoanScoringService $scoring)
+    public function store(Request $request, LoanScoringService $scoring): RedirectResponse
     {
         $user = $request->user();
 
@@ -66,18 +67,21 @@ class LoanController extends Controller
             'items.*.quantity' => ['required_with:items', 'integer', 'min:1'],
         ]);
 
-        $product = LoanProduct::findOrFail($validated['loan_product_id']);
+        $product = LoanProduct::findOrFail((string) $validated['loan_product_id']);
 
-        $principalAmount = 0;
+        $principalAmount = 0.0;
         $loanItems = [];
 
+        /** @var array<int, array{product_id: string, quantity: int}> $items */
+        $items = $validated['items'] ?? [];
+
         if ($product->type === 'itemized') {
-            if (empty($validated['items'])) {
+            if ($items === []) {
                 return back()->withErrors(['error' => 'Items are required for an itemized loan.']);
             }
-            foreach ($validated['items'] as $item) {
+            foreach ($items as $item) {
                 $catalogProduct = Product::findOrFail($item['product_id']);
-                $totalPrice = $catalogProduct->price * $item['quantity'];
+                $totalPrice = (float) $catalogProduct->price * $item['quantity'];
                 $principalAmount += $totalPrice;
 
                 $loanItems[] = [
@@ -91,7 +95,7 @@ class LoanController extends Controller
             if (empty($validated['principal_amount'])) {
                 return back()->withErrors(['error' => 'Principal amount is required for a cash loan.']);
             }
-            $principalAmount = $validated['principal_amount'];
+            $principalAmount = (float) $validated['principal_amount'];
         }
 
         if ($principalAmount > $maxAmount) {
@@ -106,12 +110,8 @@ class LoanController extends Controller
             return back()->withErrors(['error' => 'Exceeds product maximum tenure.']);
         }
 
-        // Calculate total interest (Flat Rate)
-        // Interest = Principal * Rate * (Tenure/12) if rate is annual, or just Rate * Tenure if rate is monthly?
-        // Let's assume rate is monthly for simplicity in thrifts, or annual. Let's do Monthly Rate = interest_rate%.
-        // Total Interest = Principal * (interest_rate / 100) * tenure_months
-        $interestRate = $product->interest_rate;
-        $totalInterest = $principalAmount * ($interestRate / 100) * $validated['tenure_months'];
+        $interestRate = (float) $product->interest_rate;
+        $totalInterest = $principalAmount * ($interestRate / 100) * (int) $validated['tenure_months'];
         $totalPayable = $principalAmount + $totalInterest;
 
         DB::transaction(function () use ($user, $product, $validated, $principalAmount, $interestRate, $totalInterest, $totalPayable, $loanItems) {
@@ -136,7 +136,7 @@ class LoanController extends Controller
         return back()->with('success', 'Loan application submitted successfully.');
     }
 
-    public function show(Request $request, Loan $loan)
+    public function show(Request $request, Loan $loan): Response
     {
         abort_unless($loan->user_id === $request->user()->id, 404);
 
@@ -160,7 +160,7 @@ class LoanController extends Controller
     {
         $loan = $repayment->loan;
 
-        abort_unless($loan !== null && $loan->user_id === $request->user()->id, 404);
+        abort_unless($loan->user_id === $request->user()->id, 404);
 
         if ($repayment->status === 'paid') {
             return back()->withErrors(['error' => 'This repayment has already been paid.']);
@@ -175,7 +175,7 @@ class LoanController extends Controller
             'new_values' => [
                 'loan_id' => $loan->id,
                 'amount' => (float) $repayment->amount,
-                'due_date' => $repayment->due_date?->toDateString(),
+                'due_date' => $repayment->due_date->toDateString(),
             ],
             'metadata' => [
                 'ip' => $request->ip(),

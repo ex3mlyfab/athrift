@@ -28,7 +28,7 @@ class AccountingReportService
         [$start, $end] = $this->period($startDate, $endDate);
 
         return Cache::remember(
-            ReportCache::key('trial-balance', [$start, $end]),
+            ReportCache::key('trial-balance', ['start' => $start, 'end' => $end]),
             self::CACHE_TTL_SECONDS,
             fn (): array => $this->buildTrialBalance($start, $end),
         );
@@ -42,7 +42,7 @@ class AccountingReportService
         [$start, $end] = $this->period($startDate, $endDate);
 
         return Cache::remember(
-            ReportCache::key('income-statement', [$start, $end]),
+            ReportCache::key('income-statement', ['start' => $start, 'end' => $end]),
             self::CACHE_TTL_SECONDS,
             fn (): array => $this->buildIncomeStatement($start, $end),
         );
@@ -56,7 +56,7 @@ class AccountingReportService
         $end = $this->normaliseDate($asOf) ?? CarbonImmutable::today()->toDateString();
 
         return Cache::remember(
-            ReportCache::key('balance-sheet', [$end]),
+            ReportCache::key('balance-sheet', ['as_of' => $end]),
             self::CACHE_TTL_SECONDS,
             fn (): array => $this->buildBalanceSheet($end),
         );
@@ -335,19 +335,19 @@ class AccountingReportService
             });
         }
 
-        return $query
+        return array_values($query
             ->orderBy('recorded_at')
             ->orderBy('id')
             ->limit(max(1, min($filters['limit'], 1000)))
             ->get()
             ->map(fn (LedgerLine $line): array => [
                 'id' => $line->id,
-                'recorded_at' => $line->recorded_at?->toIso8601String(),
-                'reference' => $line->journalEntry?->reference,
-                'description' => $line->journalEntry?->description,
+                'recorded_at' => $line->recorded_at->toIso8601String(),
+                'reference' => $line->journalEntry->reference,
+                'description' => $line->journalEntry->description,
                 'account' => [
-                    'code' => $line->account?->code,
-                    'name' => $line->account?->name,
+                    'code' => $line->account->code,
+                    'name' => $line->account->name,
                 ],
                 'member' => $line->member === null
                     ? null
@@ -357,7 +357,7 @@ class AccountingReportService
                 'balance_after' => $this->money((float) $line->balance_after),
                 'currency' => $line->currency,
             ])
-            ->all();
+            ->all());
     }
 
     /**
@@ -365,7 +365,8 @@ class AccountingReportService
      */
     private function totalsBefore(string $date): Collection
     {
-        return LedgerLine::query()
+        /** @var Collection<string, object> $rows */
+        $rows = LedgerLine::query()
             ->posted()
             ->whereHas('journalEntry', fn ($journal) => $journal->whereDate('transaction_date', '<', $date))
             ->select(
@@ -374,8 +375,11 @@ class AccountingReportService
                 DB::raw("SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END) as credit_total"),
             )
             ->groupBy('account_id')
+            ->toBase()
             ->get()
-            ->keyBy('account_id');
+            ->keyBy(fn (object $row): string => (string) $row->account_id);
+
+        return $rows;
     }
 
     /**
@@ -383,7 +387,8 @@ class AccountingReportService
      */
     private function totalsBetween(?string $start, string $end): Collection
     {
-        return LedgerLine::query()
+        /** @var Collection<string, object> $rows */
+        $rows = LedgerLine::query()
             ->posted()
             ->whereHas('journalEntry', function ($journal) use ($start, $end): void {
                 $journal->whereDate('transaction_date', '<=', $end);
@@ -398,8 +403,11 @@ class AccountingReportService
                 DB::raw("SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END) as credit_total"),
             )
             ->groupBy('account_id')
+            ->toBase()
             ->get()
-            ->keyBy('account_id');
+            ->keyBy(fn (object $row): string => (string) $row->account_id);
+
+        return $rows;
     }
 
     private function money(float $amount): string

@@ -6,9 +6,10 @@
  * fall back to a static offline page. This prevents member statements, KYC
  * data, and admin screens from leaking onto shared devices.
  */
-const VERSION = 'athrift-v1';
+const VERSION = 'athrift-v2';
 const STATIC_CACHE = `${VERSION}-static`;
 const OFFLINE_URL = '/offline.html';
+const DEFAULT_NOTIFICATION_URL = '/portal/notifications';
 
 const PRECACHE_URLS = [
     OFFLINE_URL,
@@ -51,6 +52,96 @@ self.addEventListener('message', (event) => {
         self.skipWaiting();
     }
 });
+
+/*
+ * Web Push. Push payloads are rendered as notifications but are NEVER cached:
+ * the privacy rules above still apply to every authenticated page.
+ */
+self.addEventListener('push', (event) => {
+    let payload = {};
+
+    try {
+        payload = event.data ? event.data.json() : {};
+    } catch {
+        payload = {};
+    }
+
+    const title = typeof payload.title === 'string' && payload.title !== '' ? payload.title : 'Athrift';
+    const body = typeof payload.body === 'string' ? payload.body : '';
+    const url = safeNotificationUrl(payload.data && payload.data.url);
+
+    event.waitUntil(
+        self.registration.showNotification(title, {
+            body,
+            icon: '/icons/icon-192.png',
+            badge: '/icons/icon-192.png',
+            data: { url },
+        }),
+    );
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+
+    const url = safeNotificationUrl(event.notification.data && event.notification.data.url);
+
+    event.waitUntil(
+        self.clients
+            .matchAll({ type: 'window', includeUncontrolled: true })
+            .then((clients) => {
+                for (const client of clients) {
+                    if ('focus' in client) {
+                        if ('navigate' in client) {
+                            void client.navigate(url);
+                        }
+
+                        return client.focus();
+                    }
+                }
+
+                return self.clients.openWindow(url);
+            }),
+    );
+});
+
+/*
+ * Browsers rotate subscriptions on their own schedule. The page owns the VAPID
+ * key and the authenticated POST, so ask it to re-subscribe instead of writing
+ * anything from the worker.
+ */
+self.addEventListener('pushsubscriptionchange', (event) => {
+    event.waitUntil(
+        self.clients
+            .matchAll({ type: 'window', includeUncontrolled: true })
+            .then((clients) => {
+                clients.forEach((client) =>
+                    client.postMessage({ type: 'PUSH_SUBSCRIPTION_CHANGED' }),
+                );
+            }),
+    );
+});
+
+function safeNotificationUrl(candidate) {
+    if (typeof candidate !== 'string' || candidate === '') {
+        return DEFAULT_NOTIFICATION_URL;
+    }
+
+    if (candidate.startsWith('/') && !candidate.startsWith('//')) {
+        return candidate;
+    }
+
+    try {
+        const parsed = new URL(candidate, self.location.origin);
+
+        if (parsed.origin !== self.location.origin) {
+            return DEFAULT_NOTIFICATION_URL;
+        }
+
+        return parsed.pathname + parsed.search + parsed.hash;
+    } catch {
+        return DEFAULT_NOTIFICATION_URL;
+    }
+}
 
 self.addEventListener('fetch', (event) => {
     const request = event.request;

@@ -69,7 +69,7 @@ class ReconciliationService
     }
 
     /**
-     * @return list<array<string, string>>
+     * @return list<array{module: string, subject: string, expected: string, actual: string, difference: string, message: string}>
      */
     private function checkSavings(): array
     {
@@ -79,8 +79,9 @@ class ReconciliationService
         $expected = UserSavingsAccount::query()
             ->selectRaw('user_id, SUM(balance) as total')
             ->groupBy('user_id')
+            ->toBase()
             ->get()
-            ->mapWithKeys(fn ($row): array => [(string) $row->user_id => $this->kobo((string) $row->total)])
+            ->mapWithKeys(fn (object $row): array => [(string) $row->user_id => $this->kobo((string) $row->total)])
             ->all();
 
         /** @var array<string, int> $actual */
@@ -90,8 +91,9 @@ class ReconciliationService
             ->whereNotNull('member_id')
             ->selectRaw("member_id, SUM(CASE WHEN type = 'credit' THEN amount ELSE -amount END) as balance")
             ->groupBy('member_id')
+            ->toBase()
             ->get()
-            ->mapWithKeys(fn ($row): array => [(string) $row->member_id => $this->kobo((string) $row->balance)])
+            ->mapWithKeys(fn (object $row): array => [(string) $row->member_id => $this->kobo((string) $row->balance)])
             ->all();
 
         $rows = [];
@@ -120,7 +122,7 @@ class ReconciliationService
      * `loans.balance` includes interest, while `loan.receivable` tracks principal,
      * so outstanding principal is the correct domain-side figure.
      *
-     * @return list<array<string, string>>
+     * @return list<array{module: string, subject: string, expected: string, actual: string, difference: string, message: string}>
      */
     private function checkLoans(): array
     {
@@ -149,7 +151,7 @@ class ReconciliationService
     }
 
     /**
-     * @return list<array<string, string>>
+     * @return list<array{module: string, subject: string, expected: string, actual: string, difference: string, message: string}>
      */
     private function checkInventory(): array
     {
@@ -180,7 +182,7 @@ class ReconciliationService
     /**
      * No dividend register exists yet; any payable balance is unsubstantiated.
      *
-     * @return list<array<string, string>>
+     * @return list<array{module: string, subject: string, expected: string, actual: string, difference: string, message: string}>
      */
     private function checkDividends(): array
     {

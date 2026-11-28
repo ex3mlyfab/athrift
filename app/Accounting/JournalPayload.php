@@ -18,7 +18,7 @@ final class JournalPayload
         public readonly string $idempotencyKey,
         public readonly ?string $reference = null,
         public readonly ?Model $source = null,
-        public readonly ?string $actorId = null,
+        public readonly int|string|null $actorId = null,
         public readonly ?string $fiscalPeriodId = null,
     ) {
         if (trim($this->memo) === '') {
@@ -31,12 +31,6 @@ final class JournalPayload
 
         if (count($this->lines) < 2) {
             throw new InvalidArgumentException('A journal needs at least two lines.');
-        }
-
-        foreach ($this->lines as $line) {
-            if (! $line instanceof JournalLine) {
-                throw new InvalidArgumentException('Journal lines must be JournalLine instances.');
-            }
         }
     }
 }

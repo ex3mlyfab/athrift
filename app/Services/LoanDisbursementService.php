@@ -9,19 +9,18 @@ use App\Accounting\JournalPayload;
 use App\Accounting\LedgerService;
 use App\Models\Loan;
 use App\Models\User;
-use App\Notifications\LoanDisbursedNotification;
 use Athrift\Shared\Domain\Money;
-use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class LoanDisbursementService
 {
     public function __construct(
-        private readonly LedgerService $ledger
+        private readonly LedgerService $ledger,
+        private readonly LoanIssuanceService $issuance,
     ) {}
 
     /**
-     * Disburse an approved loan.
+     * Disburse an approved cash loan.
      */
     public function disburse(Loan $loan, User $disbursedBy): void
     {
@@ -30,15 +29,7 @@ class LoanDisbursementService
         }
 
         DB::transaction(function () use ($loan, $disbursedBy) {
-            $loan->update([
-                'status' => 'active',
-                'disbursed_at' => now(),
-            ]);
-
-            $loan->user->notify(new LoanDisbursedNotification($loan));
-
-            // Generate Repayment Schedule
-            $this->generateRepaymentSchedule($loan);
+            $this->issuance->activate($loan, $disbursedBy);
 
             $amount = Money::ofNaira((float) $loan->principal_amount)->toDecimal();
             $creditPurpose = $loan->loan_type === 'itemized' ? 'revenue.sales' : 'cash.bank';
@@ -65,7 +56,7 @@ class LoanDisbursementService
      */
     private function collectProcessingFee(Loan $loan, User $actor): void
     {
-        $fee = (float) ($loan->product?->processing_fee ?? 0);
+        $fee = (float) $loan->product->processing_fee;
 
         if ($fee <= 0) {
             return;
@@ -90,27 +81,5 @@ class LoanDisbursementService
             source: $loan,
             actorId: $actor->id,
         ));
-    }
-
-    private function generateRepaymentSchedule(Loan $loan): void
-    {
-        $tenure = $loan->tenure_months;
-        $monthlyPrincipal = $loan->principal_amount / $tenure;
-        $monthlyInterest = $loan->total_interest / $tenure;
-        $monthlyTotal = $monthlyPrincipal + $monthlyInterest;
-
-        $startDate = Carbon::parse($loan->disbursed_at ?? now());
-
-        for ($i = 1; $i <= $tenure; $i++) {
-            $dueDate = $startDate->copy()->addMonthsNoOverflow($i);
-
-            $loan->repayments()->create([
-                'amount' => $monthlyTotal,
-                'principal_portion' => $monthlyPrincipal,
-                'interest_portion' => $monthlyInterest,
-                'due_date' => $dueDate,
-                'status' => 'pending',
-            ]);
-        }
     }
 }

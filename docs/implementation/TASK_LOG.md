@@ -1072,5 +1072,354 @@ Follow-ups: pay down the PHPStan baseline incrementally (start with the marketpl
 services and order controllers); optionally move trusted proxies into a service
 provider that runs after configuration is loaded.
 
+---
+
+## 2026-11-20T10:33Z — OPS-06b (PHPStan paydown) — completed
+
+Owner: AI assistant
+Summary: Paid the frozen PHPStan baseline down from 553 errors to zero and deleted it.
+`phpstan.neon` no longer includes a baseline, so any new Larastan level-7 error fails
+`composer types:check`/CI. The debt was typed out rather than suppressed:
+- Models: added `@property`/`@property-read` annotations for aggregate and derived
+  columns (e.g. `Product::$stock` from `withSum('batches as stock')`), typed relations
+  with `@return BelongsTo<X, $this>`, `@use HasFactory<XFactory>`, and shape docblocks
+  for JSON columns (`ActivityLog::$old_values` etc.). Added
+  `JournalEntry::LEDGER_STATUSES` and made `onLedger()`/whereHas filters use it so the
+  status literals are typed once.
+- Services/reports: converted raw `DB::` aggregate rows to `toBase()` + `stdClass`
+  accessors (`ReconciliationService`, `AccountingReportService`,
+  `CloseAccountingPeriod`), `array_values()` on list-shaped returns, and explicit
+  `(float)`/`(string)` casts where decimal casts and aggregates return `int|float|string`.
+- Controllers/commands: `findOrFail((string) …)` for `Model|Collection` returns,
+  `fopen() === false` guards on CSV exports, `fwrite`/stream narrowing for the KYC
+  privatiser, typed closure params for import headers and GRN items, and widened array
+  shapes for `OrderService` options (POS and portal) so call sites agree.
+- Notifications: typed `memberName(object $notifiable)` helper instead of dynamic
+  `$notifiable->name`.
+- Seeders: seeders may run without an artisan command, so a new
+  `Database\Seeders\Concerns\ReportsProgress` trait exposes `consoleCommand(): ?Command`
+  (framework property is untyped and null at runtime; Larastan stub declares it
+  non-null). Progress calls now use `?->`. This also fixes a real crash the suite caught
+  in `SeedersTest` when invoking `DemoSeeder::run()` directly.
+- Deleted `phpstan-baseline.neon` and its include, plus a stale accidental
+  `phpstan-out.json` scan artifact committed earlier.
+Files: ~95 files under `app/` (models, services, reporting, notifications, middleware,
+controllers, console commands), `database/seeders/*`, new
+`database/seeders/Concerns/ReportsProgress.php`, `database/migrations/2026_11_19_000001_extend_sales_for_orders.php`,
+`phpstan.neon`, deleted `phpstan-baseline.neon` and `phpstan-out.json`,
+`docs/implementation/07-PRODUCTION-RUNBOOK.md` (static-analysis policy updated)
+Verification:
+- `phpstan analyse` (level 7, no baseline) → `[OK] No errors`.
+- `artisan test --compact` → 395 passed, 2388 assertions.
+- `vendor/bin/pint --dirty --format agent` → passed.
+- `npm run types:check` → clean; `npm run lint:check` → 0 errors (4 pre-existing
+  react-hooks warnings); `npm run format:check` → clean.
+Follow-ups: none — PHPStan debt is closed. Keep the no-baseline policy enforced in CI.
+
+---
+
+## 2026-11-27T21:41Z — PHASE 9 (GAP plan) — completed
+
+Owner: AI assistant
+Summary: Authored the completion-gap plan (`08-COMPLETION-GAPS.md`) covering the four
+unscheduled follow-ups plus the PWA-05 backlog item, after re-verifying each gap in code:
+- GAP-01: `TscaUploadController::store` / `TsccUploadController::store` persist duplicate
+  IPPIS rows and the jobs post each with a row-scoped idempotency key, so duplicates in
+  one file credit twice. Plan: ingest-time rejection via `UploadRowGuard` + job-level
+  duplicate guard (later rows `failed`), tests for both upload types.
+- GAP-02: `OrderService::createLoanForSale()` creates every sale-linked loan `active`
+  with no `approved_by_id`/`approved_at` and never generates a repayment schedule; the
+  same helper backs portal checkout, so members self-issue loans. Plan: extract
+  `LoanIssuanceService`, POS records the staff approver + schedule, portal loan orders
+  stay `pending_payment` until `approveLoanOrder()`, and add
+  `athrift:backfill-loan-schedules` for existing active loans. Ledger stays single-posted
+  (sale posting already debits `loan.receivable`).
+- GAP-03: portal `deposit` credits the balance immediately (self-declared). Plan reuses
+  the existing `savings_contributions.status` enum and `savings.contributions.approve`
+  permission: declaration columns, `declareDeposit`/`confirmDeposit`/`rejectDeposit`,
+  admin confirm UI, reporting filters.
+- GAP-04: Paystack adapter behind a `manual` default, with signature-verified idempotent
+  webhook feeding `confirmDeposit`; blocked on provider decision (blockedBy GAP-03).
+- GAP-05: no `/portal/notifications` inbox and the service worker lacks push handlers;
+  plan covers VAPID/subscriptions/inbox, gated on dependency approval for
+  `laravel-notification-channels/webpush`.
+Updated the roadmap phase table, task index, and the README document map; created board
+tasks #28–#32 with GAP-04 blocked by GAP-03.
+Files: `docs/implementation/08-COMPLETION-GAPS.md` (new),
+`docs/implementation/00-ROADMAP.md`, `docs/implementation/README.md`,
+`docs/implementation/TASK_LOG.md`
+Verification: docs-only change — no PHP/TS edits, so Pint/PHPStan/Pest were not rerun;
+each gap claim was re-checked against the current source before writing
+(`OrderService.php:662`, `ProcessTscaUpload`, `ProcessTsccUpload`, portal
+`SavingsController::deposit`, `public/sw.js`, `HandleInertiaRequests`).
+Follow-ups: start with GAP-01, then GAP-02 and GAP-03; GAP-04 waits on the provider
+decision/keys; GAP-05 waits on dependency approval (inbox can ship without push).
 
 
+
+
+---
+
+## 2026-11-27T21:57Z — GAP-01 (duplicate IPPIS rows) — completed
+
+Owner: AI assistant
+Summary: TSCA/TSCC uploads now reject a file that lists the same IPPIS number more than
+once, and the processing jobs defend against duplicates that slip past ingest.
+- New `App\Services\UploadRowGuard::assertUniqueIppis()` throws a `ValidationException`
+  on the `file` key naming each duplicated IPPIS and its spreadsheet row numbers.
+- Both upload controllers call the guard before storing the file; no upload row or
+  contribution is created when it fails.
+- Both processing jobs iterate pending rows in deterministic order and mark any later
+  row for an already-processed IPPIS `failed` with a duplicate message, so a retry or a
+  seeded duplicate can never credit/repay twice.
+Files: `app/Services/UploadRowGuard.php` (new), `app/Http/Controllers/Uploads/TscaUploadController.php`,
+`app/Http/Controllers/Uploads/TsccUploadController.php`, `app/Jobs/ProcessTscaUpload.php`,
+`app/Jobs/ProcessTsccUpload.php`, `tests/Feature/UploadDuplicateTest.php` (new)
+Verification:
+- `artisan test --compact tests/Feature/UploadDuplicateTest.php` → 5 passed, 23 assertions.
+- Upload regression files → 18 passed, 101 assertions.
+- `phpstan analyse` (level 7, no baseline) → `[OK] No errors`.
+- `vendor/bin/pint --dirty --format agent` → passed.
+Follow-ups: none.
+
+---
+
+## 2026-11-27T21:58Z — GAP-02 (loan issuance integrity) — completed
+
+Owner: AI assistant
+Summary: Sale-linked loans now have an approval trail and an amortisation schedule, and
+members can no longer self-issue loans through portal checkout.
+- New `App\Services\LoanIssuanceService`: `activate()` records `approved_by_id`/`approved_at`/
+  `disbursed_at` and builds the monthly schedule exactly once; the schedule rounds each
+  instalment to 2 dp and puts the rounding remainder on the final instalment so portions
+  sum to the loan's principal and interest. Sale-linked loans post no disbursement
+  journal (the sale posting already debits `loan.receivable`).
+- `LoanDisbursementService` delegates schedule generation to the new service; behaviour
+  and journal keys are unchanged for cash loans.
+- `OrderService`: POS LOAN sales require a staff actor and activate the loan with that
+  approver; portal loan orders are created `pending_payment`/`unpaid` with the loan
+  `pending` and only settle through new `approveLoanOrder()` (loan activation, held-stock
+  allocation, confirmed payment `loan:{id}`, revenue/COGS) and `rejectLoanOrder()`
+  (loan rejected, order cancelled, pending payment failed). Cancelling a pending loan
+  order also rejects the linked loan. `confirmPayment()` refuses loan orders so the
+  approval path cannot be bypassed.
+- Admin UI: order detail shows "Approve loan & settle order" / "Reject loan order" for
+  pending loan orders, gated on `loans.approve`; the general admin role intentionally
+  lacks that permission, so `loan_officer` gained `commerce.orders.view` to open the
+  order it approves.
+- New `athrift:backfill-loan-schedules` command generates schedules for active/approved
+  loans with none (skips zero-tenure loans) and is idempotent.
+Files: `app/Services/LoanIssuanceService.php` (new), `app/Services/LoanDisbursementService.php`,
+`app/Commerce/OrderService.php`, `app/Http/Controllers/Admin/OrderController.php`,
+`routes/admin.php`, `database/seeders/RbacSeeder.php`,
+`app/Console/Commands/BackfillLoanSchedules.php` (new),
+`resources/js/pages/admin/commerce/orders/show.tsx`,
+`tests/Feature/PosLoanSaleTest.php`, `tests/Feature/CheckoutTest.php`,
+`tests/Feature/PortalLoanCheckoutTest.php` (new), `tests/Feature/BackfillLoanSchedulesTest.php` (new)
+Verification:
+- `artisan test --compact tests/Feature/PosLoanSaleTest.php tests/Feature/CheckoutTest.php
+  tests/Feature/AdminOrderTest.php tests/Feature/LoanManagementTest.php
+  tests/Feature/LoanPostingTest.php tests/Feature/LoanRepaymentSecurityTest.php
+  tests/Feature/OrderLifecycleTest.php` → 53 passed, 330 assertions.
+- `artisan test --compact tests/Feature/PortalLoanCheckoutTest.php
+  tests/Feature/BackfillLoanSchedulesTest.php` → 8 passed, 60 assertions.
+- `artisan test --compact` (full suite) → 408 passed, 2483 assertions.
+- `phpstan analyse` (level 7, no baseline) → `[OK] No errors`.
+- `vendor/bin/pint --dirty --format agent` → passed; `npm run types:check` → clean.
+Follow-ups: run `athrift:backfill-loan-schedules` once after deploy. Portal loan orders
+hold stock only by availability check while pending (same soft-hold as transfer/cash);
+approval can fail on stock exhaustion, in which case nothing is issued.
+
+---
+
+## 2026-11-27T22:07Z — GAP-03 (deposits declare → confirm) — completed
+
+Owner: AI assistant
+Summary: Member deposits no longer credit a balance on self-declaration; they are
+declared and must be confirmed by finance.
+- Migration adds `channel`, `external_reference`, `declared_at`, `confirmed_at`,
+  `confirmed_by_id` (FK users, nullOnDelete), `failure_reason` to
+  `savings_contributions` plus a `(status, type)` index. Existing rows stay `completed`.
+- `SavingsService`: new `declareDeposit()` (validates amount/channel, honours the
+  checkout idempotency key, writes a `pending` deposit with `declared_at`, no balance or
+  ledger movement), `confirmDeposit()` (locks the contribution and account, credits the
+  balance once, posts `savings.deposit:{id}`, records `confirmed_at/confirmed_by_id`;
+  re-confirm is a no-op), and `rejectDeposit()` (pending → `failed` + reason). Trusted
+  `deposit()`/withdraw/interest paths are unchanged and stamp `declared_at`/`confirmed_at`.
+  Every transition writes an `ActivityLog` entry.
+- Portal: the deposit endpoint now declares; the savings page adds a channel select and
+  payment reference, a pending-declarations panel, and a message that finance credits the
+  deposit. Member statement, transaction feed, and recent-activity widget now filter
+  `status = completed`.
+- Admin: `GET /admin/savings/contributions/pending`, `POST .../{contribution}/confirm`,
+  `POST .../{contribution}/reject` gated on `savings.contributions.approve`, a new
+  `admin/savings/pending` queue page (confirm + inline reject), and a "Deposit
+  Confirmations" nav entry. The `admin` role now holds `savings.contributions.approve`
+  (previously only super_admin did, which made the queue unreachable).
+Files: `database/migrations/2026_11_27_215824_add_declaration_columns_to_savings_contributions_table.php`
+(new), `app/Models/SavingsContribution.php`, `app/Services/SavingsService.php`,
+`app/Http/Controllers/Portal/SavingsController.php`, `app/Http/Controllers/Portal/DashboardController.php`,
+`app/Http/Controllers/Portal/TransactionController.php`, `app/Http/Controllers/Portal/StatementController.php`,
+`app/Http/Controllers/Admin/SavingsController.php`, `routes/admin.php`,
+`database/seeders/RbacSeeder.php`, `resources/js/pages/portal/savings/index.tsx`,
+`resources/js/pages/admin/savings/pending.tsx` (new), `resources/js/layouts/AdminLayout.tsx`,
+`tests/Feature/SavingsDepositConfirmationTest.php` (new), `tests/Feature/SavingsConcurrencyTest.php`
+Verification:
+- `artisan test --compact tests/Feature/SavingsDepositConfirmationTest.php
+  tests/Feature/SavingsConcurrencyTest.php tests/Feature/SavingsPostingTest.php
+  tests/Feature/ProcessRecurringDebitsTest.php tests/Feature/PortalOwnershipTest.php`
+  → 35 passed, 175 assertions.
+- `artisan test --compact` (full suite) → 416 passed, 2562 assertions.
+- `phpstan analyse` (level 7, no baseline) → `[OK] No errors`.
+- `vendor/bin/pint --dirty --format agent` → passed; `npm run types:check` → clean;
+  `npm run lint:check` → 0 errors (4 pre-existing warnings); `npm run build` → succeeded.
+Follow-ups: re-run `RbacSeeder` on deploy so the admin role picks up
+`savings.contributions.approve`. Provider-based auto-confirmation is GAP-04.
+
+---
+
+## 2026-11-28T05:28Z — GAP-05 (part 3: member notification inbox) — completed
+
+Owner: AI assistant
+Summary: Members can now read the `database` notifications the app already sends; push
+delivery (parts 1–2) stays deferred pending approval for
+`laravel-notification-channels/webpush`.
+- `Portal\NotificationController` lists the authenticated member's notifications
+  (20/page, paginated) with a derived title per notification class, message, deep link,
+  read timestamp, and the member's unread count. `markRead` only updates the caller's own
+  unread rows; `markAllRead` marks the caller's inbox read and flashes a success message.
+- Routes: `GET /portal/notifications` (`portal.notifications.index`),
+  `POST /portal/notifications/{notification}/read` (`portal.notifications.read`),
+  `POST /portal/notifications/read-all` (`portal.notifications.read-all`), all inside the
+  auth + `MemberActive` group.
+- `HandleInertiaRequests` shares `unread_notifications`; `NavItem` gains an optional
+  `badge`; `NavMain` renders it; the portal sidebar gets a Bell "Notifications" entry
+  showing the unread count.
+- New `portal/notifications` page: unread highlighting, per-row "Mark read" and "View"
+  deep link, "Mark all as read", empty state, and pagination.
+- `LoanApprovedNotification`, `LoanDisbursedNotification`, and
+  `RepaymentReminderNotification` payloads now include a relative `url` deep link (the
+  reminder also carries `loan_id`).
+Files: `app/Http/Controllers/Portal/NotificationController.php` (new), `routes/portal.php`,
+`app/Http/Middleware/HandleInertiaRequests.php`, `app/Notifications/LoanApprovedNotification.php`,
+`app/Notifications/LoanDisbursedNotification.php`, `app/Notifications/RepaymentReminderNotification.php`,
+`resources/js/pages/portal/notifications.tsx` (new), `resources/js/components/app-sidebar.tsx`,
+`resources/js/components/nav-main.tsx`, `resources/js/types/navigation.ts`,
+`resources/js/types/global.d.ts`, `tests/Feature/NotificationInboxTest.php` (new)
+Verification:
+- `artisan test --compact tests/Feature/NotificationInboxTest.php` → 5 passed, 31 assertions.
+- `artisan test --compact` (full suite) → 421 passed, 2593 assertions.
+- `phpstan analyse` (level 7, no baseline) → `[OK] No errors`.
+- `vendor/bin/pint --dirty --format agent` → passed; `npm run types:check` → clean;
+  `npm run lint:check` → 0 errors (4 pre-existing warnings); `npm run build` → succeeded.
+Follow-ups: push subscriptions/delivery (GAP-05 parts 1–2) need approval to install
+`laravel-notification-channels/webpush` plus VAPID keys; the inbox works without them.
+
+---
+
+## 2026-11-28T05:59Z — GAP-05 parts 1–2 (web push subscriptions + delivery) — completed
+
+Owner: AI assistant
+Summary: Members can opt this device into push and receive loan, repayment, and order
+updates through the service worker. Dependency approved by the user in-session.
+- Added `laravel-notification-channels/webpush:^13.0` (supports Laravel 13) and published
+  `config/webpush.php` (`VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT`, table and
+  connection settings) plus the package `push_subscriptions` migrations. `.env.example`
+  documents the keys; local keys generated with `webpush:vapid` (Windows requires
+  `OPENSSL_CONF` pointing at Herd's `extras/ssl/openssl.cnf`).
+- `User` uses `HasPushSubscriptions`. New `Portal\PushSubscriptionController` handles
+  `POST /portal/push/subscriptions` (validates endpoint/keys, upserts per endpoint and
+  moves the endpoint to the re-subscribing member) and `DELETE` (removes only the
+  caller's row); both live in the auth + `MemberActive` group.
+- `HandleInertiaRequests` shares `vapid_public_key`; `app.blade.php` exposes a
+  `csrf-token` meta tag for the fetch calls.
+- `LoanApprovedNotification`, `LoanDisbursedNotification`, and
+  `RepaymentReminderNotification` gained the WebPush channel and `toWebPush()` payloads
+  (title, short body, same-origin deep link). New `OrderReadyNotification` fires from
+  `OrderService::markReady()` after commit for member orders.
+- `public/sw.js`: `push` renders a notification (payload title/body/data.url), 
+  `notificationclick` focuses an existing window or opens the deep link, and
+  `pushsubscriptionchange` asks the page to re-subscribe; URLs are restricted to the
+  app origin. `VERSION` bumped to `athrift-v2`; no new cache writes.
+- `resources/js/pwa.ts`: `enablePushNotifications()` (user-gesture permission, VAPID
+  subscribe, authenticated POST), `disablePushNotifications()`, `hasPushSubscription()`,
+  and `registerPushResubscribe()` (handles the worker's change message using the stored
+  key). `app.tsx` registers the resubscribe listener.
+- Settings/profile shows a member-only "Push notifications" card with Enable/Disable and
+  a blocked-permission message.
+Files: `composer.json`, `composer.lock`, `config/webpush.php` (new),
+`database/migrations/2026_11_28_054129_create_push_subscriptions_table.php` (new),
+`database/migrations/2026_11_28_054129_increase_push_subscriptions_endpoint_length.php` (new),
+`app/Models/User.php`, `app/Http/Controllers/Portal/PushSubscriptionController.php` (new),
+`routes/portal.php`, `app/Http/Middleware/HandleInertiaRequests.php`,
+`resources/views/app.blade.php`, `app/Notifications/LoanApprovedNotification.php`,
+`app/Notifications/LoanDisbursedNotification.php`, `app/Notifications/RepaymentReminderNotification.php`,
+`app/Notifications/OrderReadyNotification.php` (new), `app/Commerce/OrderService.php`,
+`app/Http/Controllers/Portal/NotificationController.php`, `public/sw.js`,
+`resources/js/pwa.ts`, `resources/js/app.tsx`, `resources/js/components/push-notifications-card.tsx` (new),
+`resources/js/pages/settings/profile.tsx`, `resources/js/types/auth.ts`,
+`resources/js/types/global.d.ts`, `.env.example`, `tests/Feature/PushSubscriptionTest.php` (new),
+`tests/Feature/WebPushNotificationTest.php` (new), `tests/Feature/PwaTest.php`,
+`resources/js/pages/admin/savings/pending.tsx`, `resources/js/pages/portal/savings/index.tsx`
+(prettier)
+Verification:
+- `artisan test --compact tests/Feature/PushSubscriptionTest.php
+  tests/Feature/WebPushNotificationTest.php tests/Feature/PwaTest.php` → 16 passed, 100 assertions.
+- `artisan test --compact` (full suite) → 431 passed, 2647 assertions.
+- `phpstan analyse` (level 7, no baseline) → `[OK] No errors`.
+- `vendor/bin/pint --dirty --format agent` → passed; `npm run types:check` → clean;
+  `npm run lint:check` → 0 errors (4 pre-existing warnings); `npm run format:check` →
+  clean; `npm run build` → succeeded.
+- `artisan migrate --force` applied the two push tables on the local MySQL database.
+Follow-ups: production deploy needs `VAPID_*` keys and `php artisan migrate --force`;
+service workers only run on HTTPS or localhost, so push cannot be exercised on
+`http://athrift.test` — browser verification of the opt-in prompt remains manual on a
+secure origin. Background sync stays intentionally unused (no money actions offline).
+
+---
+
+## 2026-11-28T06:20Z — GAP-04 — completed
+
+Owner: AI assistant
+Summary: Added a provider-agnostic payment adapter with Paystack behind the `manual`
+default. `config/payments.php` selects `manual|paystack`; a `payment_transactions` table
+records each attempt (ULID, unique reference, kobo-safe decimal amount, status, payload,
+paid_at). `PaymentGateway` contract + `ManualGateway` (declare only) + `PaystackGateway`
+(POST `transaction/initialize` in kobo, HMAC-SHA512 raw-body signature check,
+`parseEvent`). `PaymentServiceProvider` binds by config. Portal deposits under the
+paystack driver declare a pending contribution, create a pending transaction and redirect
+to the hosted checkout (resuming an in-flight attempt via the stored authorization URL);
+manual deployments keep the GAP-03 declare → finance-confirm flow untouched. New
+`POST /webhooks/payments/paystack` (throttled, CSRF-exempt) rejects invalid signatures
+with 401 and no writes, ignores unknown references, marks amount/status mismatches failed,
+and on success calls the idempotent `SavingsService::confirmDeposit()` inside a
+transaction; replays are no-ops via a terminal-status guard. Admin pending queue now
+renders the provider reference and payment status.
+Files: `config/payments.php` (new),
+`database/migrations/2026_11_28_062000_create_payment_transactions_table.php` (new),
+`app/Models/PaymentTransaction.php` (new), `app/Models/SavingsContribution.php`,
+`app/Payments/Contracts/PaymentGateway.php` (new), `app/Payments/PaymentEvent.php` (new),
+`app/Payments/ManualGateway.php` (new), `app/Payments/PaystackGateway.php` (new),
+`app/Providers/PaymentServiceProvider.php` (new), `bootstrap/providers.php`,
+`bootstrap/app.php`, `routes/web.php`,
+`app/Http/Controllers/Webhooks/PaymentWebhookController.php` (new),
+`app/Http/Controllers/Portal/SavingsController.php`,
+`app/Http/Controllers/Admin/SavingsController.php`,
+`resources/js/pages/admin/savings/pending.tsx`, `.env.example`,
+`tests/Feature/PaymentGatewayTest.php` (new), `tests/Feature/PaymentWebhookTest.php` (new)
+Verification:
+- `artisan test --compact tests/Feature/PaymentGatewayTest.php
+  tests/Feature/PaymentWebhookTest.php` → 16 passed, 70 assertions.
+- `artisan test --compact` (full suite) → 447 passed, 2717 assertions.
+- `phpstan analyse` (level 7, no baseline) → `[OK] No errors`.
+- `vendor/bin/pint --dirty --format agent` → passed; `npm run types:check` → clean;
+  `npm run lint:check` → 0 errors (4 pre-existing warnings); `npm run format:check` →
+  clean; `npm run build` → succeeded.
+- `artisan migrate --force` created `payment_transactions` on the local MySQL database.
+Follow-ups: production needs `PAYMENTS_DRIVER=paystack`, `PAYSTACK_PUBLIC_KEY`,
+`PAYSTACK_SECRET_KEY`, and the webhook URL registered in the Paystack dashboard as
+`https://<domain>/webhooks/payments/paystack`. `Inertia::location()` answers 409 for
+Inertia visits and 302 for plain form posts, so the checkout redirect is asserted with
+the `X-Inertia` header. Paystack charges above the declared amount are rejected as
+mismatches rather than partially credited; refunds/settlement reconciliation stay out of
+scope for this gap.

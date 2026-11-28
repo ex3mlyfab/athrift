@@ -247,6 +247,14 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                     ->name('orders.confirm-payment')
                     ->middleware('can:commerce.orders.manage');
 
+                Route::post('/orders/{sale}/approve-loan', [OrderController::class, 'approveLoan'])
+                    ->name('orders.approve-loan')
+                    ->middleware('can:loans.approve');
+
+                Route::post('/orders/{sale}/reject-loan', [OrderController::class, 'rejectLoan'])
+                    ->name('orders.reject-loan')
+                    ->middleware('can:loans.approve');
+
                 Route::post('/orders/{sale}/cancel', [OrderController::class, 'cancel'])
                     ->name('orders.cancel')
                     ->middleware('can:commerce.orders.manage');
@@ -327,6 +335,18 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                 Route::get('/accounts/{account}', [SavingsController::class, 'show'])
                     ->name('accounts.show')
                     ->middleware('can:savings.plans.view');
+
+                Route::get('/contributions/pending', [SavingsController::class, 'pending'])
+                    ->name('contributions.pending')
+                    ->middleware('can:savings.contributions.approve');
+
+                Route::post('/contributions/{contribution}/confirm', [SavingsController::class, 'confirmContribution'])
+                    ->name('contributions.confirm')
+                    ->middleware('can:savings.contributions.approve');
+
+                Route::post('/contributions/{contribution}/reject', [SavingsController::class, 'rejectContribution'])
+                    ->name('contributions.reject')
+                    ->middleware('can:savings.contributions.approve');
             });
 
             // Loans Module

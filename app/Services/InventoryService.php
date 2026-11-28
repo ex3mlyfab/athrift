@@ -57,6 +57,8 @@ class InventoryService
     /**
      * Deduct stock for a sale using FIFO logic.
      * Returns an array of batches and quantities used, along with their unit costs for COGS calculation.
+     *
+     * @return array<int, array{batch: ProductBatch, quantity: int, unit_cost: string}>
      */
     public function deductStock(Product $product, int $quantityToDeduct, string $referenceType, string $referenceId, ?Store $store = null): array
     {

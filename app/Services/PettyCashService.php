@@ -32,7 +32,7 @@ class PettyCashService
     public function fund(
         float $amount,
         ?string $reference = null,
-        ?string $actorId = null,
+        int|string|null $actorId = null,
         ?string $idempotencyKey = null
     ): JournalEntry {
         if ($amount <= 0) {
@@ -58,7 +58,7 @@ class PettyCashService
         float $amount,
         string $purpose,
         ?string $reference = null,
-        ?string $actorId = null,
+        int|string|null $actorId = null,
         ?string $idempotencyKey = null
     ): JournalEntry {
         if ($amount <= 0) {

@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Accounting\JournalLine;
 use App\Accounting\JournalPayload;
 use App\Accounting\LedgerService;
+use App\Models\ActivityLog;
 use App\Models\SavingsContribution;
 use App\Models\UserSavingsAccount;
 use Athrift\Shared\Domain\Money;
@@ -26,9 +27,142 @@ class SavingsService
 {
     private const DEPOSIT_EVENTS = ['deposit', 'recurring_debit'];
 
+    public const DEPOSIT_CHANNELS = ['bank_transfer', 'cash_deposit', 'pos'];
+
     public function __construct(
         private readonly LedgerService $ledger
     ) {}
+
+    /**
+     * Member-declared deposit. Money only moves once finance confirms it.
+     */
+    public function declareDeposit(
+        UserSavingsAccount $account,
+        float $amount,
+        string $channel = 'bank_transfer',
+        ?string $externalReference = null,
+        ?string $idempotencyKey = null,
+        ?string $actorId = null
+    ): SavingsContribution {
+        if ($amount <= 0) {
+            throw new DomainException('The deposit amount must be greater than zero.');
+        }
+
+        if (! in_array($channel, self::DEPOSIT_CHANNELS, true)) {
+            throw new DomainException('Choose a valid deposit channel.');
+        }
+
+        return DB::transaction(function () use ($account, $amount, $channel, $externalReference, $idempotencyKey, $actorId): SavingsContribution {
+            $locked = $this->lockAccount($account);
+
+            $existing = $this->findByIdempotencyKey($locked, $idempotencyKey);
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            $contribution = SavingsContribution::create([
+                'user_savings_account_id' => $locked->id,
+                'amount' => $amount,
+                'type' => 'deposit',
+                'channel' => $channel,
+                'status' => 'pending',
+                'reference' => 'DEP-'.strtoupper(Str::random(8)),
+                'external_reference' => $externalReference,
+                'idempotency_key' => $idempotencyKey,
+                'declared_at' => now(),
+            ]);
+
+            $this->logAction('savings.deposit.declared', $contribution, $actorId, 'member', [
+                'amount' => $amount,
+                'channel' => $channel,
+                'external_reference' => $externalReference,
+            ]);
+
+            return $contribution;
+        });
+    }
+
+    /**
+     * Finance confirms a declared deposit: credits the balance once and posts
+     * the journal. Re-confirming a completed contribution returns it unchanged.
+     */
+    public function confirmDeposit(
+        SavingsContribution $contribution,
+        int|string|null $actorId = null
+    ): SavingsContribution {
+        return DB::transaction(function () use ($contribution, $actorId): SavingsContribution {
+            $locked = SavingsContribution::whereKey($contribution->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === 'completed') {
+                return $locked;
+            }
+
+            if ($locked->status !== 'pending') {
+                throw new DomainException('Only pending deposits can be confirmed.');
+            }
+
+            $amount = (float) $locked->amount;
+
+            if ($amount <= 0) {
+                throw new DomainException('The deposit amount must be greater than zero.');
+            }
+
+            $account = $this->lockAccount($locked->userSavingsAccount);
+
+            $account->update(['balance' => (float) $account->balance + $amount]);
+
+            $this->postJournal($account, $locked, 'deposit', $actorId === null ? null : (string) $actorId);
+
+            $locked->update([
+                'status' => 'completed',
+                'confirmed_at' => now(),
+                'confirmed_by_id' => $actorId,
+                'failure_reason' => null,
+            ]);
+
+            $this->logAction('savings.deposit.confirmed', $locked, $actorId === null ? null : (string) $actorId, 'admin', [
+                'amount' => $amount,
+            ]);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Finance rejects a declared deposit: the money never existed in the ledger.
+     */
+    public function rejectDeposit(
+        SavingsContribution $contribution,
+        string $reason,
+        int|string|null $actorId = null
+    ): SavingsContribution {
+        if (trim($reason) === '') {
+            throw new DomainException('A rejection reason is required.');
+        }
+
+        return DB::transaction(function () use ($contribution, $reason, $actorId): SavingsContribution {
+            $locked = SavingsContribution::whereKey($contribution->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === 'failed') {
+                return $locked;
+            }
+
+            if ($locked->status !== 'pending') {
+                throw new DomainException('Only pending deposits can be rejected.');
+            }
+
+            $locked->update([
+                'status' => 'failed',
+                'failure_reason' => $reason,
+            ]);
+
+            $this->logAction('savings.deposit.rejected', $locked, $actorId === null ? null : (string) $actorId, 'admin', [
+                'reason' => $reason,
+            ]);
+
+            return $locked;
+        });
+    }
 
     public function deposit(
         UserSavingsAccount $account,
@@ -210,7 +344,7 @@ class SavingsService
             throw new DomainException('This account has not yet matured.');
         }
 
-        $minimumBalance = (float) ($account->savingsPlan?->minimum_balance ?? 0);
+        $minimumBalance = (float) $account->savingsPlan->minimum_balance;
 
         if ((float) $account->balance - $amount < $minimumBalance) {
             throw new DomainException('Insufficient available balance for this withdrawal.');
@@ -231,6 +365,30 @@ class SavingsService
             'status' => 'completed',
             'reference' => $referencePrefix.'-'.strtoupper(Str::random(8)),
             'idempotency_key' => $idempotencyKey,
+            'declared_at' => now(),
+            'confirmed_at' => now(),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $newValues
+     */
+    private function logAction(
+        string $action,
+        SavingsContribution $contribution,
+        ?string $actorId,
+        string $actorType,
+        array $newValues
+    ): void {
+        ActivityLog::create([
+            'actor_id' => $actorId,
+            'actor_type' => $actorType,
+            'action' => $action,
+            'subject_type' => SavingsContribution::class,
+            'subject_id' => $contribution->id,
+            'new_values' => $newValues === [] ? null : $newValues,
+            'metadata' => app()->bound('audit.context') ? app('audit.context') : null,
+            'occurred_at' => now(),
         ]);
     }
 

@@ -13,14 +13,16 @@ use App\Models\Store;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\AccountingService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class GoodsReceivedNoteController extends Controller
 {
-    public function index()
+    public function index(): Response
     {
         $grns = GoodsReceivedNote::with(['supplier', 'store', 'receivedBy', 'confirmedBy'])
             ->latest()
@@ -31,7 +33,7 @@ class GoodsReceivedNoteController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(): Response
     {
         return Inertia::render('admin/commerce/grn/create', [
             'suppliers' => Supplier::all(),
@@ -40,7 +42,7 @@ class GoodsReceivedNoteController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'supplier_id' => 'required|exists:suppliers,id',
@@ -80,7 +82,7 @@ class GoodsReceivedNoteController extends Controller
         return redirect()->route('admin.commerce.grn.index')->with('success', 'Goods Received Note created successfully.');
     }
 
-    public function show(GoodsReceivedNote $grn)
+    public function show(GoodsReceivedNote $grn): Response
     {
         $grn->load(['supplier', 'store', 'receivedBy', 'confirmedBy', 'items.product']);
 
@@ -89,7 +91,7 @@ class GoodsReceivedNoteController extends Controller
         ]);
     }
 
-    public function confirm(GoodsReceivedNote $grn, AccountingService $accountingService)
+    public function confirm(GoodsReceivedNote $grn, AccountingService $accountingService): RedirectResponse
     {
         /** @var User $actor */
         $actor = auth('admin')->user();
@@ -122,7 +124,7 @@ class GoodsReceivedNoteController extends Controller
                     'quantity_received' => $item->quantity,
                     'quantity_current' => $item->quantity,
                     'unit_cost' => $item->unit_cost,
-                    'unit_price' => $item->unit_cost * $markupMultiplier,
+                    'unit_price' => (float) $item->unit_cost * $markupMultiplier,
                     'expiry_date' => $item->expiry_date,
                     'status' => BatchStatus::Active,
                 ]);

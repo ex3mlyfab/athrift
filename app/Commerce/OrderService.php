@@ -14,8 +14,10 @@ use App\Models\SaleItem;
 use App\Models\SalePayment;
 use App\Models\User;
 use App\Models\UserSavingsAccount;
+use App\Notifications\OrderReadyNotification;
 use App\Services\AccountingService;
 use App\Services\InventoryService;
+use App\Services\LoanIssuanceService;
 use App\Services\LoanScoringService;
 use App\Services\SavingsService;
 use DomainException;
@@ -35,13 +37,14 @@ class OrderService
         private readonly AccountingService $accounting,
         private readonly LoanScoringService $scoring,
         private readonly SavingsService $savings,
+        private readonly LoanIssuanceService $loans,
     ) {}
 
     /**
      * Staff-operated sale. Payment is captured at the counter.
      *
      * @param  array<int, array{product: Product, quantity: int}>  $cartItems
-     * @param  array{payment_method?: string, notes?: string, customer_name?: string, customer_phone?: string, loan_product?: LoanProduct, tenure_months?: int, idempotency_key?: string, actor?: User}  $options
+     * @param  array{payment_method?: string|null, notes?: string|null, customer_name?: string|null, customer_phone?: string|null, loan_product?: LoanProduct, tenure_months?: int, idempotency_key?: string|null, actor?: User|null}  $options
      */
     public function placePosOrder(?User $member, array $cartItems, string $saleType, array $options = []): Sale
     {
@@ -69,6 +72,10 @@ class OrderService
         $actor = $options['actor'] ?? null;
         $loanProduct = $options['loan_product'] ?? null;
         $tenure = isset($options['tenure_months']) ? (int) $options['tenure_months'] : null;
+
+        if ($saleType === 'LOAN' && $actor === null) {
+            throw new DomainException('A staff approver is required to issue a loan sale.');
+        }
 
         return DB::transaction(function () use ($member, $cartItems, $saleType, $paymentMethod, $idempotencyKey, $actor, $loanProduct, $tenure, $options): Sale {
             $replay = $this->replay($idempotencyKey);
@@ -104,6 +111,7 @@ class OrderService
 
             if ($saleType === 'LOAN') {
                 $loan = $this->createLoanForSale($member, $loanProduct, $tenure, $total, $cartItems);
+                $this->loans->activate($loan, $actor);
                 $sale->update(['loan_id' => $loan->id]);
             }
 
@@ -139,23 +147,24 @@ class OrderService
     }
 
     /**
-     * Member self-service checkout. Savings and loan settle immediately;
-     * transfer and cash-at-pickup stay pending until staff confirm payment.
+     * Member self-service checkout. Savings settles immediately; loan orders wait
+     * for staff approval; transfer and cash-at-pickup stay pending until staff
+     * confirm payment.
      *
      * @param  array<int, array{product: Product, quantity: int}>  $lines
-     * @param  array{payment_method: string, idempotency_key: string, savings_account_id?: string, loan_product?: LoanProduct, tenure_months?: int, fulfilment_type?: string, delivery_address?: string, notes?: string}  $options
+     * @param  array{payment_method: string, idempotency_key: string, savings_account_id?: string|null, loan_product?: LoanProduct, tenure_months?: int, fulfilment_type?: string|null, delivery_address?: string|null, notes?: string|null}  $options
      */
     public function placePortalOrder(User $member, array $lines, array $options): Sale
     {
-        $method = $options['payment_method'] ?? null;
+        $method = $options['payment_method'];
 
         if (! in_array($method, ['savings', 'transfer', 'cash', 'loan'], true)) {
             throw new DomainException('Choose a valid payment method.');
         }
 
-        $idempotencyKey = $options['idempotency_key'] ?? null;
+        $idempotencyKey = $options['idempotency_key'];
 
-        if (! is_string($idempotencyKey) || trim($idempotencyKey) === '') {
+        if (trim($idempotencyKey) === '') {
             throw new DomainException('A checkout idempotency key is required.');
         }
 
@@ -207,9 +216,24 @@ class OrderService
                 'notes' => $options['notes'] ?? null,
             ]);
 
-            $settlesNow = in_array($method, ['savings', 'loan'], true);
+            if ($method === 'loan') {
+                $this->persistPendingItems($sale, $lines);
 
-            if (! $settlesNow) {
+                $loan = $this->createLoanForSale($member, $loanProduct, $tenure, $total, $lines);
+                $sale->update(['loan_id' => $loan->id]);
+
+                $this->recordPayment($sale, $method, $total, 'pending', $idempotencyKey, null);
+                $this->log($sale, 'order.placed', $member, [
+                    'channel' => 'portal',
+                    'total' => $total,
+                    'payment_method' => $method,
+                    'awaiting_loan_approval' => true,
+                ]);
+
+                return $sale->refresh();
+            }
+
+            if ($method !== 'savings') {
                 $this->persistPendingItems($sale, $lines);
                 $this->recordPayment($sale, $method, $total, 'pending', $idempotencyKey, null);
                 $this->log($sale, 'order.placed', $member, [
@@ -223,13 +247,8 @@ class OrderService
 
             $cogs = $this->allocateAndPersistItems($sale, $lines);
 
-            if ($method === 'savings') {
-                $account = $this->resolveSavingsAccount($member, $options['savings_account_id'] ?? null);
-                $this->savings->withdraw($account, $total, 'shop.checkout:'.$sale->id, $member->id);
-            } else {
-                $loan = $this->createLoanForSale($member, $loanProduct, $tenure, $total, $lines);
-                $sale->update(['loan_id' => $loan->id]);
-            }
+            $account = $this->resolveSavingsAccount($member, $options['savings_account_id'] ?? null);
+            $this->savings->withdraw($account, $total, 'shop.checkout:'.$sale->id, $member->id);
 
             $this->recordPayment($sale, $method, $total, 'confirmed', $idempotencyKey, null);
             $this->transition($sale, OrderStatus::Paid, $member);
@@ -254,6 +273,11 @@ class OrderService
     {
         return DB::transaction(function () use ($sale, $admin, $reference): Sale {
             $locked = Sale::whereKey($sale->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->payment_method === 'loan') {
+                throw new DomainException('Loan orders settle by approving the loan, not by confirming a payment reference.');
+            }
+
             $payment = $locked->payments()->where('status', 'pending')->latest()->first();
 
             if ($payment === null) {
@@ -287,6 +311,86 @@ class OrderService
     }
 
     /**
+     * Staff approval of a member's loan order: issues the loan, releases the
+     * held stock, records payment, and posts revenue/COGS in one transaction.
+     */
+    public function approveLoanOrder(Sale $sale, User $admin): Sale
+    {
+        return DB::transaction(function () use ($sale, $admin): Sale {
+            $locked = Sale::with('items.product')->whereKey($sale->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->payment_method !== 'loan') {
+                throw new DomainException('This order was not placed on a loan.');
+            }
+
+            if ($locked->statusEnum() !== OrderStatus::PendingPayment) {
+                throw new DomainException('Only pending loan orders can be approved.');
+            }
+
+            $loan = $locked->loan;
+
+            if ($loan === null || $loan->status !== 'pending') {
+                throw new DomainException('This order has no pending loan to approve.');
+            }
+
+            $payment = $locked->payments()->where('status', 'pending')->latest()->first();
+
+            if ($payment === null) {
+                throw new DomainException('This order has no pending payment to confirm.');
+            }
+
+            $this->loans->activate($loan, $admin);
+
+            $this->transition($locked, OrderStatus::Paid, $admin);
+
+            $cogs = $this->allocateHeldItems($locked);
+            $locked->update(['payment_status' => 'paid']);
+
+            $payment->update([
+                'status' => 'confirmed',
+                'reference' => 'loan:'.$loan->id,
+                'confirmed_by' => $admin->id,
+                'confirmed_at' => now(),
+            ]);
+
+            $this->transition($locked, OrderStatus::Processing, $admin);
+            $this->accounting->recordSale($locked, $cogs);
+            $this->log($locked, 'order.loan.approved', $admin, [
+                'loan_id' => $loan->id,
+                'amount' => (float) $locked->total_amount,
+            ]);
+
+            return $locked->refresh();
+        });
+    }
+
+    /**
+     * Reject a member's loan order: mark the loan rejected and cancel the order.
+     */
+    public function rejectLoanOrder(Sale $sale, User $admin, string $reason): Sale
+    {
+        return DB::transaction(function () use ($sale, $admin, $reason): Sale {
+            $locked = Sale::whereKey($sale->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->payment_method !== 'loan') {
+                throw new DomainException('This order was not placed on a loan.');
+            }
+
+            if ($locked->statusEnum() !== OrderStatus::PendingPayment) {
+                throw new DomainException('Only pending loan orders can be rejected.');
+            }
+
+            $loan = $locked->loan;
+
+            if ($loan !== null && $loan->status === 'pending') {
+                $loan->update(['status' => 'rejected']);
+            }
+
+            return $this->cancel($locked, $admin, $reason);
+        });
+    }
+
+    /**
      * Cancel an unpaid or paid order: pending orders simply close, settled
      * orders restock and refund before closing.
      */
@@ -302,6 +406,12 @@ class OrderService
 
             if ($settled && $locked->sale_type === 'LOAN') {
                 throw new DomainException('Cancel the linked loan before cancelling this order.');
+            }
+
+            $linkedLoan = $locked->loan;
+
+            if (! $settled && $linkedLoan !== null && $linkedLoan->status === 'pending') {
+                $linkedLoan->update(['status' => 'rejected']);
             }
 
             $this->transition($locked, OrderStatus::Cancelled, $admin);
@@ -384,6 +494,12 @@ class OrderService
 
             $this->transition($locked, OrderStatus::Ready, $admin);
 
+            $member = $locked->member;
+
+            if ($member !== null) {
+                DB::afterCommit(fn () => $member->notify(new OrderReadyNotification($locked)));
+            }
+
             return $locked->refresh();
         });
     }
@@ -448,7 +564,7 @@ class OrderService
         $total = 0.0;
 
         foreach ($cartItems as $item) {
-            $quantity = (int) ($item['quantity'] ?? 0);
+            $quantity = $item['quantity'];
 
             if ($quantity < 1) {
                 throw new DomainException('Every order line needs a quantity of at least one.');
@@ -674,9 +790,8 @@ class OrderService
             'total_interest' => $totalInterest,
             'total_payable' => $total + $totalInterest,
             'balance' => $total + $totalInterest,
-            'status' => 'active',
+            'status' => 'pending',
             'applied_at' => now(),
-            'disbursed_at' => now(),
         ]);
 
         $loan->items()->createMany(array_map(fn (array $item): array => [

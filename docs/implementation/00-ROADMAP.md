@@ -13,6 +13,7 @@
 | 6. Marketplace operations | #6 | [04-MARKETPLACE.md](04-MARKETPLACE.md) | Fulfilment, returns, stock integrity |
 | 7. PWA | #7 | [05-PWA.md](05-PWA.md) | **Completed** — manifest, SW, offline, install prompt |
 | 8. Release readiness | #8 | [06-QA-RELEASE.md](06-QA-RELEASE.md) | CI gates, seeded demo data, production checklist |
+| 9. Completion gaps | — | [08-COMPLETION-GAPS.md](08-COMPLETION-GAPS.md) | **Planned** — upload dedupe, loan issuance, deposit confirmation, payments, push |
 
 ## Task IDs and dependencies
 
@@ -102,7 +103,7 @@ Rules:
 | PWA-02 | Privacy-safe service worker | completed |
 | PWA-03 | Offline fallback page | completed |
 | PWA-04 | Install prompt + SW registration | completed |
-| PWA-05 | Push notifications / background sync | backlog |
+| PWA-05 | Push notifications (background sync intentionally unused) | completed |
 
 ### QA / Release (Phase 8) — see [06-QA-RELEASE.md](06-QA-RELEASE.md)
 
@@ -117,3 +118,13 @@ Rules:
 | OPS-07 | Seeders for demo/production bootstrap |
 | OPS-08 | Production checklist |
 | OPS-09 | Restore missing admin pages (RBAC permissions, roles create/edit, bill show) |
+
+### Completion gaps (Phase 9) — see [08-COMPLETION-GAPS.md](08-COMPLETION-GAPS.md)
+
+| ID | Title | Status | Blocked by |
+| --- | --- | --- | --- |
+| GAP-01 | Reject intra-file duplicate IPPIS rows in TSCA/TSCC uploads | completed | — |
+| GAP-02 | Loan-sale issuance integrity: approval trail + repayment schedule | completed | — |
+| GAP-03 | Member deposits become declare → confirm | completed | — |
+| GAP-04 | Payment provider (Paystack) adapter behind a manual default | completed | — |
+| GAP-05 | PWA push notifications + in-app notification inbox | completed | — |

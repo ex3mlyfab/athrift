@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Admin\Accounting;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\GoodsReceivedNote;
+use App\Models\GoodsReceivedNoteItem;
 use App\Models\PaymentVoucher;
 use App\Models\Supplier;
 use App\Services\AccountingService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -71,8 +73,8 @@ class PaymentVoucherController extends Controller
                 // Calculate total for frontend
             }])
             ->get()
-            ->map(function ($grn) {
-                $total = $grn->items->sum(fn ($item) => $item->quantity * $item->unit_cost);
+            ->map(function (GoodsReceivedNote $grn) {
+                $total = $grn->items->sum(fn (GoodsReceivedNoteItem $item): float => (int) $item->quantity * (float) $item->unit_cost);
 
                 return [
                     'id' => $grn->id,
@@ -90,7 +92,7 @@ class PaymentVoucherController extends Controller
         ]);
     }
 
-    public function store(Request $request, AccountingService $accountingService)
+    public function store(Request $request, AccountingService $accountingService): RedirectResponse
     {
         $validated = $request->validate([
             'supplier_id' => ['nullable', 'required_without:expense_purpose', 'exists:suppliers,id'],
@@ -107,7 +109,7 @@ class PaymentVoucherController extends Controller
         $voucher->voucher_number = 'PV-'.strtoupper(Str::random(6));
         $voucher->currency = 'NGN';
         $voucher->status = 'paid'; // Mark as paid for immediate impact
-        $voucher->prepared_by = auth('admin')->id() ?? auth()->id();
+        $voucher->prepared_by = (string) (auth('admin')->id() ?? auth()->id());
         $voucher->save();
 
         // If linked to GRN, mark the GRN as paid or link it

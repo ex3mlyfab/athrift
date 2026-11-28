@@ -109,8 +109,8 @@ class OrderController extends Controller
                 ],
                 'items' => $sale->items->map(fn ($item): array => [
                     'id' => $item->id,
-                    'product' => $item->product?->name,
-                    'sku' => $item->product?->sku,
+                    'product' => $item->product->name,
+                    'sku' => $item->product->sku,
                     'quantity' => (int) $item->quantity,
                     'unit_price' => (float) $item->unit_price,
                     'subtotal' => (float) $item->subtotal,
@@ -135,12 +135,13 @@ class OrderController extends Controller
                         'action' => $log->action,
                         'actor_type' => $log->actor_type,
                         'new_values' => $log->new_values,
-                        'occurred_at' => $log->occurred_at?->toIso8601String(),
+                        'occurred_at' => $log->occurred_at->toIso8601String(),
                     ])->values(),
             ],
             'can' => [
                 'manage' => $canManage,
                 'approve' => $admin !== null && Gate::forUser($admin)->allows('commerce.orders.approve'),
+                'approve_loan' => $admin !== null && Gate::forUser($admin)->allows('loans.approve'),
                 'request_return' => $canManage && $sale->statusEnum()?->value === 'fulfilled',
             ],
         ]);
@@ -162,6 +163,38 @@ class OrderController extends Controller
 
         return to_route('admin.commerce.orders.show', $sale)
             ->with('success', 'Payment confirmed for '.$sale->order_no.'.');
+    }
+
+    public function approveLoan(Request $request, Sale $sale): RedirectResponse
+    {
+        $admin = $request->user('admin');
+
+        try {
+            $this->orders->approveLoanOrder($sale, $admin);
+        } catch (DomainException $exception) {
+            return back()->withErrors(['order' => $exception->getMessage()]);
+        }
+
+        return to_route('admin.commerce.orders.show', $sale)
+            ->with('success', 'Loan approved and order '.$sale->order_no.' settled.');
+    }
+
+    public function rejectLoan(Request $request, Sale $sale): RedirectResponse
+    {
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $admin = $request->user('admin');
+
+        try {
+            $this->orders->rejectLoanOrder($sale, $admin, $data['reason']);
+        } catch (DomainException $exception) {
+            return back()->withErrors(['order' => $exception->getMessage()]);
+        }
+
+        return to_route('admin.commerce.orders.show', $sale)
+            ->with('success', 'Loan order '.$sale->order_no.' rejected.');
     }
 
     public function cancel(Request $request, Sale $sale): RedirectResponse
@@ -313,7 +346,7 @@ class OrderController extends Controller
             ->through(fn (SaleReturn $return): array => [
                 ...$this->presentReturn($return),
                 'created_at' => $return->created_at?->toIso8601String(),
-                'sale' => $return->sale === null ? null : [
+                'sale' => [
                     'id' => $return->sale->id,
                     'order_no' => $return->sale->order_no,
                     'member' => $return->sale->member === null ? null : [
@@ -372,7 +405,7 @@ class OrderController extends Controller
             'refund_amount' => (float) $return->refund_amount,
             'items' => $return->items->map(fn ($item): array => [
                 'id' => $item->id,
-                'product' => $item->saleItem?->product?->name,
+                'product' => $item->saleItem->product->name,
                 'quantity' => (int) $item->quantity,
                 'unit_price' => (float) $item->unit_price,
                 'restock' => (bool) $item->restock,

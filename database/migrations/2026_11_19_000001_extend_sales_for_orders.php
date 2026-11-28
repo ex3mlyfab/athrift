@@ -84,7 +84,8 @@ return new class extends Migration
 
         foreach (DB::table('sales')->orderBy('sale_date')->orderBy('id')->get() as $sale) {
             $placedAt = $sale->sale_date ?? now();
-            $period = date('Ym', strtotime((string) $placedAt));
+            $timestamp = strtotime((string) $placedAt);
+            $period = date('Ym', $timestamp === false ? time() : $timestamp);
             $sequenceByPeriod[$period] = ($sequenceByPeriod[$period] ?? 0) + 1;
 
             DB::table('sales')->where('id', $sale->id)->update([

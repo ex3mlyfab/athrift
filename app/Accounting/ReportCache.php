@@ -29,6 +29,6 @@ final class ReportCache
      */
     public static function key(string $report, array $parameters): string
     {
-        return 'accounting.reports.v'.self::version().'.'.$report.'.'.md5(json_encode($parameters));
+        return 'accounting.reports.v'.self::version().'.'.$report.'.'.md5((string) json_encode($parameters));
     }
 }

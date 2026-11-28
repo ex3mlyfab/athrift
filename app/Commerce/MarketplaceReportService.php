@@ -6,6 +6,7 @@ namespace App\Commerce;
 
 use App\Enums\BatchStatus;
 use App\Models\AccountMapping;
+use App\Models\JournalEntry;
 use App\Models\LedgerLine;
 use App\Models\Product;
 use App\Models\ProductBatch;
@@ -80,7 +81,7 @@ class MarketplaceReportService
 
     /**
      * @param  Collection<int, Sale>  $sales
-     * @return list<array<string, mixed>>
+     * @return array<int, array<string, mixed>>
      */
     private function byDay($sales): array
     {
@@ -106,7 +107,7 @@ class MarketplaceReportService
 
     /**
      * @param  Collection<int, Sale>  $sales
-     * @return list<array<string, mixed>>
+     * @return array<int, array<string, mixed>>
      */
     private function byChannel($sales): array
     {
@@ -132,7 +133,7 @@ class MarketplaceReportService
 
     /**
      * @param  Collection<int, Sale>  $sales
-     * @return list<array<string, mixed>>
+     * @return array<int, array<string, mixed>>
      */
     private function byMember($sales): array
     {
@@ -155,12 +156,12 @@ class MarketplaceReportService
 
     /**
      * @param  Collection<int, array{sale: Sale, item: SaleItem, revenue: float, cogs: float}>  $rows
-     * @return list<array<string, mixed>>
+     * @return array<int, array<string, mixed>>
      */
     private function byCategory($rows): array
     {
         return $rows
-            ->groupBy(fn (array $row): string => $row['item']->product?->category?->name ?? 'Uncategorised')
+            ->groupBy(fn (array $row): string => $row['item']->product->category->name ?? 'Uncategorised')
             ->map(function ($categoryRows, string $category): array {
                 $revenue = round((float) $categoryRows->sum('revenue'), 2);
                 $cogs = round((float) $categoryRows->sum('cogs'), 2);
@@ -179,7 +180,7 @@ class MarketplaceReportService
 
     /**
      * @param  Collection<int, array{sale: Sale, item: SaleItem, revenue: float, cogs: float}>  $rows
-     * @return list<array<string, mixed>>
+     * @return array<int, array<string, mixed>>
      */
     private function byProduct($rows): array
     {
@@ -193,8 +194,8 @@ class MarketplaceReportService
 
                 return [
                     'product_id' => $productId,
-                    'product' => $product?->name ?? 'Deleted product',
-                    'sku' => $product?->sku,
+                    'product' => $product->name,
+                    'sku' => $product->sku,
                     'units' => (int) $productRows->sum(fn (array $row): int => (int) $row['item']->quantity),
                     'revenue' => $revenue,
                     'cogs' => $cogs,
@@ -224,9 +225,9 @@ class MarketplaceReportService
             ->whereIn('sale_return_id', $returns->pluck('id'))
             ->with('saleItem.product')
             ->get()
-            ->groupBy(fn (SaleReturnItem $item): string => $item->saleItem?->product_id ?? 'deleted')
+            ->groupBy(fn (SaleReturnItem $item): string => $item->saleItem->product_id)
             ->map(fn ($lines): array => [
-                'product' => $lines->first()->saleItem?->product?->name ?? 'Deleted product',
+                'product' => $lines->first()->saleItem->product->name,
                 'quantity' => (int) $lines->sum('quantity'),
                 'amount' => round((float) $lines->sum(fn (SaleReturnItem $line): float => (float) $line->quantity * (float) $line->unit_price), 2),
             ])
@@ -270,7 +271,7 @@ class MarketplaceReportService
         if ($inventoryAccountId !== null) {
             $ledger = (float) LedgerLine::query()
                 ->where('account_id', $inventoryAccountId)
-                ->whereHas('journalEntry', fn (Builder $query) => $query->onLedger())
+                ->whereHas('journalEntry', fn (Builder $query) => $query->whereIn('status', JournalEntry::LEDGER_STATUSES))
                 ->get()
                 ->sum(fn (LedgerLine $line): float => $line->type === 'debit' ? (float) $line->amount : -(float) $line->amount);
         }
@@ -283,7 +284,7 @@ class MarketplaceReportService
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @return array<int, array<string, mixed>>
      */
     private function slowMovers(): array
     {
@@ -312,7 +313,7 @@ class MarketplaceReportService
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @return array<int, array<string, mixed>>
      */
     private function lowStock(): array
     {

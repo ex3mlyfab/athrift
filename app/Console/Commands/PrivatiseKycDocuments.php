@@ -62,12 +62,16 @@ class PrivatiseKycDocuments extends Command
                         }
 
                         $stream = Storage::disk('public')->readStream($path);
-                        $written = $stream !== false
-                            && Storage::disk('kyc')->writeStream($path, $stream);
 
-                        if (is_resource($stream)) {
-                            fclose($stream);
+                        if (! is_resource($stream)) {
+                            $failed++;
+                            $this->error("failed to move: {$path}");
+
+                            continue;
                         }
+
+                        $written = Storage::disk('kyc')->writeStream($path, $stream);
+                        fclose($stream);
 
                         if (! $written) {
                             $failed++;

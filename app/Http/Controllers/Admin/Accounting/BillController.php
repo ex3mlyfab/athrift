@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Supplier;
 use App\Services\AccountingService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class BillController extends Controller
 {
@@ -22,7 +24,7 @@ class BillController extends Controller
         'expense.software' => 'Software Expense',
     ];
 
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $query = Invoice::with('supplier')->whereNotNull('supplier_id')->latest('issue_date');
 
@@ -52,7 +54,7 @@ class BillController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(): Response
     {
         $suppliers = Supplier::orderBy('name')->get();
 
@@ -62,7 +64,7 @@ class BillController extends Controller
         ]);
     }
 
-    public function store(Request $request, AccountingService $accountingService)
+    public function store(Request $request, AccountingService $accountingService): RedirectResponse
     {
         $validated = $request->validate([
             'supplier_id' => 'required|exists:suppliers,id',
@@ -97,7 +99,7 @@ class BillController extends Controller
         return redirect()->route('admin.accounting.bills.index')->with('success', 'Bill recorded and posted to the ledger.');
     }
 
-    public function show(Invoice $bill)
+    public function show(Invoice $bill): Response
     {
         $bill->load('supplier');
 

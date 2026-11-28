@@ -9,7 +9,20 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property string $id ULID
+ * @property string $name
+ * @property Carbon $starts_on
+ * @property Carbon $ends_on
+ * @property string $status
+ * @property Carbon|null $closed_at
+ * @property string|null $closed_by
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read User|null $closedBy
+ */
 class FiscalPeriod extends Model
 {
     /** @use HasFactory<FiscalPeriodFactory> */
@@ -32,11 +45,18 @@ class FiscalPeriod extends Model
         'closed_at' => 'datetime',
     ];
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function closedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by');
     }
 
+    /**
+     * @param  Builder<$this>  $query
+     * @return Builder<$this>
+     */
     public function scopeOpen(Builder $query): Builder
     {
         return $query->where('status', 'open');

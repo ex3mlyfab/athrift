@@ -20,7 +20,7 @@ class SendRepaymentReminders extends Command
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(): int
     {
         $dueIn3Days = now()->addDays(3)->toDateString();
 
@@ -30,11 +30,11 @@ class SendRepaymentReminders extends Command
             ->get();
 
         foreach ($repayments as $repayment) {
-            if ($repayment->loan && $repayment->loan->user) {
-                $repayment->loan->user->notify(new RepaymentReminderNotification($repayment));
-            }
+            $repayment->loan->user->notify(new RepaymentReminderNotification($repayment));
         }
 
         $this->info('Sent '.$repayments->count().' repayment reminders.');
+
+        return self::SUCCESS;
     }
 }

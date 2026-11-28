@@ -23,7 +23,7 @@ class AccountMappingResolver
 
         $mapping = AccountMapping::with('account')->where('purpose', $purpose)->first();
 
-        if ($mapping === null || $mapping->account === null) {
+        if ($mapping === null) {
             throw new UnmappedPurposeException("No account is mapped to the purpose [$purpose].");
         }
 

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -26,12 +27,12 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
 
-        Gate::before(function ($user, $ability) {
-            if (method_exists($user, 'hasRole') && $user->hasRole('super_admin')) {
-                return true;
+        Gate::before(function (mixed $user, string $ability): ?bool {
+            if (! $user instanceof User) {
+                return null;
             }
 
-            if (method_exists($user, 'hasPermission') && $user->hasPermission($ability)) {
+            if ($user->hasRole('super_admin') || $user->hasPermission($ability)) {
                 return true;
             }
 

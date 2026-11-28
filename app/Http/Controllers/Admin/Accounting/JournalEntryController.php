@@ -15,14 +15,16 @@ use App\Models\Account;
 use App\Models\JournalEntry;
 use Athrift\Shared\Domain\Money;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
+use Inertia\Response;
 use InvalidArgumentException;
 
 class JournalEntryController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $query = JournalEntry::with('creator')->latest('transaction_date');
 
@@ -60,7 +62,7 @@ class JournalEntryController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(): Response
     {
         $accounts = Account::where('is_active', true)
             ->where('is_postable', true)
@@ -72,7 +74,7 @@ class JournalEntryController extends Controller
         ]);
     }
 
-    public function store(Request $request, LedgerService $ledger, AccountMappingResolver $mappings)
+    public function store(Request $request, LedgerService $ledger, AccountMappingResolver $mappings): RedirectResponse
     {
         $validated = $request->validate([
             'description' => 'required|string|max:255',
@@ -84,14 +86,17 @@ class JournalEntryController extends Controller
         ]);
 
         try {
-            $lines = collect($validated['lines'])->map(function (array $line) use ($mappings): JournalLine {
+            /** @var array<int, array{account_id: string, type: string, amount: string}> $rawLines */
+            $rawLines = $validated['lines'];
+
+            $lines = array_values(array_map(function (array $line) use ($mappings): JournalLine {
                 $purpose = $mappings->purposeForAccount($line['account_id']);
                 $amount = Money::ofNaira($line['amount'])->toDecimal();
 
                 return $line['type'] === 'debit'
                     ? JournalLine::debit($purpose, $amount)
                     : JournalLine::credit($purpose, $amount);
-            })->all();
+            }, $rawLines));
 
             $ledger->post(new JournalPayload(
                 date: Carbon::parse($validated['transaction_date']),

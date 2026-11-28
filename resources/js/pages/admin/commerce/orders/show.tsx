@@ -93,7 +93,12 @@ interface Order {
 
 interface Props {
     order: Order;
-    can: { manage: boolean; approve: boolean; request_return: boolean };
+    can: {
+        manage: boolean;
+        approve: boolean;
+        approve_loan: boolean;
+        request_return: boolean;
+    };
 }
 
 const currency = new Intl.NumberFormat('en-NG', {
@@ -358,6 +363,7 @@ export default function OrderShow({ order, can }: Props) {
     const referenceForm = useForm({ reference: '' });
     const cancelForm = useForm({ reason: '' });
     const refundForm = useForm({ reason: '' });
+    const rejectLoanForm = useForm({ reason: '' });
 
     const isSettled = [
         'paid',
@@ -366,7 +372,14 @@ export default function OrderShow({ order, can }: Props) {
         'dispatched',
         'fulfilled',
     ].includes(order.status);
-    const canConfirmPayment = can.manage && order.status === 'pending_payment';
+    const canConfirmPayment =
+        can.manage &&
+        order.status === 'pending_payment' &&
+        order.payment_method !== 'loan';
+    const canApproveLoan =
+        can.approve_loan &&
+        order.payment_method === 'loan' &&
+        order.status === 'pending_payment';
     const canCancel =
         can.manage &&
         !['cancelled', 'refunded', 'fulfilled'].includes(order.status);
@@ -410,6 +423,21 @@ export default function OrderShow({ order, can }: Props) {
     const refundOrder = (event: React.FormEvent) => {
         event.preventDefault();
         refundForm.post(`/admin/commerce/orders/${order.id}/refund`, {
+            preserveScroll: true,
+        });
+    };
+
+    const approveLoan = () => {
+        router.post(
+            `/admin/commerce/orders/${order.id}/approve-loan`,
+            {},
+            { preserveScroll: true },
+        );
+    };
+
+    const rejectLoan = (event: React.FormEvent) => {
+        event.preventDefault();
+        rejectLoanForm.post(`/admin/commerce/orders/${order.id}/reject-loan`, {
             preserveScroll: true,
         });
     };
@@ -737,6 +765,7 @@ export default function OrderShow({ order, can }: Props) {
                         </section>
 
                         {(canConfirmPayment ||
+                            canApproveLoan ||
                             canCancel ||
                             canRefund ||
                             hasFulfilmentAction ||
@@ -829,6 +858,65 @@ export default function OrderShow({ order, can }: Props) {
                                     </form>
                                 )}
 
+                                {canApproveLoan && (
+                                    <div className="space-y-2">
+                                        <button
+                                            type="button"
+                                            onClick={approveLoan}
+                                            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98]"
+                                        >
+                                            <BadgeCheck className="h-4 w-4" />{' '}
+                                            Approve loan &amp; settle order
+                                        </button>
+                                        <form
+                                            onSubmit={rejectLoan}
+                                            className="space-y-2 border-t border-slate-200 pt-4"
+                                        >
+                                            <label
+                                                className="block text-sm font-medium text-slate-700"
+                                                htmlFor="loan-reject-reason"
+                                            >
+                                                Rejection reason
+                                            </label>
+                                            <textarea
+                                                id="loan-reject-reason"
+                                                value={
+                                                    rejectLoanForm.data.reason
+                                                }
+                                                onChange={(event) =>
+                                                    rejectLoanForm.setData(
+                                                        'reason',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                rows={2}
+                                                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-red-500 focus:ring-2 focus:ring-red-500/30 focus:outline-none"
+                                                placeholder="Required for the audit trail"
+                                            />
+                                            {rejectLoanForm.errors.reason && (
+                                                <p className="text-sm text-red-700">
+                                                    {
+                                                        rejectLoanForm.errors
+                                                            .reason
+                                                    }
+                                                </p>
+                                            )}
+                                            <button
+                                                type="submit"
+                                                disabled={
+                                                    rejectLoanForm.processing ||
+                                                    rejectLoanForm.data.reason.trim() ===
+                                                        ''
+                                                }
+                                                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-red-300 bg-white px-4 text-sm font-semibold text-red-700 transition hover:bg-red-50 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60"
+                                            >
+                                                <CircleSlash className="h-4 w-4" />{' '}
+                                                Reject loan order
+                                            </button>
+                                        </form>
+                                    </div>
+                                )}
+
                                 {canCancel && (
                                     <form
                                         onSubmit={cancelOrder}
@@ -916,6 +1004,7 @@ export default function OrderShow({ order, can }: Props) {
                                 {!canCancel &&
                                     !canRefund &&
                                     !canConfirmPayment &&
+                                    !canApproveLoan &&
                                     !hasFulfilmentAction &&
                                     !can.request_return && (
                                         <p className="flex items-center gap-2 text-sm text-slate-500">

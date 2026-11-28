@@ -3,12 +3,39 @@
 namespace App\Models;
 
 use Database\Factories\LoanFactory;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property string $id ULID
+ * @property string $user_id
+ * @property string $loan_product_id
+ * @property string $loan_type
+ * @property string $principal_amount
+ * @property string $interest_rate
+ * @property int $tenure_months
+ * @property string $total_interest
+ * @property string $total_payable
+ * @property string $balance
+ * @property string $status
+ * @property Carbon $applied_at
+ * @property Carbon|null $approved_at
+ * @property string|null $approved_by_id
+ * @property Carbon|null $disbursed_at
+ * @property string|null $notes
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read User $user
+ * @property-read LoanProduct $product
+ * @property-read User|null $approvedBy
+ * @property-read Collection<int, LoanRepayment> $repayments
+ * @property-read Collection<int, LoanItem> $items
+ */
 class Loan extends Model
 {
     /** @use HasFactory<LoanFactory> */
@@ -46,21 +73,33 @@ class Loan extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * @return BelongsTo<LoanProduct, $this>
+     */
     public function product(): BelongsTo
     {
         return $this->belongsTo(LoanProduct::class, 'loan_product_id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by_id');
     }
 
+    /**
+     * @return HasMany<LoanRepayment, $this>
+     */
     public function repayments(): HasMany
     {
         return $this->hasMany(LoanRepayment::class)->orderBy('due_date');
@@ -68,6 +107,8 @@ class Loan extends Model
 
     /**
      * Get the items (if goods/services) financed by this loan.
+     *
+     * @return HasMany<LoanItem, $this>
      */
     public function items(): HasMany
     {

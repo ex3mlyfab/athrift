@@ -100,7 +100,7 @@ function sec13Payload(User $member, Product $product, LoanProduct $loanProduct, 
 }
 
 it('creates a valid loan and sale when checking out in LOAN mode', function () {
-    sec13LoginAdmin();
+    $admin = sec13LoginAdmin();
 
     $member = sec13MemberWithSavings(10000);
     $loanProduct = sec13LoanProduct();
@@ -120,7 +120,17 @@ it('creates a valid loan and sale when checking out in LOAN mode', function () {
         ->and((float) $loan->total_payable)->toBe(4000.0)
         ->and((float) $loan->balance)->toBe(4000.0)
         ->and($loan->status)->toBe('active')
+        ->and($loan->approved_by_id)->toBe($admin->id)
+        ->and($loan->approved_at)->not->toBeNull()
+        ->and($loan->disbursed_at)->not->toBeNull()
         ->and($loan->items()->count())->toBe(1);
+
+    expect($loan->repayments()->count())->toBe(6)
+        ->and((float) $loan->repayments()->sum('amount'))->toBe(4000.0)
+        ->and((float) $loan->repayments()->sum('principal_portion'))->toBe(4000.0)
+        ->and((float) $loan->repayments()->sum('interest_portion'))->toBe(0.0)
+        ->and($loan->repayments()->orderBy('due_date')->first()->due_date->toDateString())
+        ->toBe($loan->disbursed_at->copy()->addMonthNoOverflow()->toDateString());
 
     $sale = Sale::sole();
 

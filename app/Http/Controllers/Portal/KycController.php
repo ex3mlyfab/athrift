@@ -4,13 +4,15 @@ namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
 use App\Models\MemberProfile;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class KycController extends Controller
 {
-    public function edit(Request $request)
+    public function edit(Request $request): Response
     {
         $user = $request->user();
         $user->load(['profile.guarantors']);
@@ -20,7 +22,7 @@ class KycController extends Controller
         ]);
     }
 
-    public function update(Request $request)
+    public function update(Request $request): RedirectResponse
     {
         $user = $request->user();
 
@@ -49,15 +51,21 @@ class KycController extends Controller
         $profile = $user->profile()->firstOrCreate(['user_id' => $user->id]);
 
         if ($request->hasFile('identification_document')) {
-            $this->forgetDocument($profile->identification_document_path);
-            $profile->identification_document_path = $request->file('identification_document')
-                ->store('kyc-documents', 'kyc');
+            $path = $request->file('identification_document')->store('kyc-documents', 'kyc');
+
+            if ($path !== false) {
+                $this->forgetDocument($profile->identification_document_path);
+                $profile->identification_document_path = $path;
+            }
         }
 
         if ($request->hasFile('guarantors_document')) {
-            $this->forgetDocument($profile->guarantors_document_path);
-            $profile->guarantors_document_path = $request->file('guarantors_document')
-                ->store('kyc-guarantors', 'kyc');
+            $path = $request->file('guarantors_document')->store('kyc-guarantors', 'kyc');
+
+            if ($path !== false) {
+                $this->forgetDocument($profile->guarantors_document_path);
+                $profile->guarantors_document_path = $path;
+            }
         }
 
         $profile->fill([
@@ -86,7 +94,7 @@ class KycController extends Controller
         return redirect()->route('portal.dashboard')->with('success', 'KYC submitted successfully. Awaiting verification.');
     }
 
-    public function printGuarantors(Request $request)
+    public function printGuarantors(Request $request): Response
     {
         $user = $request->user();
         $user->load(['profile.guarantors']);

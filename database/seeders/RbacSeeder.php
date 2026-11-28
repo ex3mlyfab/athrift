@@ -7,6 +7,7 @@ namespace Database\Seeders;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use Database\Seeders\Concerns\ReportsProgress;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\Hash;
  */
 final class RbacSeeder extends Seeder
 {
+    use ReportsProgress;
+
     /**
      * All platform permissions, grouped by module.
      * Format: 'module.action' => 'Human-readable label'
@@ -124,7 +127,7 @@ final class RbacSeeder extends Seeder
             'permissions' => [
                 'members.view', 'members.create', 'members.edit', 'members.kyc.verify',
                 'savings.plans.view', 'savings.contributions.view', 'savings.contributions.record',
-                'savings.payouts.view', 'loans.view', 'loans.apply',
+                'savings.contributions.approve', 'savings.payouts.view', 'loans.view', 'loans.apply',
                 'reports.view', 'reports.financial', 'audit.view', 'accounting.dashboard.view', 'accounting.suppliers.manage',
                 'accounting.accounts.manage', 'accounting.vouchers.manage', 'accounting.ledger.view',
                 'accounting.petty-cash.view', 'accounting.petty-cash.manage', 'accounting.journals.view',
@@ -142,7 +145,7 @@ final class RbacSeeder extends Seeder
             'permissions' => [
                 'members.view', 'loans.view', 'loans.apply', 'loans.approve',
                 'loans.reject', 'loans.disburse', 'loans.repayments.record',
-                'reports.view',
+                'commerce.orders.view', 'reports.view',
             ],
         ],
         'auditor' => [
@@ -217,7 +220,7 @@ final class RbacSeeder extends Seeder
         $password = config('seed.admin.password');
 
         if ($password === null && app()->environment('production')) {
-            $this->command?->warn('No SEED_ADMIN_PASSWORD/SUPER_ADMIN_PASSWORD set; skipping super admin creation.');
+            $this->consoleCommand()?->warn('No SEED_ADMIN_PASSWORD/SUPER_ADMIN_PASSWORD set; skipping super admin creation.');
 
             return;
         }
@@ -244,8 +247,8 @@ final class RbacSeeder extends Seeder
                 ]);
             }
 
-            $this->command->info("Super Admin created: {$superAdmin->email}");
-            $this->command->warn('Change the Super Admin password immediately after first login!');
+            $this->consoleCommand()?->info("Super Admin created: {$superAdmin->email}");
+            $this->consoleCommand()?->warn('Change the Super Admin password immediately after first login!');
         }
     }
 }

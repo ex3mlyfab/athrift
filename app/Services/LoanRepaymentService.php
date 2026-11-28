@@ -37,7 +37,7 @@ class LoanRepaymentService
             ]);
 
             // Update loan balance
-            $newBalance = $loan->balance - $repayment->amount;
+            $newBalance = (float) $loan->balance - (float) $repayment->amount;
             $loan->update([
                 'balance' => $newBalance,
             ]);

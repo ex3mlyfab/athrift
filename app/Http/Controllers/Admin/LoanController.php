@@ -13,13 +13,15 @@ use App\Notifications\LoanApprovedNotification;
 use App\Services\LoanDisbursementService;
 use App\Services\LoanRepaymentService;
 use App\Services\LoanServicingService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class LoanController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $products = LoanProduct::all();
 
@@ -65,7 +67,7 @@ class LoanController extends Controller
         ]);
     }
 
-    public function import(Request $request)
+    public function import(Request $request): RedirectResponse
     {
         $request->validate([
             'file' => 'required|file|mimes:csv,txt|max:10240',
@@ -74,14 +76,21 @@ class LoanController extends Controller
         $file = $request->file('file');
 
         $handle = fopen($file->getPathname(), 'r');
+
+        if ($handle === false) {
+            return back()->with('error', 'The uploaded file could not be opened.');
+        }
+
         $header = fgetcsv($handle, 1000, ',');
 
         if (! $header) {
+            fclose($handle);
+
             return back()->with('error', 'Invalid CSV file format.');
         }
 
-        $header = array_map('strtolower', $header);
-        $header = array_map('trim', $header);
+        $header = array_map(fn (?string $value): string => strtolower((string) $value), $header);
+        $header = array_map(trim(...), $header);
 
         $emailIndex = array_search('email', $header);
         $productIndex = array_search('product', $header);
@@ -113,7 +122,7 @@ class LoanController extends Controller
                 continue;
             }
 
-            $interestRate = $product->interest_rate;
+            $interestRate = (float) $product->interest_rate;
             $totalInterest = $amount * ($interestRate / 100) * $tenure;
             $totalPayable = $amount + $totalInterest;
 
@@ -141,7 +150,7 @@ class LoanController extends Controller
         return back()->with('success', "Successfully imported {$imported} active loans.");
     }
 
-    public function storeProduct(Request $request)
+    public function storeProduct(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -157,7 +166,7 @@ class LoanController extends Controller
         return back()->with('success', 'Loan product created successfully.');
     }
 
-    public function approve(Request $request, Loan $loan)
+    public function approve(Request $request, Loan $loan): RedirectResponse
     {
         if ($loan->status !== 'pending') {
             return back()->withErrors(['error' => 'Only pending loans can be approved.']);
@@ -174,7 +183,7 @@ class LoanController extends Controller
         return back()->with('success', 'Loan approved successfully. Ready for disbursement.');
     }
 
-    public function reject(Loan $loan)
+    public function reject(Loan $loan): RedirectResponse
     {
         if ($loan->status !== 'pending') {
             return back()->withErrors(['error' => 'Only pending loans can be rejected.']);
@@ -185,7 +194,7 @@ class LoanController extends Controller
         return back()->with('success', 'Loan rejected.');
     }
 
-    public function disburse(Request $request, Loan $loan, LoanDisbursementService $service)
+    public function disburse(Request $request, Loan $loan, LoanDisbursementService $service): RedirectResponse
     {
         /** @var User $actor */
         $actor = auth('admin')->user();
@@ -203,7 +212,7 @@ class LoanController extends Controller
      * Record a confirmed repayment. This is the only path that may mark a
      * repayment paid; the member portal merely records an intent.
      */
-    public function recordRepayment(Request $request, LoanRepayment $repayment, LoanRepaymentService $service)
+    public function recordRepayment(Request $request, LoanRepayment $repayment, LoanRepaymentService $service): RedirectResponse
     {
         $validated = $request->validate([
             'payment_method' => ['required', 'string', 'in:bank_transfer,cash,savings,tscc'],
@@ -221,7 +230,7 @@ class LoanController extends Controller
         return back()->with('success', 'Repayment recorded and posted to the ledger.');
     }
 
-    public function chargePenalty(Request $request, Loan $loan, LoanServicingService $service)
+    public function chargePenalty(Request $request, Loan $loan, LoanServicingService $service): RedirectResponse
     {
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01'],
@@ -247,7 +256,7 @@ class LoanController extends Controller
         return back()->with('success', 'Penalty charged and posted to the ledger.');
     }
 
-    public function writeOff(Request $request, Loan $loan, LoanServicingService $service)
+    public function writeOff(Request $request, Loan $loan, LoanServicingService $service): RedirectResponse
     {
         $validated = $request->validate([
             'reason' => ['required', 'string', 'max:500'],
@@ -265,7 +274,7 @@ class LoanController extends Controller
         return back()->with('success', 'Loan written off and posted to the ledger.');
     }
 
-    public function recordRecovery(Request $request, Loan $loan, LoanServicingService $service)
+    public function recordRecovery(Request $request, Loan $loan, LoanServicingService $service): RedirectResponse
     {
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01'],

@@ -7,7 +7,26 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property string $id ULID
+ * @property string $journal_entry_id
+ * @property string $account_id
+ * @property string|null $member_id
+ * @property string $type 'debit' | 'credit'
+ * @property string $amount
+ * @property string $currency
+ * @property string|null $memo
+ * @property string|null $reference_type
+ * @property string|null $reference_id
+ * @property string $balance_after
+ * @property Carbon $recorded_at
+ * @property-read JournalEntry $journalEntry
+ * @property-read Account $account
+ * @property-read Model|null $reference
+ * @property-read User|null $member
+ */
 class LedgerLine extends Model
 {
     use HasUlids;
@@ -34,28 +53,44 @@ class LedgerLine extends Model
         'recorded_at' => 'datetime',
     ];
 
+    /**
+     * @return BelongsTo<JournalEntry, $this>
+     */
     public function journalEntry(): BelongsTo
     {
         return $this->belongsTo(JournalEntry::class);
     }
 
+    /**
+     * @return BelongsTo<Account, $this>
+     */
     public function account(): BelongsTo
     {
         return $this->belongsTo(Account::class);
     }
 
+    /**
+     * @return MorphTo<Model, $this>
+     */
     public function reference(): MorphTo
     {
         return $this->morphTo();
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function member(): BelongsTo
     {
         return $this->belongsTo(User::class, 'member_id');
     }
 
+    /**
+     * @param  Builder<$this>  $query
+     * @return Builder<$this>
+     */
     public function scopePosted(Builder $query): Builder
     {
-        return $query->whereHas('journalEntry', fn (Builder $journal) => $journal->onLedger());
+        return $query->whereHas('journalEntry', fn (Builder $journal) => $journal->whereIn('status', JournalEntry::LEDGER_STATUSES));
     }
 }

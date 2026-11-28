@@ -4,7 +4,18 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property string $id ULID
+ * @property string $name
+ * @property string $type
+ * @property string $interest_rate
+ * @property string $minimum_balance
+ * @property bool $is_default
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
 class SavingsPlan extends Model
 {
     use HasUlids;

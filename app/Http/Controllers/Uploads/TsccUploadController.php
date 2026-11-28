@@ -9,13 +9,16 @@ use App\Http\Requests\Admin\BulkUploadRequest;
 use App\Jobs\ProcessTsccUpload;
 use App\Models\TsccUpload;
 use App\Models\TsccUploadRow;
+use App\Services\UploadRowGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Inertia\Response;
 use Spatie\SimpleExcel\SimpleExcelReader;
 use Spatie\SimpleExcel\SimpleExcelWriter;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class TsccUploadController extends Controller
@@ -24,7 +27,7 @@ class TsccUploadController extends Controller
 
     private const INSERT_CHUNK = 500;
 
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $uploads = TsccUpload::with('uploader', 'approver')
             ->when($request->month, fn ($q, $m) => $q->where('month', $m))
@@ -37,7 +40,7 @@ class TsccUploadController extends Controller
         ]);
     }
 
-    public function show(TsccUpload $tsccUpload)
+    public function show(TsccUpload $tsccUpload): Response
     {
         $tsccUpload->load('uploader', 'approver');
         $rows = $tsccUpload->rows()->paginate(50);
@@ -53,6 +56,8 @@ class TsccUploadController extends Controller
         $this->ensureCanManage();
 
         $rows = $this->readRows($request->file('file'));
+
+        UploadRowGuard::assertUniqueIppis($rows);
 
         $path = $request->file('file')->store('tscc_uploads', 'local');
 
@@ -99,7 +104,7 @@ class TsccUploadController extends Controller
         return back()->with('success', 'Upload approved and processing started.');
     }
 
-    public function downloadTemplate()
+    public function downloadTemplate(): StreamedResponse
     {
         return response()->streamDownload(function () {
             $writer = SimpleExcelWriter::create('php://output', 'csv');

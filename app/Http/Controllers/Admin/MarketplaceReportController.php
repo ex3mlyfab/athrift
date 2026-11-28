@@ -66,6 +66,10 @@ class MarketplaceReportController extends Controller
         return response()->streamDownload(function () use ($rows): void {
             $handle = fopen('php://output', 'w');
 
+            if ($handle === false) {
+                return;
+            }
+
             fputcsv($handle, ['Section', 'Item', 'Units', 'Revenue', 'COGS', 'Margin', 'Margin %']);
 
             foreach ($rows as $row) {

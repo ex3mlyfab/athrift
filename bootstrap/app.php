@@ -51,6 +51,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        // Provider webhooks authenticate by signature, not by session token.
+        $middleware->validateCsrfTokens(except: [
+            'webhooks/payments/*',
+        ]);
+
         // Config is not yet bound when this callback runs, so read the env directly.
         $trustedProxies = env('TRUSTED_PROXIES');
 

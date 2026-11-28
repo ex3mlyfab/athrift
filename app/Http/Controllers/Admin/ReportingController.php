@@ -6,18 +6,19 @@ use App\Http\Controllers\Controller;
 use App\Services\AccountingReportService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportingController extends Controller
 {
     public function __construct(private readonly AccountingReportService $reports) {}
 
-    public function index()
+    public function index(): Response
     {
         return Inertia::render('admin/reporting/index');
     }
 
-    public function trialBalance(Request $request)
+    public function trialBalance(Request $request): Response
     {
         $report = $this->reports->trialBalance(
             $request->query('start_date'),
@@ -27,7 +28,7 @@ class ReportingController extends Controller
         return Inertia::render('admin/reporting/trial-balance', $report);
     }
 
-    public function incomeStatement(Request $request)
+    public function incomeStatement(Request $request): Response
     {
         $report = $this->reports->incomeStatement(
             $request->query('start_date'),
@@ -37,7 +38,7 @@ class ReportingController extends Controller
         return Inertia::render('admin/reporting/income-statement', $report);
     }
 
-    public function balanceSheet(Request $request)
+    public function balanceSheet(Request $request): Response
     {
         $report = $this->reports->balanceSheet($request->query('end_date'));
 
@@ -139,6 +140,10 @@ class ReportingController extends Controller
     {
         return response()->streamDownload(function () use ($headers, $rows): void {
             $handle = fopen('php://output', 'w');
+
+            if ($handle === false) {
+                return;
+            }
 
             fputcsv($handle, $headers);
 

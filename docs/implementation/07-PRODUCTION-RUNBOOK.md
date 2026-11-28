@@ -109,9 +109,9 @@ location = /offline.html {
 8. Smoke test: member login, admin login, savings deposit, POS cash sale, a financial
    report, and the offline page.
 
-**Static analysis policy.** `phpstan.neon` includes `phpstan-baseline.neon`, which freezes
-the legacy typing debt at level 7. New code must not add errors; regenerate the baseline
-only when intentionally migrating debt and keep the entry count shrinking.
+**Static analysis policy.** `phpstan.neon` runs Larastan at level 7 with no baseline — the
+codebase is at zero errors. Any new error fails CI. Do not reintroduce a baseline; fix the
+typing instead.
 
 ## 4. Incident runbook (minimum)
 

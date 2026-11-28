@@ -10,6 +10,7 @@ use App\Models\JournalEntry;
 use App\Models\LedgerLine;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -64,13 +65,13 @@ final class LedgerService
                 throw new RuntimeException('This journal entry has already been reversed.');
             }
 
-            $lines = $original->lines->map(fn (LedgerLine $line): JournalLine => new JournalLine(
+            $lines = array_values($original->lines->map(fn (LedgerLine $line): JournalLine => new JournalLine(
                 purpose: $this->mappings->purposeForAccount($line->account_id),
                 type: $line->type === 'debit' ? 'credit' : 'debit',
                 amount: (string) $line->amount,
                 memberId: $line->member_id,
                 memo: $line->memo,
-            ))->values()->all();
+            ))->all());
 
             $reversal = $this->write(new JournalPayload(
                 date: now(),
@@ -213,6 +214,9 @@ final class LedgerService
         return $period;
     }
 
+    /**
+     * @param  list<JournalLine>  $lines
+     */
     private function assertBalanced(array $lines): void
     {
         $debits = 0;
@@ -245,7 +249,7 @@ final class LedgerService
     {
         $last = LedgerLine::query()
             ->where('account_id', $account->id)
-            ->whereHas('journalEntry', fn ($journal) => $journal->onLedger())
+            ->whereHas('journalEntry', fn (Builder $journal) => $journal->whereIn('status', JournalEntry::LEDGER_STATUSES))
             ->orderByDesc('recorded_at')
             ->orderByDesc('id')
             ->first();
@@ -258,8 +262,8 @@ final class LedgerService
         $query = LedgerLine::query()
             ->where('account_id', $account->id)
             ->where('type', $type)
-            ->whereHas('journalEntry', function ($journal) use ($asOf): void {
-                $journal->onLedger();
+            ->whereHas('journalEntry', function (Builder $journal) use ($asOf): void {
+                $journal->whereIn('status', JournalEntry::LEDGER_STATUSES);
 
                 if ($asOf !== null) {
                     $journal->whereDate('transaction_date', '<=', $asOf->toDateString());

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\JournalEntry;
+use App\Models\Role;
 use App\Models\SavingsContribution;
 use App\Models\SavingsPlan;
 use App\Models\User;
@@ -8,11 +9,13 @@ use App\Models\UserSavingsAccount;
 use App\Services\SavingsService;
 use Database\Seeders\AccountMappingSeeder;
 use Database\Seeders\ChartOfAccountsSeeder;
+use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    $this->seed(RbacSeeder::class);
     $this->seed([ChartOfAccountsSeeder::class, AccountMappingSeeder::class]);
 });
 
@@ -42,7 +45,16 @@ function sec12JournalFor(SavingsContribution $contribution): JournalEntry
     return JournalEntry::where('idempotency_key', 'savings.'.$contribution->type.':'.$contribution->id)->firstOrFail();
 }
 
-it('posts a balanced journal entry for every deposit', function () {
+function sec12ConfirmAsAdmin(SavingsContribution $contribution): void
+{
+    $admin = User::factory()->admin()->create();
+    $admin->roles()->attach(Role::where('name', 'admin')->firstOrFail());
+    app('auth')->guard('admin')->setUser($admin);
+
+    test()->post(route('admin.savings.contributions.confirm', $contribution))->assertRedirect();
+}
+
+it('posts a balanced journal entry when a declared deposit is confirmed', function () {
     [$user, $account] = sec12Account();
 
     $this->actingAs($user)
@@ -52,13 +64,18 @@ it('posts a balanced journal entry for every deposit', function () {
         ])
         ->assertRedirect();
 
-    expect((float) $account->fresh()->balance)->toBe(1500.0);
+    expect((float) $account->fresh()->balance)->toBe(0.0);
 
     $contribution = SavingsContribution::sole();
 
     expect($contribution->type)->toBe('deposit')
-        ->and($contribution->status)->toBe('completed')
+        ->and($contribution->status)->toBe('pending')
         ->and($contribution->idempotency_key)->toBe('deposit-key-1');
+
+    sec12ConfirmAsAdmin($contribution);
+
+    expect((float) $account->fresh()->balance)->toBe(1500.0)
+        ->and($contribution->fresh()->status)->toBe('completed');
 
     $journal = sec12JournalFor($contribution);
 
@@ -73,7 +90,7 @@ it('posts a balanced journal entry for every deposit', function () {
         ->and((float) $credit->amount)->toBe(1500.0);
 });
 
-it('replays the same idempotency key without double posting', function () {
+it('replays the same declaration without creating a second pending row', function () {
     [$user, $account] = sec12Account();
 
     foreach ([1, 2] as $attempt) {
@@ -84,6 +101,12 @@ it('replays the same idempotency key without double posting', function () {
             ])
             ->assertRedirect();
     }
+
+    expect((float) $account->fresh()->balance)->toBe(0.0)
+        ->and(SavingsContribution::count())->toBe(1)
+        ->and(JournalEntry::count())->toBe(0);
+
+    sec12ConfirmAsAdmin(SavingsContribution::sole());
 
     expect((float) $account->fresh()->balance)->toBe(1500.0)
         ->and(SavingsContribution::count())->toBe(1)

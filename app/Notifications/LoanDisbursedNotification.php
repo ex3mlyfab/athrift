@@ -3,10 +3,13 @@
 namespace App\Notifications;
 
 use App\Models\Loan;
+use App\Models\User;
 use App\Notifications\Channels\TermiiSmsChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use NotificationChannels\WebPush\WebPushChannel;
+use NotificationChannels\WebPush\WebPushMessage;
 
 class LoanDisbursedNotification extends Notification
 {
@@ -27,7 +30,7 @@ class LoanDisbursedNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database', 'mail', TermiiSmsChannel::class];
+        return ['database', 'mail', TermiiSmsChannel::class, WebPushChannel::class];
     }
 
     /**
@@ -37,11 +40,23 @@ class LoanDisbursedNotification extends Notification
     {
         return (new MailMessage)
             ->subject('Loan Disbursed')
-            ->greeting('Hello '.$notifiable->name.',')
-            ->line('Your loan for '.($this->loan->product?->name ?? 'your loan product').' has been fully disbursed to your account.')
-            ->line('Amount Disbursed: NGN '.number_format($this->loan->principal_amount, 2))
+            ->greeting('Hello '.$this->memberName($notifiable).',')
+            ->line('Your loan for '.$this->loan->product->name.' has been fully disbursed to your account.')
+            ->line('Amount Disbursed: NGN '.number_format((float) $this->loan->principal_amount, 2))
             ->action('View Loan Dashboard', route('portal.loans.show', $this->loan->id))
             ->line('Your repayment schedule has started.');
+    }
+
+    /**
+     * Get the web push representation of the notification.
+     */
+    public function toWebPush(object $notifiable, Notification $notification): WebPushMessage
+    {
+        return (new WebPushMessage)
+            ->title('Loan disbursed')
+            ->body('NGN '.number_format((float) $this->loan->principal_amount, 2).' has been disbursed to your account.')
+            ->icon('/icons/icon-192.png')
+            ->data(['url' => route('portal.loans.show', $this->loan->id, absolute: false)]);
     }
 
     /**
@@ -49,7 +64,7 @@ class LoanDisbursedNotification extends Notification
      */
     public function toTermii(object $notifiable): string
     {
-        return "Hello {$notifiable->name}, your loan for ".($this->loan->product?->name ?? 'your loan product').' has been disbursed. NGN '.number_format($this->loan->principal_amount, 2).' credited.';
+        return "Hello {$this->memberName($notifiable)}, your loan for ".$this->loan->product->name.' has been disbursed. NGN '.number_format((float) $this->loan->principal_amount, 2).' credited.';
     }
 
     /**
@@ -61,7 +76,13 @@ class LoanDisbursedNotification extends Notification
     {
         return [
             'loan_id' => $this->loan->id,
-            'message' => 'Your loan for '.($this->loan->product?->name ?? 'your loan product').' has been disbursed.',
+            'message' => 'Your loan for '.$this->loan->product->name.' has been disbursed.',
+            'url' => route('portal.loans.show', $this->loan->id, absolute: false),
         ];
+    }
+
+    private function memberName(object $notifiable): string
+    {
+        return $notifiable instanceof User ? $notifiable->name : 'Member';
     }
 }

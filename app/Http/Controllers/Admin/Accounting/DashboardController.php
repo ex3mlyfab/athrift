@@ -7,11 +7,13 @@ use App\Models\Account;
 use App\Models\AccountMapping;
 use App\Models\Invoice;
 use App\Models\JournalEntry;
+use App\Models\LedgerLine;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(): Response
     {
         $accounts = Account::select('id', 'type', 'code')
             ->orderBy('code')
@@ -28,7 +30,9 @@ class DashboardController extends Controller
         $pettyCashAccountId = AccountMapping::where('purpose', 'cash.petty')->value('account_id');
 
         foreach ($accounts as $account) {
-            $balance = $account->ledgerLines->first()?->balance_after ?? 0;
+            /** @var LedgerLine|null $latestLine */
+            $latestLine = $account->ledgerLines->first();
+            $balance = (float) ($latestLine->balance_after ?? 0);
 
             switch ($account->type) {
                 case 'asset':

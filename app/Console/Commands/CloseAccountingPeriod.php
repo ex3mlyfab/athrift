@@ -205,6 +205,7 @@ class CloseAccountingPeriod extends Command
      */
     private function accountTotals(Account $account, FiscalPeriod $period): array
     {
+        /** @var object{debit_total: string|null, credit_total: string|null}|null $totals */
         $totals = LedgerLine::query()
             ->posted()
             ->where('account_id', $account->id)
@@ -213,8 +214,8 @@ class CloseAccountingPeriod extends Command
             ->first();
 
         return [
-            (int) round((float) ($totals?->debit_total ?? 0) * 100),
-            (int) round((float) ($totals?->credit_total ?? 0) * 100),
+            (int) round((float) ($totals->debit_total ?? 0) * 100),
+            (int) round((float) ($totals->credit_total ?? 0) * 100),
         ];
     }
 

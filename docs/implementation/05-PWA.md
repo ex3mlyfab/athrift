@@ -150,11 +150,18 @@ Run through this after any PWA-related change:
 
 ---
 
-## PWA-05 — Backlog (not scheduled)
+## PWA-05 — Push notifications (shipped) and remaining backlog
+
+Push notifications shipped 2026-11-28: `laravel-notification-channels/webpush` with VAPID
+keys (`config/webpush.php`, `webpush:vapid`), the package `push_subscriptions` table,
+portal subscription endpoints (`POST`/`DELETE /portal/push/subscriptions`), a
+user-initiated "Enable notifications" toggle in settings/profile, push payloads on loan
+approval/disbursement/repayment and order-ready, and `push`/`notificationclick`/
+`pushsubscriptionchange` service-worker handlers (`VERSION` = `athrift-v2`). The worker
+still caches only public static assets.
 
 | Item | Notes |
 | --- | --- |
-| Push notifications | Requires VAPID keys, `push_subscriptions` table, a Laravel notification channel, and `push`/`notificationclick` handlers. Permission prompt must be user-initiated. |
 | Background sync | Only for **safe, replayable** actions (e.g. KYC draft upload). Never auto-post money movements; server idempotency keys are mandatory. |
 | Offline draft forms | Cache form drafts in IndexedDB for KYC/profile, never statements. |
 | App badge | `navigator.setAppBadge()` for unread notifications where supported. |
