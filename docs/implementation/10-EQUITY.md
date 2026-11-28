@@ -42,6 +42,7 @@ out of scope (Phase 2 and later).
 | `cash.bank` | 1000 | Share purchase proceeds, dividend payouts, cash fines |
 | `savings.control` | 2100 | Fines collected by savings deduction |
 | `dividend.payable` | 2300 | Dividend liability between declaration and payment |
+| `payable.members` | 2400 | Approved membership exits awaiting bank payout |
 | `equity.share_capital` | 3000 | Share capital control (credit) |
 | `equity.retained` | 3100 | Dividend declarations (debit) |
 | `equity.reserve` | 3200 | Reserve transfers (year-end close) |
@@ -184,11 +185,11 @@ and keys are unchanged, so `EquityPostingTest` keeps passing.
   member's contributed capital: `Σ purchase.amount − Σ refund.amount` in kobo (both
   floored at zero). Cost basis, not current par value, so a par increase never
   over-refunds.
-- `refund(User $member, User $admin, string $idempotencyKey, ?string $note = null): ?ShareTransaction`
+- `refund(User $member, User $admin, string $idempotencyKey, ?string $note = null, string $creditPurpose = 'cash.bank'): ?ShareTransaction`
   — transaction: lock the member, return the existing refund row when the key already
   exists, otherwise refuse when nothing is refundable. Creates a `refund` row with
-  `quantity = −shares`, `amount = contributed kobo`, posts `refundShares`, stores
-  `journal_entry_id`, logs `equity.shares.refunded`.
+  `quantity = −shares`, `amount = contributed kobo`, posts `refundShares` against the
+  given credit purpose, stores `journal_entry_id`, logs `equity.shares.refunded`.
 - `holdings(User $member, ?CarbonInterface $asOf = null): int` — `SUM(quantity)`.
 - `holdingsByMember(?CarbonInterface $asOf): array<string,int>` — positive holdings only.
 
@@ -198,11 +199,19 @@ and keys are unchanged, so `EquityPostingTest` keeps passing.
   `share_quantity` and `share_refund`; `total_payout = net savings + share refund`, and a
   member with no savings but share capital can still apply.
 - `approve()` recomputes the refundable amount, refunds shares with the deterministic key
-  `share.refund:{exitRequestId}`, and stores `share_transaction_id`. The savings payout
-  journal is only posted when savings remain, so a share-only exit posts a single journal.
-- `membership_exit_requests` gains `share_quantity`, `share_refund` and
-  `share_transaction_id` (null on delete). Double approval is idempotent: the early
-  `approved` return plus the unique refund key produce exactly one refund row and journal.
+  `share.refund:{exitRequestId}`, and stores `share_transaction_id`. The share journal
+  credits `payable.members` (not cash), and the savings payout journal is only posted when
+  savings remain, so a share-only exit posts a single approval journal.
+- `confirmPayout()` (EXIT-03) posts `membership.exit.payout`: one
+  `Dr payable.members / Cr cash.bank` for `net_payout + share_refund`, keyed
+  `membership.exit.payout:{exitRequestId}`, then sets `status = paid` with `paid_by_id`,
+  `paid_at` and an optional bank `payout_reference`. Re-confirming is a no-op.
+- `membership_exit_requests` gains `share_quantity`, `share_refund`,
+  `share_transaction_id` (null on delete), plus `payout_reference`, `paid_by_id`, `paid_at`.
+  Double approval is idempotent: the early `approved` return plus the unique refund key
+  produce exactly one refund row and journal.
+- The `exits` reconciliation module requires `payable.members` to equal approved, unpaid
+  requests.
 
 ### `DividendService`
 

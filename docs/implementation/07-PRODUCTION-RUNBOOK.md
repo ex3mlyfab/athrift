@@ -101,7 +101,11 @@ location = /offline.html {
 
 1. Run `composer ci:check` locally (lint, types, Pint/PHPStan, full suite).
 2. Deploy code and `public/build`.
-3. `php artisan migrate --force` — review destructive migrations manually first.
+3. `php artisan migrate --force` — review destructive migrations manually first. Releases
+   that add ledger accounts, mappings or permissions also run the idempotent reference
+   seeders: `php artisan db:seed --class=ChartOfAccountsSeeder --force`,
+   `php artisan db:seed --class=AccountMappingSeeder --force`, and
+   `php artisan db:seed --class=RbacSeeder --force`.
 4. `php artisan config:cache route:cache view:cache`.
 5. Restart queue workers.
 6. Run `php artisan athrift:reconcile` once; it must exit zero.

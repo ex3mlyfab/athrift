@@ -265,6 +265,12 @@ Re-check `approved` under a row lock, then inside one transaction:
 treat interest as `0` (principal-only installments, same rounding remainder rule).
 Legacy/itemized loans are unchanged.
 
+`LoanIssuanceService::rebuildRemainingSchedule()` re-spreads the balance over the unpaid
+instalments when the balance changes outside a repayment — currently a loan-funded sale
+return. Paid rows and due dates are kept, remaining scheduled interest
+(`total_interest − paid interest`, zero when upfront) is preserved because a return
+reduces principal only, and the last instalment absorbs the kobo remainder.
+
 `LoanRepaymentService` needs no change: with `interest_portion = 0` it credits only
 `loan.receivable` and marks the loan `completed` at zero balance.
 

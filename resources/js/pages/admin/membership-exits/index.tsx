@@ -1,5 +1,12 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { CheckCircle2, Clock, DoorOpen, FileText, XCircle } from 'lucide-react';
+import {
+    Banknote,
+    CheckCircle2,
+    Clock,
+    DoorOpen,
+    FileText,
+    XCircle,
+} from 'lucide-react';
 import type { FormEventHandler } from 'react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
@@ -20,6 +27,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import AdminLayout from '@/layouts/AdminLayout';
@@ -33,7 +41,7 @@ interface ExitRequestUser {
 
 interface ExitRequest {
     id: string;
-    status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+    status: 'pending' | 'approved' | 'paid' | 'rejected' | 'cancelled';
     reason: string | null;
     payout_bank_name: string | null;
     payout_account_name: string | null;
@@ -44,11 +52,14 @@ interface ExitRequest {
     net_payout: string;
     share_quantity: number;
     share_refund: string;
+    payout_reference: string | null;
+    paid_at: string | null;
     rejection_reason: string | null;
     created_at: string;
     reviewed_at: string | null;
     user: ExitRequestUser;
     reviewer: ExitRequestUser | null;
+    payer: ExitRequestUser | null;
 }
 
 interface PaginatedRequests {
@@ -64,7 +75,12 @@ interface PaginatedRequests {
 interface Props {
     requests: PaginatedRequests;
     filters: { status?: string };
-    summary: { pending: number; approved: number; rejected: number };
+    summary: {
+        pending: number;
+        approved: number;
+        paid: number;
+        rejected: number;
+    };
 }
 
 const STATUS_META: Record<
@@ -77,7 +93,12 @@ const STATUS_META: Record<
             'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
     },
     approved: {
-        label: 'Approved',
+        label: 'Awaiting payout',
+        className:
+            'border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300',
+    },
+    paid: {
+        label: 'Paid',
         className:
             'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300',
     },
@@ -96,7 +117,8 @@ const STATUS_META: Record<
 const FILTERS = [
     { label: 'All', value: '' },
     { label: 'Pending', value: 'pending' },
-    { label: 'Approved', value: 'approved' },
+    { label: 'Awaiting payout', value: 'approved' },
+    { label: 'Paid', value: 'paid' },
     { label: 'Rejected', value: 'rejected' },
 ];
 
@@ -130,9 +152,11 @@ export default function MembershipExitsIndex({
 }: Props) {
     const [approving, setApproving] = useState<ExitRequest | null>(null);
     const [rejecting, setRejecting] = useState<ExitRequest | null>(null);
+    const [paying, setPaying] = useState<ExitRequest | null>(null);
     const [approveProcessing, setApproveProcessing] = useState(false);
 
     const rejectForm = useForm({ reason: '' });
+    const payForm = useForm({ payout_reference: '' });
 
     const confirmApprove = (): void => {
         if (!approving) {
@@ -169,6 +193,22 @@ export default function MembershipExitsIndex({
         });
     };
 
+    const submitPay: FormEventHandler = (e) => {
+        e.preventDefault();
+
+        if (!paying) {
+            return;
+        }
+
+        payForm.post(`/admin/membership-exits/${paying.id}/payout`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                payForm.reset();
+                setPaying(null);
+            },
+        });
+    };
+
     const activeFilter = filters.status ?? '';
 
     return (
@@ -182,14 +222,14 @@ export default function MembershipExitsIndex({
                         Membership exits
                     </h1>
                     <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-                        Approving an application closes every open savings
-                        account, deducts the configured exit fee, refunds the
-                        member&apos;s share capital, posts the payout journals,
-                        and marks the member as exited.
+                        Approving closes every open savings account, deducts the
+                        exit fee, refunds share capital, and records the payout
+                        as a liability. Mark the payout paid once the bank
+                        transfer is made to post the cash journal.
                     </p>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
                     <Card>
                         <CardContent className="flex items-center justify-between pt-6">
                             <div>
@@ -207,13 +247,26 @@ export default function MembershipExitsIndex({
                         <CardContent className="flex items-center justify-between pt-6">
                             <div>
                                 <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                                    Approved
+                                    Awaiting payout
                                 </p>
                                 <p className="text-2xl font-bold">
                                     {summary.approved}
                                 </p>
                             </div>
-                            <CheckCircle2 className="size-8 text-emerald-600" />
+                            <CheckCircle2 className="size-8 text-sky-600" />
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardContent className="flex items-center justify-between pt-6">
+                            <div>
+                                <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                    Paid out
+                                </p>
+                                <p className="text-2xl font-bold">
+                                    {summary.paid}
+                                </p>
+                            </div>
+                            <Banknote className="size-8 text-emerald-600" />
                         </CardContent>
                     </Card>
                     <Card>
@@ -413,13 +466,34 @@ export default function MembershipExitsIndex({
                                                                     Reject
                                                                 </Button>
                                                             </div>
+                                                        ) : exitRequest.status ===
+                                                          'approved' ? (
+                                                            <Button
+                                                                size="sm"
+                                                                onClick={() =>
+                                                                    setPaying(
+                                                                        exitRequest,
+                                                                    )
+                                                                }
+                                                            >
+                                                                <Banknote className="mr-1 size-4" />
+                                                                Mark paid
+                                                            </Button>
                                                         ) : (
-                                                            <span className="text-xs text-muted-foreground">
-                                                                Reviewed{' '}
-                                                                {formatDate(
-                                                                    exitRequest.reviewed_at,
+                                                            <div className="text-xs text-muted-foreground">
+                                                                {exitRequest.status ===
+                                                                'paid'
+                                                                    ? `Paid ${formatDate(exitRequest.paid_at)}`
+                                                                    : `Reviewed ${formatDate(exitRequest.reviewed_at)}`}
+                                                                {exitRequest.payout_reference && (
+                                                                    <div>
+                                                                        Ref{' '}
+                                                                        {
+                                                                            exitRequest.payout_reference
+                                                                        }
+                                                                    </div>
                                                                 )}
-                                                            </span>
+                                                            </div>
                                                         )}
                                                     </td>
                                                 </tr>
@@ -483,8 +557,8 @@ export default function MembershipExitsIndex({
                                     <span className="font-semibold">
                                         {approving.user?.name}
                                     </span>
-                                    &apos;s savings accounts, posts a total
-                                    payout of{' '}
+                                    &apos;s savings accounts, refunds share
+                                    capital, and records a total payout of{' '}
                                     <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                                         {formatCurrency(totalPayout(approving))}
                                     </span>{' '}
@@ -493,8 +567,10 @@ export default function MembershipExitsIndex({
                                     {Number(approving.fee_percentage)}% fee
                                     {approving.share_quantity > 0 &&
                                         ` plus ${formatCurrency(approving.share_refund)} share refund`}
-                                    ), and marks the member as exited. This
-                                    cannot be undone.
+                                    ) as a payout payable. The cash journal
+                                    posts only when the payout is marked paid,
+                                    and the member is marked exited. This cannot
+                                    be undone.
                                 </>
                             )}
                         </DialogDescription>
@@ -524,9 +600,81 @@ export default function MembershipExitsIndex({
                             onClick={confirmApprove}
                             disabled={approveProcessing}
                         >
-                            Approve and pay out
+                            Approve exit
                         </Button>
                     </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog
+                open={paying !== null}
+                onOpenChange={(open) => !open && setPaying(null)}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Confirm payout?</DialogTitle>
+                        <DialogDescription>
+                            {paying && (
+                                <>
+                                    This records that{' '}
+                                    <span className="font-semibold">
+                                        {paying.user?.name}
+                                    </span>
+                                    &apos;s payout of{' '}
+                                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                        {formatCurrency(totalPayout(paying))}
+                                    </span>{' '}
+                                    has left the bank account and posts the cash
+                                    journal.
+                                </>
+                            )}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {paying?.payout_bank_name && (
+                        <div className="rounded-lg border border-border bg-slate-50 px-4 py-3 text-sm dark:bg-slate-900">
+                            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                Payout account
+                            </p>
+                            <p className="mt-1 font-medium">
+                                {paying.payout_account_name}
+                            </p>
+                            <p className="text-muted-foreground">
+                                {paying.payout_bank_name} ·{' '}
+                                {paying.payout_account_number}
+                            </p>
+                        </div>
+                    )}
+                    <form onSubmit={submitPay} className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="payout-reference">
+                                Bank transfer reference
+                            </Label>
+                            <Input
+                                id="payout-reference"
+                                value={payForm.data.payout_reference}
+                                onChange={(e) =>
+                                    payForm.setData(
+                                        'payout_reference',
+                                        e.target.value,
+                                    )
+                                }
+                                placeholder="Transfer narration or bank reference"
+                            />
+                            <InputError
+                                message={payForm.errors.payout_reference}
+                            />
+                        </div>
+                        <DialogFooter className="gap-2">
+                            <DialogClose asChild>
+                                <Button type="button" variant="outline">
+                                    Cancel
+                                </Button>
+                            </DialogClose>
+                            <Button type="submit" disabled={payForm.processing}>
+                                Confirm payout
+                            </Button>
+                        </DialogFooter>
+                    </form>
                 </DialogContent>
             </Dialog>
 

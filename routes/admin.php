@@ -141,6 +141,9 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::post('/membership-exits/{exitRequest}/approve', [MembershipExitController::class, 'approve'])
                 ->name('membership-exits.approve')
                 ->middleware('can:members.exit.approve');
+            Route::post('/membership-exits/{exitRequest}/payout', [MembershipExitController::class, 'confirm'])
+                ->name('membership-exits.pay')
+                ->middleware('can:members.exit.approve');
             Route::post('/membership-exits/{exitRequest}/reject', [MembershipExitController::class, 'reject'])
                 ->name('membership-exits.reject')
                 ->middleware('can:members.exit.approve');

@@ -23,6 +23,7 @@ class AccountMappingSeeder extends Seeder
             'savings.control' => '2100',
             'revenue.advance' => '2200',
             'dividend.payable' => '2300',
+            'payable.members' => '2400',
             'equity.share_capital' => '3000',
             'equity.retained' => '3100',
             'equity.reserve' => '3200',

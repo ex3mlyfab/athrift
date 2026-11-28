@@ -17,7 +17,7 @@ class MembershipExitController extends Controller
 {
     public function index(Request $request): Response
     {
-        $query = MembershipExitRequest::with(['user', 'reviewer'])->latest('created_at');
+        $query = MembershipExitRequest::with(['user', 'reviewer', 'payer'])->latest('created_at');
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -29,6 +29,7 @@ class MembershipExitController extends Controller
             'summary' => [
                 'pending' => MembershipExitRequest::where('status', 'pending')->count(),
                 'approved' => MembershipExitRequest::where('status', 'approved')->count(),
+                'paid' => MembershipExitRequest::where('status', 'paid')->count(),
                 'rejected' => MembershipExitRequest::where('status', 'rejected')->count(),
             ],
         ]);
@@ -42,7 +43,22 @@ class MembershipExitController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', 'Membership exit approved, accounts closed, and payout posted.');
+        return back()->with('success', 'Membership exit approved and the payout recorded as payable.');
+    }
+
+    public function confirm(Request $request, MembershipExitRequest $exitRequest, MembershipExitService $service): RedirectResponse
+    {
+        $validated = $request->validate([
+            'payout_reference' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        try {
+            $service->confirmPayout($exitRequest, $request->user('admin'), $validated['payout_reference'] ?? null);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Payout confirmed and the cash journal posted.');
     }
 
     public function reject(Request $request, MembershipExitRequest $exitRequest, MembershipExitService $service): RedirectResponse

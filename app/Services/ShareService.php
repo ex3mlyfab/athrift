@@ -135,10 +135,13 @@ class ShareService
 
     /**
      * Refund all remaining share capital, e.g. when a member exits.
+     *
+     * The credit defaults to `cash.bank`; membership exits pass a payable
+     * purpose so cash is only credited once the bank payout is confirmed.
      */
-    public function refund(User $member, User $admin, string $idempotencyKey, ?string $note = null): ?ShareTransaction
+    public function refund(User $member, User $admin, string $idempotencyKey, ?string $note = null, string $creditPurpose = 'cash.bank'): ?ShareTransaction
     {
-        return DB::transaction(function () use ($member, $admin, $idempotencyKey, $note): ?ShareTransaction {
+        return DB::transaction(function () use ($member, $admin, $idempotencyKey, $note, $creditPurpose): ?ShareTransaction {
             User::query()->whereKey($member->id)->lockForUpdate()->firstOrFail();
 
             $existing = ShareTransaction::query()
@@ -175,6 +178,7 @@ class ShareService
                 $amountKobo / 100,
                 $reference,
                 $idempotencyKey,
+                $creditPurpose,
             );
 
             $transaction->update(['journal_entry_id' => $entry->id]);

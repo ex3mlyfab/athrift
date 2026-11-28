@@ -21,6 +21,7 @@ dataset('account purposes', [
     ['savings.control', '2100'],
     ['revenue.advance', '2200'],
     ['dividend.payable', '2300'],
+    ['payable.members', '2400'],
     ['equity.share_capital', '3000'],
     ['equity.retained', '3100'],
     ['equity.reserve', '3200'],
@@ -82,6 +83,6 @@ it('refuses to resolve an inactive or control account', function () {
 it('seeds every purpose from the database seeder', function () {
     $this->seed(DatabaseSeeder::class);
 
-    expect(AccountMapping::count())->toBe(26)
+    expect(AccountMapping::count())->toBe(27)
         ->and(AccountMapping::query()->whereDoesntHave('account')->count())->toBe(0);
 });

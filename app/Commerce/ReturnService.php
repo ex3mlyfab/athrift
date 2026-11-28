@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Commerce;
 
 use App\Models\ActivityLog;
+use App\Models\Loan;
 use App\Models\LoanRepayment;
 use App\Models\Sale;
 use App\Models\SaleReturn;
@@ -13,6 +14,7 @@ use App\Models\User;
 use App\Models\UserSavingsAccount;
 use App\Services\AccountingService;
 use App\Services\InventoryService;
+use App\Services\LoanIssuanceService;
 use App\Services\SavingsService;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +34,7 @@ class ReturnService
         private readonly InventoryService $inventory,
         private readonly AccountingService $accounting,
         private readonly SavingsService $savings,
+        private readonly LoanIssuanceService $issuance,
     ) {}
 
     /**
@@ -360,7 +363,9 @@ class ReturnService
             return;
         }
 
-        $loan = $sale->loan;
+        $loan = $sale->loan_id === null
+            ? null
+            : Loan::query()->whereKey($sale->loan_id)->lockForUpdate()->first();
 
         if ($loan === null) {
             throw new DomainException('This order has no linked loan to reduce.');
@@ -393,6 +398,8 @@ class ReturnService
         if ($newBalance <= 0) {
             $loan->update(['status' => 'completed']);
         }
+
+        $this->issuance->rebuildRemainingSchedule($loan);
     }
 
     private function resolveSavingsAccount(Sale $sale): UserSavingsAccount

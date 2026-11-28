@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use App\Models\DividendAllocation;
 use App\Models\LedgerLine;
 use App\Models\Loan;
+use App\Models\MembershipExitRequest;
 use App\Models\ProductBatch;
 use App\Models\ShareTransaction;
 use App\Models\UserSavingsAccount;
@@ -20,7 +21,7 @@ use App\Models\UserSavingsAccount;
  */
 class ReconciliationService
 {
-    public const MODULES = ['savings', 'loans', 'inventory', 'dividends', 'shares'];
+    public const MODULES = ['savings', 'loans', 'inventory', 'dividends', 'shares', 'exits'];
 
     public function __construct(
         private readonly LedgerService $ledger,
@@ -53,6 +54,10 @@ class ReconciliationService
 
         if ($module === null || $module === 'shares') {
             $rows = [...$rows, ...$this->checkShares()];
+        }
+
+        if ($module === null || $module === 'exits') {
+            $rows = [...$rows, ...$this->checkExits()];
         }
 
         return $rows;
@@ -239,6 +244,38 @@ class ReconciliationService
             $expectedKobo,
             $actualKobo,
             'Share register purchases net of refunds differ from the equity.share_capital control balance.',
+        )];
+    }
+
+    /**
+     * Compare the members payable control against approved exits not yet paid.
+     *
+     * @return list<array{module: string, subject: string, expected: string, actual: string, difference: string, message: string}>
+     */
+    private function checkExits(): array
+    {
+        $expectedKobo = 0;
+
+        MembershipExitRequest::query()
+            ->where('status', 'approved')
+            ->get()
+            ->each(function (MembershipExitRequest $request) use (&$expectedKobo): void {
+                $expectedKobo += $this->kobo((string) $request->net_payout)
+                    + $this->kobo((string) $request->share_refund);
+            });
+
+        $actualKobo = $this->kobo($this->ledger->balance('payable.members'));
+
+        if ($expectedKobo === $actualKobo) {
+            return [];
+        }
+
+        return [$this->row(
+            'exits',
+            'control',
+            $expectedKobo,
+            $actualKobo,
+            'Approved payouts awaiting transfer differ from the payable.members control balance.',
         )];
     }
 

@@ -25,6 +25,7 @@ class ChartOfAccountsSeeder extends Seeder
             ['code' => '2100', 'name' => 'Member Savings Control', 'type' => 'liability', 'description' => 'Total savings held on behalf of members'],
             ['code' => '2200', 'name' => 'Unearned Revenue', 'type' => 'liability', 'description' => 'Revenue received in advance'],
             ['code' => '2300', 'name' => 'Dividends Payable', 'type' => 'liability', 'description' => 'Dividends declared but not yet paid to members'],
+            ['code' => '2400', 'name' => 'Members Payable', 'type' => 'liability', 'description' => 'Approved membership exits awaiting bank payout'],
 
             // Equity (3000 - 3999)
             ['code' => '3000', 'name' => 'Share Capital', 'type' => 'equity', 'description' => 'Mandatory shares purchased by members'],

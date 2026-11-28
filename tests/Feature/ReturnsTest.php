@@ -96,13 +96,13 @@ function mkt07Lines(Sale $order, int $quantity): array
     return [['sale_item_id' => $order->items()->first()->id, 'quantity' => $quantity]];
 }
 
-function mkt07LoanOrder(Product $product, int $quantity, User $member): Sale
+function mkt07LoanOrder(Product $product, int $quantity, User $member, float $interestRate = 0): Sale
 {
     mkt07SavingsAccount($member, 10000);
 
     $loanProduct = LoanProduct::factory()->create([
         'type' => 'itemized',
-        'interest_rate' => 0,
+        'interest_rate' => $interestRate,
         'max_tenure_months' => 12,
         'max_amount' => 50000,
         'is_active' => true,
@@ -365,6 +365,85 @@ it('reduces the linked loan when a loan-funded order is returned', function () {
         ->and(mkt07Line($journal, '4300')->type)->toBe('debit')
         ->and(mkt07Line($journal, '1300')->type)->toBe('credit')
         ->and(mkt07Line($journal, '1300')->member_id)->toBe($member->id);
+});
+
+it('re-spreads the remaining schedule when a loan-funded order is returned', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07LoanOrder($product, 2, $member);
+    $loan = Loan::sole();
+
+    $dueDates = $loan->repayments()->orderBy('due_date')->pluck('due_date')->map->toDateTimeString()->all();
+
+    mkt07Admin();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Wrong size',
+        'refund_method' => 'loan',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+    $this->post(route('admin.commerce.returns.approve', $return))->assertSessionHasNoErrors();
+
+    $pending = $loan->repayments()->where('status', '!=', 'paid')->orderBy('due_date')->get();
+
+    expect((float) $loan->fresh()->balance)->toBe(2000.0)
+        ->and($pending)->toHaveCount(6)
+        ->and(round((float) $pending->sum(fn (LoanRepayment $row): float => (float) $row->amount), 2))->toBe(2000.0)
+        ->and((float) $pending->first()->amount)->toBe(333.33)
+        ->and((float) $pending->last()->amount)->toBe(333.35)
+        ->and($pending->pluck('due_date')->map->toDateTimeString()->all())->toBe($dueDates);
+});
+
+it('keeps the scheduled interest when re-spreading a loan schedule after a return', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07LoanOrder($product, 2, $member, 10);
+    $loan = Loan::sole();
+    mkt07Admin();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Wrong size',
+        'refund_method' => 'loan',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+    $this->post(route('admin.commerce.returns.approve', $return))->assertSessionHasNoErrors();
+
+    $pending = $loan->repayments()->where('status', '!=', 'paid')->orderBy('due_date')->get();
+
+    expect((float) $loan->fresh()->balance)->toBe(4400.0)
+        ->and($pending)->toHaveCount(6)
+        ->and(round((float) $pending->sum(fn (LoanRepayment $row): float => (float) $row->principal_portion), 2))->toBe(2000.0)
+        ->and(round((float) $pending->sum(fn (LoanRepayment $row): float => (float) $row->interest_portion), 2))->toBe(2400.0)
+        ->and(round((float) $pending->sum(fn (LoanRepayment $row): float => (float) $row->amount), 2))->toBe(4400.0);
+});
+
+it('clears the remaining schedule when a loan-funded order is fully returned', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07LoanOrder($product, 2, $member);
+    $loan = Loan::sole();
+    mkt07Admin();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Not wanted',
+        'refund_method' => 'loan',
+        'items' => mkt07Lines($order, 2),
+    ])->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+    $this->post(route('admin.commerce.returns.approve', $return))->assertSessionHasNoErrors();
+
+    $loan->refresh();
+
+    expect((float) $loan->balance)->toBe(0.0)
+        ->and($loan->status)->toBe('completed')
+        ->and($loan->repayments()->where('status', '!=', 'paid')->count())->toBe(0)
+        ->and($loan->repayments()->count())->toBe(1)
+        ->and($order->fresh()->status)->toBe('refunded');
 });
 
 it('refuses a cash refund method for a loan-funded order', function () {

@@ -24,8 +24,10 @@ use Illuminate\Support\Str;
  * Membership exit: the only path by which a member withdraws their savings.
  *
  * A member applies; finance approves. Approval closes every open savings
- * account, deducts the configured exit fee from each account balance, posts a
- * balanced journal, and marks the member as exited.
+ * account, deducts the configured exit fee, refunds share capital, and moves
+ * the net payout to `payable.members`, marking the member as exited. A separate
+ * payout confirmation posts the cash movement once finance has transferred the
+ * money to the member's bank account.
  */
 class MembershipExitService
 {
@@ -263,6 +265,7 @@ class MembershipExitService
                 $admin,
                 'share.refund:'.$locked->id,
                 'Membership exit refund',
+                'payable.members',
             );
 
             $member->update([
@@ -302,6 +305,61 @@ class MembershipExitService
             );
 
             return $locked->fresh(['user', 'journalEntry']);
+        });
+    }
+
+    /**
+     * Finance confirms the bank transfer has been made: post the cash movement
+     * against the payout payable. Approval already recognised the obligation.
+     */
+    public function confirmPayout(MembershipExitRequest $exitRequest, User $admin, ?string $reference = null): MembershipExitRequest
+    {
+        return DB::transaction(function () use ($exitRequest, $admin, $reference): MembershipExitRequest {
+            $locked = MembershipExitRequest::whereKey($exitRequest->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === 'paid') {
+                return $locked->loadMissing(['user', 'payer']);
+            }
+
+            if ($locked->status !== 'approved') {
+                throw new DomainException('Only approved exit applications can be marked paid.');
+            }
+
+            $locked->loadMissing('user');
+
+            $netKobo = (int) round((float) $locked->net_payout * 100);
+            $shareKobo = (int) round((float) $locked->share_refund * 100);
+            $totalKobo = $netKobo + $shareKobo;
+
+            if ($totalKobo > 0) {
+                $this->ledger->post(new JournalPayload(
+                    date: now(),
+                    memo: 'Membership exit payout for '.$locked->user->name,
+                    lines: [
+                        JournalLine::debit('payable.members', $totalKobo, $locked->user_id, 'Membership exit payout'),
+                        JournalLine::credit('cash.bank', $totalKobo, null, 'Membership exit payout'),
+                    ],
+                    idempotencyKey: 'membership.exit.payout:'.$locked->id,
+                    source: $locked,
+                    actorId: $admin->id,
+                ));
+            }
+
+            $locked->update([
+                'status' => 'paid',
+                'payout_reference' => $reference,
+                'paid_by_id' => $admin->id,
+                'paid_at' => now(),
+            ]);
+
+            $this->log('membership.exit.paid', $locked, 'admin', $admin->id, [
+                'net_payout' => $netKobo / 100,
+                'share_refund' => $shareKobo / 100,
+                'total_payout' => $totalKobo / 100,
+                'payout_reference' => $reference,
+            ]);
+
+            return $locked->fresh(['user', 'journalEntry', 'payer']);
         });
     }
 
@@ -440,7 +498,7 @@ class MembershipExitService
         }
 
         if ($netKobo > 0) {
-            $lines[] = JournalLine::credit('cash.bank', $netKobo, null, 'Membership exit payout');
+            $lines[] = JournalLine::credit('payable.members', $netKobo, $member->id, 'Membership exit payout');
         }
 
         return $this->ledger->post(new JournalPayload(

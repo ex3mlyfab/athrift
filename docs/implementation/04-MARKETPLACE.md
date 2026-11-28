@@ -270,14 +270,19 @@ sale item; fulfilment is idempotent.
    dedicated return entry — use a dedicated return entry with `source=sale_return`, since
    the original sale may have multi-batch COGS.
 4. Refund by `cash`, `bank`, `savings` (credit member savings via `SavingsService`), or
-   `credit_note` (no cash movement).
-5. Mark `completed`; order becomes `refunded` if fully returned.
+   `credit_note` (no cash movement). Loan-funded orders must use `loan`: the refund
+   credits `loan.receivable`, records a paid principal-only `Sale return` repayment and
+   re-spreads the unpaid instalments (`LoanIssuanceService::rebuildRemainingSchedule`) so
+   the schedule sums to the new balance with due dates and paid rows untouched.
+5. Mark `completed`; order becomes `refunded` if fully returned. A full loan return
+   completes the loan and deletes any remaining unpaid instalments.
 
 **Acceptance.** Refund cannot exceed paid amount; stock returns correctly; ledger nets
-to zero for a full return; partial returns are supported.
+to zero for a full return; partial returns are supported; a loan return leaves the
+remaining instalment schedule equal to the loan balance.
 
 **Test.** `ReturnsTest` — full return, partial return, over-return rejection, refund
-method variants.
+method variants, loan balance and schedule re-spread (with and without interest).
 
 ---
 

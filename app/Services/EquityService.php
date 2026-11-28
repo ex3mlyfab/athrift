@@ -27,11 +27,11 @@ class EquityService
         ], $idempotencyKey);
     }
 
-    public function refundShares(string $memberId, float $amount, string $reference, ?string $idempotencyKey = null): JournalEntry
+    public function refundShares(string $memberId, float $amount, string $reference, ?string $idempotencyKey = null, string $creditPurpose = 'cash.bank'): JournalEntry
     {
         return $this->post('share.refund', $reference, 'Share refund', [
             JournalLine::debit('equity.share_capital', $this->value($amount), $memberId, 'Share refund'),
-            JournalLine::credit('cash.bank', $this->value($amount), $memberId, 'Share refund'),
+            JournalLine::credit($creditPurpose, $this->value($amount), $memberId, 'Share refund'),
         ], $idempotencyKey);
     }
 

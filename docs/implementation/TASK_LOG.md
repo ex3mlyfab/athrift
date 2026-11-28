@@ -1730,3 +1730,63 @@ Verification:
 - `npm run types:check` → no errors; `npm run build` → succeeded
 Follow-ups: dividends already paid are unaffected by exit; share transfers between members,
 WHT on dividends and fines receivable/waivers remain Phase 2.
+
+## 2026-11-28T15:40Z — Loan return schedule rebuild — completed
+
+Owner: AI assistant
+Summary: A LOAN-funded sale return reduced the loan balance (paid principal-only `Sale
+return` repayment plus `Cr loan.receivable`) but left the instalment schedule untouched, so
+the outstanding balance drifted ahead of the schedule. `LoanIssuanceService` gained
+`rebuildRemainingSchedule()`, which re-spreads the balance over the unpaid instalments:
+paid rows and due dates are preserved, remaining interest stays scheduled
+(`total_interest − paid interest`, zero for upfront-interest loans) because a return
+reduces principal only, kobo-exact allocation lets the final instalment absorb the
+remainder, and a zero balance deletes any remaining unpaid rows. `ReturnService::applyToLoan`
+now locks the loan row and calls the rebuild after updating the balance, so a fully
+returned loan finishes with no pending instalments.
+Files: `app/Services/LoanIssuanceService.php`, `app/Commerce/ReturnService.php`,
+`tests/Feature/ReturnsTest.php`, `docs/implementation/{03-ACCOUNTING-CORE,04-MARKETPLACE}.md`.
+Verification:
+- `artisan test --compact tests/Feature/ReturnsTest.php` → 14 passed (100 assertions)
+- loan-related feature run (management, posting, disbursement, POS/portal loan sale,
+  backfill) → 34 passed (216 assertions)
+- `artisan test --compact` (full suite) → 553 passed (3530 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → clean
+Follow-ups: rebuilding assumes returns repay principal first, matching the journal; a
+mid-schedule early payoff (schedule rows paid out of order) is still not re-spread.
+
+## 2026-11-28T16:50Z — EXIT-03 (payout confirmation before cash) — completed
+
+Owner: AI assistant
+Summary: Approval no longer credits cash. Approving an exit still closes the savings
+accounts, records the fee/withdrawal contributions, refunds share capital, and marks the
+member exited, but the net payout and share refund now credit `payable.members` (new
+`2400` Members Payable account) instead of `cash.bank`. A new "Mark paid" action
+(`MembershipExitService::confirmPayout`, route `admin.membership-exits.pay`, permission
+`members.exit.approve`) posts `membership.exit.payout` (`Dr payable.members /
+Cr cash.bank`) keyed `membership.exit.payout:{id}`, stores `paid_by_id`, `paid_at` and an
+optional bank `payout_reference`, and flips the request to `paid`; re-confirming is a
+no-op. `ShareService::refund`/`EquityService::refundShares` accept a credit purpose so the
+`share.refund` journal joins the payable. Added the `exits` reconciliation module
+(approved unpaid `net_payout + share_refund` vs `2400`). The migration adds the payout
+columns and backfills pre-existing `approved` requests to `paid`, since those already
+credited cash at approval. Admin queue gained Awaiting payout/Paid states, a paid summary
+card, and the confirmation dialog.
+Files: `database/migrations/2026_11_28_164416_add_payout_confirmation_to_membership_exit_requests_table.php`,
+`database/seeders/{ChartOfAccounts,AccountMapping}Seeder.php`,
+`app/Models/MembershipExitRequest.php`,
+`app/Services/{MembershipExitService,ShareService,EquityService,ReconciliationService}.php`,
+`app/Http/Controllers/Admin/MembershipExitController.php`, `routes/admin.php`,
+`resources/js/pages/admin/membership-exits/index.tsx`, `tests/Feature/{MembershipExitTest,AccountMappingTest}.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,07-PRODUCTION-RUNBOOK,10-EQUITY}.md`.
+Verification:
+- exit/mapping focused run → 57 passed (307 assertions)
+- `artisan test --compact` (full suite) → 559 passed (3566 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → clean
+- `npm run types:check` → no errors; `npm run build` → succeeded
+- Browser walkthrough was not exercised (Herd not confirmed running); the page is
+  type-checked, built, and covered by Inertia feature tests.
+Follow-ups: production deploy must migrate and re-run `ChartOfAccountsSeeder` /
+`AccountMappingSeeder` so `2400` and `payable.members` exist; approved requests migrated
+from before this change are treated as already paid. A failed bank transfer has no
+reversal path yet — finance would need a manual correcting entry.

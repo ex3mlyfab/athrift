@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Models\Loan;
 use App\Models\User;
 use App\Notifications\LoanDisbursedNotification;
+use Athrift\Shared\Domain\Money;
 use Carbon\Carbon;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -80,6 +81,64 @@ class LoanIssuanceService
 
             $principalRemaining = round($principalRemaining - $principalPortion, 2);
             $interestRemaining = round($interestRemaining - $interestPortion, 2);
+        }
+    }
+
+    /**
+     * Re-spread the outstanding balance across the unpaid instalments after
+     * the loan balance changes (e.g. a sale return). Paid instalments and due
+     * dates are left untouched so the payment history stays intact.
+     *
+     * Remaining interest stays as scheduled — a return reduces principal only,
+     * mirroring how the return journal credits `loan.receivable`.
+     */
+    public function rebuildRemainingSchedule(Loan $loan): void
+    {
+        $pending = $loan->repayments()
+            ->where('status', '!=', 'paid')
+            ->orderBy('due_date')
+            ->get();
+
+        if ($pending->isEmpty()) {
+            return;
+        }
+
+        $balanceKobo = (int) round((float) $loan->balance * 100);
+
+        if ($balanceKobo <= 0) {
+            $loan->repayments()->where('status', '!=', 'paid')->delete();
+
+            return;
+        }
+
+        $interestPaidKobo = (int) round((float) $loan->repayments()
+            ->where('status', 'paid')
+            ->sum('interest_portion') * 100);
+
+        $interestKobo = $loan->interest_upfront
+            ? 0
+            : max(0, (int) round((float) $loan->total_interest * 100) - $interestPaidKobo);
+
+        $interestKobo = min($interestKobo, $balanceKobo);
+        $principalKobo = $balanceKobo - $interestKobo;
+
+        $count = $pending->count();
+        $baseInterest = intdiv($interestKobo, $count);
+        $basePrincipal = intdiv($principalKobo, $count);
+
+        foreach ($pending->values() as $index => $repayment) {
+            $isLast = $index === $count - 1;
+            $interestPortion = $isLast ? $interestKobo : $baseInterest;
+            $principalPortion = $isLast ? $principalKobo : $basePrincipal;
+
+            $repayment->update([
+                'interest_portion' => Money::ofKobo($interestPortion)->toDecimal(),
+                'principal_portion' => Money::ofKobo($principalPortion)->toDecimal(),
+                'amount' => Money::ofKobo($interestPortion + $principalPortion)->toDecimal(),
+            ]);
+
+            $interestKobo -= $interestPortion;
+            $principalKobo -= $principalPortion;
         }
     }
 }

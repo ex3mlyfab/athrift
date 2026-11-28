@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Account;
 use App\Models\CooperativeSetting;
 use App\Models\JournalEntry;
 use App\Models\Loan;
@@ -182,7 +183,7 @@ it('rounds the fee per account so fee plus payout equals the balance', function 
         ->toEqualWithDelta(333.33, 0.0001);
 });
 
-it('approves an exit, closes accounts, pays out, and marks the member exited', function () {
+it('approves an exit, closes accounts, records the payout payable, and marks the member exited', function () {
     exitTestFeeSetting(5);
 
     $member = exitTestMember();
@@ -229,13 +230,15 @@ it('approves an exit, closes accounts, pays out, and marks the member exited', f
 
     $debit = $lines->where('type', 'debit')->sole();
     $feeCredit = $lines->first(fn ($line) => $line->account->code === '4100');
-    $payoutCredit = $lines->first(fn ($line) => $line->account->code === '1000');
+    $payoutCredit = $lines->first(fn ($line) => $line->account->code === '2400');
 
     expect((float) $debit->amount)->toBe(1500.0)
         ->and($debit->account->code)->toBe('2100')
         ->and((float) $feeCredit->amount)->toBe(75.0)
         ->and((float) $payoutCredit->amount)->toBe(1425.0)
-        ->and($journal->status)->toBe('posted');
+        ->and($payoutCredit->member_id)->toBe($member->id)
+        ->and($journal->status)->toBe('posted')
+        ->and(JournalEntry::where('idempotency_key', 'membership.exit.payout:'.$exitRequest->id)->exists())->toBeFalse();
 });
 
 it('is idempotent when an approved exit is approved again', function () {
@@ -458,7 +461,7 @@ it('refunds share capital at cost basis on approval with a separate journal', fu
     expect((float) $debit->amount)->toBe(500.0)
         ->and($debit->account->code)->toBe('3000')
         ->and((float) $credit->amount)->toBe(500.0)
-        ->and($credit->account->code)->toBe('1000');
+        ->and($credit->account->code)->toBe('2400');
 
     expect(app(ShareService::class)->holdings($member))->toBe(0)
         ->and(app(ShareService::class)->refundable($member))->toBe(['shares' => 0, 'kobo' => 0])
@@ -563,4 +566,108 @@ it('shows the share refund on the admin exit queue', function () {
             ->component('admin/membership-exits/index')
             ->where('requests.data.0.share_quantity', 2)
             ->where('requests.data.0.share_refund', '200.00'));
+});
+
+it('posts the cash payout only when the payout is confirmed', function () {
+    $member = exitTestMember();
+    exitTestAccount($member, 1000);
+    $admin = exitTestAdmin();
+    app(ShareService::class)->purchase($member, 2, $admin);
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+    app(MembershipExitService::class)->approve($exitRequest, $admin);
+
+    expect(JournalEntry::where('idempotency_key', 'membership.exit.payout:'.$exitRequest->id)->exists())->toBeFalse()
+        ->and(app(ReconciliationService::class)->check('exits'))->toBe([]);
+
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.membership-exits.pay', $exitRequest), ['payout_reference' => 'TRF-5566'])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    $exitRequest->refresh();
+
+    $payout = JournalEntry::where('idempotency_key', 'membership.exit.payout:'.$exitRequest->id)->sole();
+    $lines = $payout->lines()->with('account')->get();
+    $debit = $lines->where('type', 'debit')->sole();
+    $credit = $lines->where('type', 'credit')->sole();
+
+    expect($exitRequest->status)->toBe('paid')
+        ->and($exitRequest->payout_reference)->toBe('TRF-5566')
+        ->and($exitRequest->paid_by_id)->toBe($admin->id)
+        ->and($exitRequest->paid_at)->not->toBeNull()
+        ->and((float) $debit->amount)->toBe(1200.0)
+        ->and($debit->account->code)->toBe('2400')
+        ->and($debit->member_id)->toBe($member->id)
+        ->and((float) $credit->amount)->toBe(1200.0)
+        ->and($credit->account->code)->toBe('1000')
+        ->and(app(ReconciliationService::class)->check('exits'))->toBe([]);
+});
+
+it('confirms a payout once and ignores repeats', function () {
+    $member = exitTestMember();
+    exitTestAccount($member, 500);
+    $admin = exitTestAdmin();
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+    app(MembershipExitService::class)->approve($exitRequest, $admin);
+
+    app(MembershipExitService::class)->confirmPayout($exitRequest->fresh(), $admin, 'TRF-1');
+    app(MembershipExitService::class)->confirmPayout($exitRequest->fresh(), $admin, 'TRF-2');
+
+    expect(JournalEntry::where('idempotency_key', 'membership.exit.payout:'.$exitRequest->id)->count())->toBe(1)
+        ->and($exitRequest->fresh()->status)->toBe('paid')
+        ->and($exitRequest->fresh()->payout_reference)->toBe('TRF-1');
+});
+
+it('refuses to confirm a payout that was not approved', function () {
+    $member = exitTestMember();
+    exitTestAccount($member, 1000);
+    $admin = exitTestAdmin();
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.membership-exits.pay', $exitRequest))
+        ->assertRedirect()
+        ->assertSessionHas('error');
+
+    expect($exitRequest->fresh()->status)->toBe('pending')
+        ->and(JournalEntry::where('idempotency_key', 'membership.exit.payout:'.$exitRequest->id)->exists())->toBeFalse();
+});
+
+it('confirms a share-only payout against the payable', function () {
+    $member = exitTestMember();
+    $admin = exitTestAdmin();
+    app(ShareService::class)->purchase($member, 3, $admin);
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+    app(MembershipExitService::class)->approve($exitRequest, $admin);
+    app(MembershipExitService::class)->confirmPayout($exitRequest->fresh(), $admin, 'TRF-3');
+
+    $payout = JournalEntry::where('idempotency_key', 'membership.exit.payout:'.$exitRequest->id)->sole();
+
+    expect((float) $payout->lines()->where('type', 'debit')->sum('amount'))->toBe(300.0)
+        ->and($payout->lines()->where('type', 'credit')->value('account_id'))
+        ->toBe(Account::where('code', '1000')->value('id'))
+        ->and(app(ReconciliationService::class)->check('exits'))->toBe([])
+        ->and(app(ReconciliationService::class)->check('shares'))->toBe([]);
+});
+
+it('flags an exit payable mismatch when an approved payout is not on the ledger', function () {
+    $member = exitTestMember();
+    exitTestAccount($member, 1000);
+    $admin = exitTestAdmin();
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+    app(MembershipExitService::class)->approve($exitRequest, $admin);
+
+    MembershipExitRequest::whereKey($exitRequest->id)->update(['status' => 'paid']);
+
+    $rows = app(ReconciliationService::class)->check('exits');
+
+    expect($rows)->toHaveCount(1)
+        ->and($rows[0]['module'])->toBe('exits')
+        ->and($rows[0]['expected'])->toBe('0.00')
+        ->and($rows[0]['actual'])->toBe('1000.00');
 });

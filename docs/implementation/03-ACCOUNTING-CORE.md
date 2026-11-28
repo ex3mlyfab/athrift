@@ -223,6 +223,7 @@ after being updated to the new API.
 | `savings.control` | 2100 |
 | `revenue.advance` | 2200 |
 | `dividend.payable` | 2300 |
+| `payable.members` | 2400 |
 | `equity.share_capital` | 3000 |
 | `equity.retained` | 3100 |
 | `equity.reserve` | 3200 |
@@ -271,6 +272,19 @@ Rules: after each posting, subledger check —
 `SUM(posted savings.control lines where member_id = X, credit − debit)` must equal
 `user_savings_accounts.balance` for that member.
 
+### Membership exit — EXIT-01..03
+
+| Event | Debit | Credit |
+| --- | --- | --- |
+| `membership.exit` | `savings.control` (member) | `revenue.fees` (exit fee), `payable.members` (member, net payout) |
+| `share.refund` | `equity.share_capital` (member) | `payable.members` (member) |
+| `membership.exit.payout` | `payable.members` (member) | `cash.bank` |
+
+Approval closes the savings accounts and recognises the payout as a liability, so cash is
+not credited until finance confirms the bank transfer. The `exits` reconciliation module
+requires the `payable.members` control to equal approved exits that are not yet paid
+(`net_payout + share_refund` per request).
+
 ### Loans — ACC-07
 
 | Event | Debit | Credit |
@@ -290,7 +304,8 @@ All repayment channels go through `LoanRepaymentService::repay/settle`. A TSCC s
 deduction is a cash receipt (`cash.bank`), not a savings movement; a savings-funded
 repayment first posts the savings withdrawal (`savings.control` → `cash.bank`) and then the
 standard repayment journal, so both subledgers move. A sale return on a loan-funded order
-credits `loan.receivable` and records a paid principal-only `Sale return` repayment.
+credits `loan.receivable`, records a paid principal-only `Sale return` repayment, and
+re-spreads the unpaid instalments so the remaining schedule equals the loan balance.
 
 ### Procurement / expenses — ACC-08
 
@@ -344,7 +359,9 @@ The equity register (`10-EQUITY.md`) wraps these postings:
   `ShareService::refund()` runs when a membership exit is approved: it returns the
   member's contributed capital (`Σ purchase − Σ refund`, not current par) and posts a
   separate `share.refund` journal, so savings payouts and share refunds are auditable
-  independently.
+  independently. Exits pass the `payable.members` credit purpose, so the refund becomes
+  part of the payout payable and cash is credited by `membership.exit.payout` when the
+  transfer is confirmed.
 - `DividendService::declare()` writes one `dividends` row plus `dividend_allocations`
   (largest-remainder, whole kobo) and posts `dividend.declared`; `payAllocation()` posts
   `dividend.paid` tagged to the member and marks the allocation paid.
@@ -411,6 +428,7 @@ credits. Balance sheet balances. Date range boundaries are inclusive and timezon
   - inventory: sum(batch qty × unit cost) vs `1400`
   - dividends: pending allocations vs `2300`
   - shares: purchases net of refunds vs `3000`
+  - exits: approved unpaid `net_payout + share_refund` vs `2400` (`payable.members`)
   Emits a table of mismatches, writes an `activity_logs` entry for each, exits non-zero
   when mismatches exist. Scheduled nightly.
 - `athrift:accounting:close {period}` — refuses if drafts exist, trial balance is

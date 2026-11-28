@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
  *
  * @property string $id ULID
  * @property string $user_id
- * @property string $status 'pending' | 'approved' | 'rejected' | 'cancelled'
+ * @property string $status 'pending' | 'approved' | 'paid' | 'rejected' | 'cancelled'
  * @property string|null $reason
  * @property string|null $payout_bank_name
  * @property string|null $payout_account_name
@@ -31,10 +31,14 @@ use Illuminate\Support\Carbon;
  * @property string|null $rejection_reason
  * @property string|null $journal_entry_id
  * @property string|null $share_transaction_id
+ * @property string|null $payout_reference
+ * @property string|null $paid_by_id
+ * @property Carbon|null $paid_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User $user
  * @property-read User|null $reviewer
+ * @property-read User|null $payer
  * @property-read JournalEntry|null $journalEntry
  * @property-read ShareTransaction|null $shareTransaction
  */
@@ -55,6 +59,7 @@ class MembershipExitRequest extends Model
             'share_refund' => 'decimal:2',
             'checked_at' => 'datetime',
             'reviewed_at' => 'datetime',
+            'paid_at' => 'datetime',
         ];
     }
 
@@ -64,6 +69,14 @@ class MembershipExitRequest extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function payer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'paid_by_id');
     }
 
     /**
