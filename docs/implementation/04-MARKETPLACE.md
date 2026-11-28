@@ -231,10 +231,13 @@ payments (with bank reference); settle a credit sale in part by entering an amou
 the outstanding balance — each part payment becomes its own confirmed `sale_payments` row,
 the remainder stays pending, and the sale moves to `payment_status = partial` until the
 balance is collected; cancel (releases any reservation, no ledger impact if unpaid,
-reversal if paid).
+reversal if paid) — a part-paid credit sale refunds only the cash collected, with the
+uncollected remainder cleared from `receivable.members` instead of paid out.
 
 **Acceptance.** Staff can move an order through its lifecycle; every transition is
-audit-logged with actor; list is paginated and permission-scoped.
+audit-logged with actor; list is paginated and permission-scoped; refunding or cancelling
+a part-paid credit sale returns no more cash than was collected and leaves both the
+receivable register and the control account at zero for that sale.
 
 **Test.** `AdminOrderTest` — permission matrix + transition + audit row + partial credit
 payments.

@@ -137,7 +137,11 @@ class AccountingService
             throw new InvalidArgumentException('A sale return must refund cash, savings, a member receivable or a loan.');
         }
 
-        if ($sale->sale_type === 'CREDIT' && $sale->payment_status !== 'paid' && $refundPurpose !== 'receivable.members') {
+        if (
+            $sale->sale_type === 'CREDIT'
+            && ! in_array($sale->payment_status, ['paid', 'partial'], true)
+            && $refundPurpose !== 'receivable.members'
+        ) {
             throw new InvalidArgumentException('Unpaid credit sale returns must be applied against the member receivable.');
         }
 

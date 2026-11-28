@@ -348,7 +348,11 @@ unpaid credit sale also reduces that sale's pending `sale_payments` amount, so c
 the payment collects only the remaining balance rather than over-crediting the register.
 A credit sale may also be settled in instalments: each confirmed part payment posts its
 own `credit.settlement` journal and allocation, and the pending `sale_payments` row keeps
-the uncollected remainder until the final confirmation.
+the uncollected remainder until the final confirmation. Refunding or cancelling a
+part-paid credit sale splits the reversal: the cash actually collected is credited back
+to `cash.bank`, while only the uncollected remainder is credited to `receivable.members`
+and allocated against the register, so neither the member nor the control account is
+over-refunded.
 
 ### Equity / other — ACC-10
 

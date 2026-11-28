@@ -1923,3 +1923,33 @@ Follow-ups: cancelling or fully refunding a partially paid credit sale still set
 whole order total through the existing refund path — that combination has no dedicated
 test. There is no member-facing statement listing the part payments, so the portal relies
 on the order page's payment list.
+
+## 2026-11-28T19:20Z — AR-04 (refund/cancel a part-paid credit sale) — completed
+
+Owner: AI assistant
+Summary: Closes the AR-03 follow-up. Cancelling or fully refunding a credit sale that was
+only partly collected no longer refunds the whole order total against
+`receivable.members`. `OrderService` now splits the reversal through a shared helper:
+the sum of confirmed `sale_payments` is returned as cash (`cash.bank`) — deposited to
+savings only for savings-funded orders — while the uncollected remainder is credited to
+`receivable.members` and allocated against the sale's register, with delivery reversed
+across the two parts and COGS restocked once. Fully paid and fully unpaid orders keep the
+existing single-entry path. Settled cancellation now also closes any leftover pending
+payment as `refunded` instead of leaving it open. `AccountingService::recordSaleReturn`
+accepts cash refunds for `payment_status = partial` while still rejecting cash refunds for
+unpaid credit sales.
+Files: `app/Commerce/OrderService.php`, `app/Services/AccountingService.php`,
+`tests/Feature/MemberReceivableTest.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,04-MARKETPLACE}.md`.
+Verification:
+- `artisan test --compact tests/Feature/{MemberReceivableTest,SalesPostingTest,AdminOrderTest}.php`
+  → 34 passed (279 assertions)
+- `artisan test --compact tests/Feature/{MarketplaceReportsTest,PosFlowTest}.php`
+  → 7 passed (174 assertions)
+- `artisan test --compact` (full suite) → 582 passed (3718 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → clean
+- No frontend changes, so types:check/build were not rerun; browser walkthrough not
+  exercised (Herd not running) — the split is covered end to end by service tests.
+Follow-ups: a part-paid credit sale still has no member-facing statement of part payments;
+refund/cancel remains blocked once any return is `completed`, so mixed return-then-refund
+flows still go through the return flow only.

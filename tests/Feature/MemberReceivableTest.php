@@ -281,6 +281,54 @@ it('rejects part payments above the balance, at zero, or on non-credit orders', 
         ->toThrow(DomainException::class);
 });
 
+it('cancels a part-paid credit sale without refunding the uncollected credit', function () {
+    $admin = mrAdmin();
+    $member = User::factory()->create();
+    $sale = mrCreditedSale($member, $admin);
+
+    app(OrderService::class)->confirmPayment($sale->fresh(), $admin, 'PART-CANCEL', 500, 'part-cancel-1');
+
+    expect(app(LedgerService::class)->balance('cash.bank'))->toBe('500.00');
+
+    app(OrderService::class)->cancel($sale->fresh(), $admin, 'Member changed their mind.');
+
+    $receivable = MemberReceivable::sole();
+
+    expect($sale->fresh()->status)->toBe('cancelled')
+        ->and($sale->fresh()->payment_status)->toBe('refunded')
+        ->and($sale->fresh()->payments()->pluck('status')->unique()->all())->toBe(['refunded'])
+        ->and($receivable->outstandingKobo())->toBe(0)
+        ->and((string) $receivable->settled_amount)->toBe('2000.00')
+        ->and(MemberReceivableAllocation::where('type', MemberReceivableAllocation::TYPE_RETURN)->sole()->amount)->toEqual(1500.0)
+        ->and(app(LedgerService::class)->balance('cash.bank'))->toBe('0.00')
+        ->and(app(LedgerService::class)->balance('revenue.sales'))->toBe('0.00')
+        ->and(app(LedgerService::class)->memberBalance((string) $member->id, 'receivable.members'))->toBe('0.00')
+        ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
+});
+
+it('refunds only the cash collected when a part-paid credit sale is refunded', function () {
+    $admin = mrAdmin();
+    $member = User::factory()->create();
+    $sale = mrFulfilledCreditSale($member, $admin);
+
+    app(OrderService::class)->confirmPayment($sale->fresh(), $admin, 'PART-REFUND', 500, 'part-refund-1');
+
+    app(OrderService::class)->refund($sale->fresh(), $admin, 'Goods returned damaged.');
+
+    $receivable = MemberReceivable::sole();
+
+    expect($sale->fresh()->status)->toBe('refunded')
+        ->and($sale->fresh()->payment_status)->toBe('refunded')
+        ->and($sale->fresh()->payments()->pluck('status')->unique()->all())->toBe(['refunded'])
+        ->and($receivable->outstandingKobo())->toBe(0)
+        ->and((string) $receivable->settled_amount)->toBe('2000.00')
+        ->and(MemberReceivableAllocation::where('type', MemberReceivableAllocation::TYPE_RETURN)->sole()->amount)->toEqual(1500.0)
+        ->and(app(LedgerService::class)->balance('cash.bank'))->toBe('0.00')
+        ->and(app(LedgerService::class)->balance('revenue.sales'))->toBe('0.00')
+        ->and(app(LedgerService::class)->memberBalance((string) $member->id, 'receivable.members'))->toBe('0.00')
+        ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
+});
+
 it('registers an uncollected loan penalty as a receivable', function () {
     $member = User::factory()->create();
     $loan = Loan::factory()->create(['user_id' => $member->id, 'status' => 'active']);

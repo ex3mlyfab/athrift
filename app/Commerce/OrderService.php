@@ -518,19 +518,23 @@ class OrderService
 
             if ($settled) {
                 $cogs = $this->restockItems($locked, 'Order '.$locked->order_no.' cancelled: '.$reason);
-                [$purpose, $delivery] = $this->refundPlan($locked);
 
-                $this->refundToSource($locked, (float) $locked->total_amount, 'sale.refund:'.$locked->id.':cancel', $admin);
-                $this->accounting->recordSaleReturn(
-                    $locked,
-                    (float) $locked->total_amount,
-                    $cogs,
-                    $purpose,
-                    'cancel:'.$locked->id,
-                    $delivery,
-                );
+                if (! $this->refundPartiallyPaidCreditSale($locked, $cogs, 'cancel', $admin)) {
+                    [$purpose, $delivery] = $this->refundPlan($locked);
+
+                    $this->refundToSource($locked, (float) $locked->total_amount, 'sale.refund:'.$locked->id.':cancel', $admin);
+                    $this->accounting->recordSaleReturn(
+                        $locked,
+                        (float) $locked->total_amount,
+                        $cogs,
+                        $purpose,
+                        'cancel:'.$locked->id,
+                        $delivery,
+                    );
+                }
+
                 $locked->update(['payment_status' => 'refunded']);
-                $locked->payments()->where('status', 'confirmed')->update(['status' => 'refunded']);
+                $locked->payments()->whereIn('status', ['confirmed', 'pending'])->update(['status' => 'refunded']);
             } else {
                 $locked->payments()->where('status', 'pending')->update(['status' => 'failed']);
             }
@@ -567,17 +571,20 @@ class OrderService
             }
 
             $cogs = $this->restockItems($locked, 'Order '.$locked->order_no.' refunded: '.$reason);
-            [$purpose, $delivery] = $this->refundPlan($locked);
 
-            $this->refundToSource($locked, (float) $locked->total_amount, 'sale.refund:'.$locked->id.':refund', $admin);
-            $this->accounting->recordSaleReturn(
-                $locked,
-                (float) $locked->total_amount,
-                $cogs,
-                $purpose,
-                'refund:'.$locked->id,
-                $delivery,
-            );
+            if (! $this->refundPartiallyPaidCreditSale($locked, $cogs, 'refund', $admin)) {
+                [$purpose, $delivery] = $this->refundPlan($locked);
+
+                $this->refundToSource($locked, (float) $locked->total_amount, 'sale.refund:'.$locked->id.':refund', $admin);
+                $this->accounting->recordSaleReturn(
+                    $locked,
+                    (float) $locked->total_amount,
+                    $cogs,
+                    $purpose,
+                    'refund:'.$locked->id,
+                    $delivery,
+                );
+            }
 
             $locked->payments()->whereIn('status', ['confirmed', 'pending'])->update(['status' => 'refunded']);
             $locked->update(['payment_status' => 'refunded']);
@@ -844,6 +851,46 @@ class OrderService
             : 'cash.bank';
 
         return [$purpose, $delivery];
+    }
+
+    /**
+     * Refund a credit sale that was only partly collected: the cash the member
+     * actually paid goes back, and the uncollected remainder is cleared from
+     * the member receivable instead of being refunded as cash.
+     */
+    private function refundPartiallyPaidCreditSale(Sale $sale, float $cogs, string $label, User $admin): bool
+    {
+        if ($sale->sale_type !== 'CREDIT' || $sale->payment_status === 'paid') {
+            return false;
+        }
+
+        $collectedKobo = (int) round((float) $sale->payments()->where('status', 'confirmed')->sum('amount') * 100);
+        $totalKobo = (int) round((float) $sale->total_amount * 100);
+        $outstandingKobo = $totalKobo - $collectedKobo;
+
+        if ($collectedKobo <= 0 || $outstandingKobo <= 0) {
+            return false;
+        }
+
+        $cash = $collectedKobo / 100;
+        $receivable = $outstandingKobo / 100;
+        $delivery = min((float) $sale->total_amount, max(0.0, (float) $sale->delivery_fee));
+        $cashDelivery = min($delivery, $cash);
+        $returnKey = $label.':'.$sale->id;
+
+        $this->refundToSource($sale, $cash, 'sale.refund:'.$sale->id.':'.$label, $admin);
+
+        $this->accounting->recordSaleReturn($sale, $cash, $cogs, 'cash.bank', $returnKey.':cash', $cashDelivery);
+        $this->accounting->recordSaleReturn(
+            $sale,
+            $receivable,
+            0.0,
+            'receivable.members',
+            $returnKey.':receivable',
+            $delivery - $cashDelivery,
+        );
+
+        return true;
     }
 
     /**
