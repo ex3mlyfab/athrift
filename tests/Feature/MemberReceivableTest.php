@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Accounting\LedgerService;
+use App\Commerce\OrderService;
+use App\Enums\BatchStatus;
+use App\Models\Loan;
+use App\Models\MemberReceivable;
+use App\Models\MemberReceivableAllocation;
+use App\Models\Product;
+use App\Models\ProductBatch;
+use App\Models\Sale;
+use App\Models\User;
+use App\Services\AccountingService;
+use App\Services\EquityService;
+use App\Services\LoanServicingService;
+use App\Services\ReconciliationService;
+use Database\Seeders\AccountMappingSeeder;
+use Database\Seeders\ChartOfAccountsSeeder;
+use Database\Seeders\RbacSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->seed(RbacSeeder::class);
+    $this->seed([ChartOfAccountsSeeder::class, AccountMappingSeeder::class]);
+});
+
+function mrAdmin(): User
+{
+    return User::factory()->admin()->create();
+}
+
+function mrCreditedSale(User $member, User $admin, float $price = 2000): Sale
+{
+    $product = Product::factory()->create([
+        'price' => $price,
+        'is_inventory_tracked' => true,
+    ]);
+
+    ProductBatch::create([
+        'product_id' => $product->id,
+        'quantity_received' => 10,
+        'quantity_current' => 10,
+        'unit_cost' => $price / 2,
+        'status' => BatchStatus::Active,
+    ]);
+
+    return app(OrderService::class)->placePosOrder(
+        $member,
+        [['product' => $product, 'quantity' => 1]],
+        'CREDIT',
+        ['actor' => $admin],
+    );
+}
+
+it('opens a receivable for a credit sale and reconciles it', function () {
+    $member = User::factory()->create();
+    $sale = mrCreditedSale($member, mrAdmin());
+
+    $receivable = MemberReceivable::sole();
+
+    expect($receivable->user_id)->toBe($member->id)
+        ->and($receivable->type)->toBe(MemberReceivable::TYPE_CREDIT_SALE)
+        ->and($receivable->source_id)->toBe($sale->id)
+        ->and($receivable->status)->toBe(MemberReceivable::STATUS_OPEN)
+        ->and($receivable->outstandingKobo())->toBe(200000)
+        ->and(app(ReconciliationService::class)->check('receivables'))->toBe([])
+        ->and(ReconciliationService::MODULES)->toContain('receivables');
+});
+
+it('allocates a confirmed settlement to the sale receivable', function () {
+    $admin = mrAdmin();
+    $member = User::factory()->create();
+    $sale = mrCreditedSale($member, $admin);
+    $payment = $sale->payments()->sole();
+
+    app(OrderService::class)->confirmPayment($sale, $admin, 'CREDIT-REF-1');
+
+    $receivable = MemberReceivable::sole();
+    $allocation = MemberReceivableAllocation::sole();
+
+    expect($receivable->status)->toBe(MemberReceivable::STATUS_SETTLED)
+        ->and($receivable->outstandingKobo())->toBe(0)
+        ->and((string) $receivable->settled_amount)->toBe('2000.00')
+        ->and($receivable->settled_at)->not->toBeNull()
+        ->and($allocation->member_receivable_id)->toBe($receivable->id)
+        ->and($allocation->type)->toBe(MemberReceivableAllocation::TYPE_SETTLEMENT)
+        ->and($allocation->source_id)->toBe($payment->id)
+        ->and((string) $allocation->amount)->toBe('2000.00')
+        ->and(app(LedgerService::class)->memberBalance((string) $member->id, 'receivable.members'))->toBe('0.00')
+        ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
+});
+
+it('does not allocate the same settlement twice', function () {
+    $admin = mrAdmin();
+    $member = User::factory()->create();
+    $sale = mrCreditedSale($member, $admin);
+    $payment = $sale->payments()->sole();
+
+    app(OrderService::class)->confirmPayment($sale, $admin, 'CREDIT-REF-1');
+    app(AccountingService::class)->recordCreditSettlement($payment->fresh());
+
+    expect(MemberReceivableAllocation::count())->toBe(1)
+        ->and((string) MemberReceivable::sole()->settled_amount)->toBe('2000.00')
+        ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
+});
+
+it('reduces the receivable when an unpaid credit sale is cancelled', function () {
+    $admin = mrAdmin();
+    $member = User::factory()->create();
+    $sale = mrCreditedSale($member, $admin);
+
+    app(OrderService::class)->cancel($sale, $admin, 'Member changed their mind.');
+
+    $receivable = MemberReceivable::sole();
+    $allocation = MemberReceivableAllocation::sole();
+
+    expect($receivable->status)->toBe(MemberReceivable::STATUS_SETTLED)
+        ->and($receivable->outstandingKobo())->toBe(0)
+        ->and($allocation->type)->toBe(MemberReceivableAllocation::TYPE_RETURN)
+        ->and((string) $allocation->amount)->toBe('2000.00')
+        ->and(app(LedgerService::class)->memberBalance((string) $member->id, 'receivable.members'))->toBe('0.00')
+        ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
+});
+
+it('registers an uncollected loan penalty as a receivable', function () {
+    $member = User::factory()->create();
+    $loan = Loan::factory()->create(['user_id' => $member->id, 'status' => 'active']);
+
+    app(LoanServicingService::class)->chargePenalty($loan, 300, 'unpaid-penalty', mrAdmin());
+
+    $receivable = MemberReceivable::where('type', MemberReceivable::TYPE_LOAN_PENALTY)->sole();
+
+    expect($receivable->user_id)->toBe($member->id)
+        ->and($receivable->outstandingKobo())->toBe(30000)
+        ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
+});
+
+it('registers an uncollected fine as a receivable', function () {
+    $member = User::factory()->create();
+
+    app(EquityService::class)->chargeFine($member->id, 450, 'FINE-MR-1');
+
+    $receivable = MemberReceivable::where('type', MemberReceivable::TYPE_FINE)->sole();
+
+    expect($receivable->source_id)->toBe('FINE-MR-1')
+        ->and($receivable->outstandingKobo())->toBe(45000)
+        ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
+});
+
+it('reports a mismatch when the register and control account diverge', function () {
+    MemberReceivable::factory()->create([
+        'amount' => 150.25,
+        'settled_amount' => 0,
+    ]);
+
+    $rows = app(ReconciliationService::class)->check('receivables');
+
+    expect($rows)->toHaveCount(1)
+        ->and($rows[0]['module'])->toBe('receivables')
+        ->and($rows[0]['expected'])->toBe('150.25')
+        ->and($rows[0]['actual'])->toBe('0.00')
+        ->and($rows[0]['difference'])->toBe('-150.25');
+});

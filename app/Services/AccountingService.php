@@ -12,6 +12,7 @@ use App\Models\PaymentVoucher;
 use App\Models\Sale;
 use App\Models\SalePayment;
 use Athrift\Shared\Domain\Money;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -25,6 +26,7 @@ class AccountingService
     public function __construct(
         private readonly LedgerService $ledger,
         private readonly AccountMappingResolver $mappings,
+        private readonly MemberReceivableService $receivables,
     ) {}
 
     /**
@@ -94,6 +96,10 @@ class AccountingService
                 source: $sale,
                 actorId: $actorId,
             ));
+
+            if ($debitPurpose === 'receivable.members') {
+                $this->receivables->chargeCreditSale($sale);
+            }
         }
 
         if ($totalCogs > 0) {
@@ -163,6 +169,10 @@ class AccountingService
                 source: $sale,
                 actorId: $actorId,
             ));
+
+            if ($refundPurpose === 'receivable.members') {
+                $this->receivables->applyReturn($sale, $amount, $key);
+            }
         }
 
         if ($cogsReturned > 0) {
@@ -201,17 +211,21 @@ class AccountingService
 
         $value = Money::ofNaira($amount)->toDecimal();
 
-        $this->ledger->post(new JournalPayload(
-            date: now(),
-            memo: 'Credit settlement for order '.$sale->order_no,
-            lines: [
-                JournalLine::debit('cash.bank', $value, null, 'Credit settlement'),
-                JournalLine::credit('receivable.members', $value, $sale->member_id, 'Credit settlement'),
-            ],
-            idempotencyKey: 'credit.settlement:'.$payment->id,
-            source: $payment,
-            actorId: auth('admin')->id() ?? auth()->id(),
-        ));
+        DB::transaction(function () use ($payment, $sale, $value): void {
+            $this->ledger->post(new JournalPayload(
+                date: now(),
+                memo: 'Credit settlement for order '.$sale->order_no,
+                lines: [
+                    JournalLine::debit('cash.bank', $value, null, 'Credit settlement'),
+                    JournalLine::credit('receivable.members', $value, $sale->member_id, 'Credit settlement'),
+                ],
+                idempotencyKey: 'credit.settlement:'.$payment->id,
+                source: $payment,
+                actorId: auth('admin')->id() ?? auth()->id(),
+            ));
+
+            $this->receivables->applySettlement($payment);
+        });
     }
 
     /**

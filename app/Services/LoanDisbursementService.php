@@ -20,6 +20,7 @@ class LoanDisbursementService
     public function __construct(
         private readonly LedgerService $ledger,
         private readonly LoanIssuanceService $issuance,
+        private readonly MemberReceivableService $receivables,
     ) {}
 
     /**
@@ -202,5 +203,9 @@ class LoanDisbursementService
             source: $loan,
             actorId: $actor->id,
         ));
+
+        if (! $collected) {
+            $this->receivables->chargeLoanFee($loan, $fee);
+        }
     }
 }

@@ -337,6 +337,13 @@ Cash sale + COGS are two entries (or one multi-line entry) with the same source 
 Delivery fees are recognised as `revenue.delivery` and reversed separately on refund.
 Discounts are a reduction of `revenue.sales` (never a negative expense).
 
+Every debit to `receivable.members` is mirrored in the `member_receivables` subledger —
+credit sales, itemized loan fees, uncollected loan penalties and fines each get one row.
+Cash settlements and credit-note returns are recorded in `member_receivable_allocations`,
+applied first to the sale the money belongs to and then to the member's oldest open
+charge; a row flips to `settled` once fully allocated. This gives credit sales an
+invoice-level AR ledger instead of an aggregate member balance.
+
 ### Equity / other — ACC-10
 
 | Event | Debit | Credit |
@@ -429,6 +436,7 @@ credits. Balance sheet balances. Date range boundaries are inclusive and timezon
   - dividends: pending allocations vs `2300`
   - shares: purchases net of refunds vs `3000`
   - exits: approved unpaid `net_payout + share_refund` vs `2400` (`payable.members`)
+  - receivables: per-member open `member_receivables` (`amount - settled_amount`) vs `1200`
   Emits a table of mismatches, writes an `activity_logs` entry for each, exits non-zero
   when mismatches exist. Scheduled nightly.
 - `athrift:accounting:close {period}` — refuses if drafts exist, trial balance is
@@ -443,7 +451,8 @@ credits. Balance sheet balances. Date range boundaries are inclusive and timezon
 **Acceptance.** Closing with a mismatch fails loudly and changes nothing. Re-running a
 close is idempotent. Reopening is audited.
 
-**Test.** `PeriodCloseTest` and `ReconciliationCommandTest` using artisan assertions.
+**Test.** `PeriodCloseTest` and `ReconciliationCommandTest` using artisan assertions;
+`MemberReceivableTest` covers the AR register and its reconciliation.
 
 ---
 

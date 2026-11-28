@@ -274,6 +274,8 @@ sale item; fulfilment is idempotent.
    credits `loan.receivable`, records a paid principal-only `Sale return` repayment and
    re-spreads the unpaid instalments (`LoanIssuanceService::rebuildRemainingSchedule`) so
    the schedule sums to the new balance with due dates and paid rows untouched.
+   A return on an unpaid credit sale credits `receivable.members` and is allocated against
+   that sale's `member_receivables` row, keeping the AR register and control account equal.
 5. Mark `completed`; order becomes `refunded` if fully returned. A full loan return
    completes the loan and deletes any remaining unpaid instalments.
 
@@ -282,7 +284,8 @@ to zero for a full return; partial returns are supported; a loan return leaves t
 remaining instalment schedule equal to the loan balance.
 
 **Test.** `ReturnsTest` — full return, partial return, over-return rejection, refund
-method variants, loan balance and schedule re-spread (with and without interest).
+method variants, loan balance and schedule re-spread (with and without interest);
+`MemberReceivableTest` covers credit-sale settlement and return allocation.
 
 ---
 

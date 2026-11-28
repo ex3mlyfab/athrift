@@ -21,7 +21,8 @@ use Illuminate\Support\Facades\DB;
 class LoanServicingService
 {
     public function __construct(
-        private readonly LedgerService $ledger
+        private readonly LedgerService $ledger,
+        private readonly MemberReceivableService $receivables,
     ) {}
 
     /**
@@ -43,8 +44,9 @@ class LoanServicingService
         }
 
         $money = Money::ofNaira($amount)->toDecimal();
+        $key = 'loan.penalty:'.$loan->id.':'.$idempotencyKey;
 
-        return DB::transaction(fn (): JournalEntry => $this->ledger->post(new JournalPayload(
+        $entry = DB::transaction(fn (): JournalEntry => $this->ledger->post(new JournalPayload(
             date: now(),
             memo: 'Loan penalty for '.$loan->user->name,
             lines: [
@@ -56,10 +58,16 @@ class LoanServicingService
                 ),
                 JournalLine::credit('revenue.fines', $money, null, 'Loan penalty'),
             ],
-            idempotencyKey: 'loan.penalty:'.$loan->id.':'.$idempotencyKey,
+            idempotencyKey: $key,
             source: $loan,
             actorId: $actor->id,
         )));
+
+        if (! $collected) {
+            $this->receivables->chargeLoanPenalty($loan, $amount, $key);
+        }
+
+        return $entry;
     }
 
     /**

@@ -32,6 +32,22 @@ interface Payment {
     confirmed_at: string | null;
 }
 
+interface ReceivableAllocation {
+    id: string;
+    type: string;
+    amount: number;
+    created_at: string | null;
+}
+
+interface Receivable {
+    reference: string;
+    amount: number;
+    settled_amount: number;
+    outstanding: number;
+    status: string;
+    allocations: ReceivableAllocation[];
+}
+
 interface ReturnLine {
     id: string;
     product: string | null;
@@ -86,6 +102,7 @@ interface Order {
     } | null;
     items: OrderItem[];
     payments: Payment[];
+    receivable: Receivable | null;
     returns: SaleReturn[];
     returnable: Record<string, number>;
     timeline: TimelineEntry[];
@@ -115,6 +132,8 @@ const STATUS_STYLES: Record<string, string> = {
     fulfilled: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     cancelled: 'bg-red-50 text-red-700 border-red-200',
     refunded: 'bg-rose-50 text-rose-700 border-rose-200',
+    open: 'bg-amber-50 text-amber-700 border-amber-200',
+    settled: 'bg-emerald-50 text-emerald-700 border-emerald-200',
 };
 
 function StatusBadge({ status }: { status: string }) {
@@ -167,7 +186,9 @@ function ReturnRequestForm({ order }: { order: Order }) {
         errors: Record<string, string>;
     };
     const [reason, setReason] = useState('');
-    const [method, setMethod] = useState(order.sale_type === 'LOAN' ? 'loan' : 'cash');
+    const [method, setMethod] = useState(
+        order.sale_type === 'LOAN' ? 'loan' : 'cash',
+    );
     const [processing, setProcessing] = useState(false);
     const [lines, setLines] = useState<ReturnLineDraft[]>(() =>
         order.items
@@ -766,6 +787,88 @@ export default function OrderShow({ order, can }: Props) {
                                 )}
                             </div>
                         </section>
+
+                        {order.receivable && (
+                            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                                <div className="flex items-center justify-between">
+                                    <h2 className="text-base font-semibold text-slate-900">
+                                        Member receivable
+                                    </h2>
+                                    <StatusBadge
+                                        status={order.receivable.status}
+                                    />
+                                </div>
+                                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                                    <div>
+                                        <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                                            Charged
+                                        </p>
+                                        <p className="font-semibold text-slate-900">
+                                            {currency.format(
+                                                order.receivable.amount,
+                                            )}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                                            Settled
+                                        </p>
+                                        <p className="font-semibold text-slate-900">
+                                            {currency.format(
+                                                order.receivable.settled_amount,
+                                            )}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                                            Outstanding
+                                        </p>
+                                        <p className="font-semibold text-slate-900">
+                                            {currency.format(
+                                                order.receivable.outstanding,
+                                            )}
+                                        </p>
+                                    </div>
+                                </div>
+                                <p className="mt-2 text-xs text-slate-500">
+                                    Register {order.receivable.reference}
+                                </p>
+                                {order.receivable.allocations.length > 0 ? (
+                                    <ul className="mt-3 space-y-2">
+                                        {order.receivable.allocations.map(
+                                            (allocation) => (
+                                                <li
+                                                    key={allocation.id}
+                                                    className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                                                >
+                                                    <span className="text-slate-700 capitalize">
+                                                        {allocation.type}
+                                                    </span>
+                                                    <span className="font-semibold text-slate-900">
+                                                        {currency.format(
+                                                            allocation.amount,
+                                                        )}
+                                                    </span>
+                                                    <span className="text-xs text-slate-500">
+                                                        {allocation.created_at
+                                                            ? new Date(
+                                                                  allocation.created_at,
+                                                              ).toLocaleDateString(
+                                                                  'en-NG',
+                                                              )
+                                                            : ''}
+                                                    </span>
+                                                </li>
+                                            ),
+                                        )}
+                                    </ul>
+                                ) : (
+                                    <p className="mt-3 text-sm text-slate-500">
+                                        No settlement or return applied yet.
+                                    </p>
+                                )}
+                            </section>
+                        )}
 
                         {(canConfirmPayment ||
                             canApproveLoan ||

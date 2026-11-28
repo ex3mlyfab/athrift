@@ -8,6 +8,7 @@ use App\Models\ActivityLog;
 use App\Models\DividendAllocation;
 use App\Models\LedgerLine;
 use App\Models\Loan;
+use App\Models\MemberReceivable;
 use App\Models\MembershipExitRequest;
 use App\Models\ProductBatch;
 use App\Models\ShareTransaction;
@@ -21,7 +22,7 @@ use App\Models\UserSavingsAccount;
  */
 class ReconciliationService
 {
-    public const MODULES = ['savings', 'loans', 'inventory', 'dividends', 'shares', 'exits'];
+    public const MODULES = ['savings', 'loans', 'inventory', 'dividends', 'shares', 'exits', 'receivables'];
 
     public function __construct(
         private readonly LedgerService $ledger,
@@ -58,6 +59,10 @@ class ReconciliationService
 
         if ($module === null || $module === 'exits') {
             $rows = [...$rows, ...$this->checkExits()];
+        }
+
+        if ($module === null || $module === 'receivables') {
+            $rows = [...$rows, ...$this->checkReceivables()];
         }
 
         return $rows;
@@ -277,6 +282,59 @@ class ReconciliationService
             $actualKobo,
             'Approved payouts awaiting transfer differ from the payable.members control balance.',
         )];
+    }
+
+    /**
+     * Compare each member's open charges with their receivable.members balance.
+     *
+     * Credit sales, loan fees, uncollected penalties and fines all debit the
+     * same control account, so the check nets the whole register per member.
+     *
+     * @return list<array{module: string, subject: string, expected: string, actual: string, difference: string, message: string}>
+     */
+    private function checkReceivables(): array
+    {
+        $accountId = $this->mappings->resolve('receivable.members')->id;
+
+        /** @var array<string, int> $expected */
+        $expected = MemberReceivable::query()
+            ->selectRaw('user_id, SUM(amount - settled_amount) as total')
+            ->groupBy('user_id')
+            ->toBase()
+            ->get()
+            ->mapWithKeys(fn (object $row): array => [(string) $row->user_id => $this->kobo((string) $row->total)])
+            ->all();
+
+        /** @var array<string, int> $actual */
+        $actual = LedgerLine::query()
+            ->posted()
+            ->where('account_id', $accountId)
+            ->whereNotNull('member_id')
+            ->selectRaw("member_id, SUM(CASE WHEN type = 'debit' THEN amount ELSE -amount END) as balance")
+            ->groupBy('member_id')
+            ->toBase()
+            ->get()
+            ->mapWithKeys(fn (object $row): array => [(string) $row->member_id => $this->kobo((string) $row->balance)])
+            ->all();
+
+        $rows = [];
+
+        foreach (array_unique([...array_keys($expected), ...array_keys($actual)]) as $memberId) {
+            $expectedKobo = $expected[$memberId] ?? 0;
+            $actualKobo = $actual[$memberId] ?? 0;
+
+            if ($expectedKobo !== $actualKobo) {
+                $rows[] = $this->row(
+                    'receivables',
+                    'member:'.$memberId,
+                    $expectedKobo,
+                    $actualKobo,
+                    'Open member receivables differ from the receivable.members control balance for this member.',
+                );
+            }
+        }
+
+        return $rows;
     }
 
     /**

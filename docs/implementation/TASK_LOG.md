@@ -1790,3 +1790,41 @@ Follow-ups: production deploy must migrate and re-run `ChartOfAccountsSeeder` /
 `AccountMappingSeeder` so `2400` and `payable.members` exist; approved requests migrated
 from before this change are treated as already paid. A failed bank transfer has no
 reversal path yet — finance would need a manual correcting entry.
+
+## 2026-11-28T18:20Z — AR-01 (receivable settlement allocation) — completed
+
+Owner: AI assistant
+Summary: Credit settlements now allocate against an invoice-level member receivables
+register instead of only netting the aggregate control. New `member_receivables` rows are
+written for every debit to `receivable.members` — POS credit sales, itemized loan
+processing fees, uncollected loan penalties and uncollected fines — keyed so retries
+never double-charge. `member_receivable_allocations` records each cash settlement
+(`credit.settlement:{payment}`) and credit-note return (`sale.return:{sale}:{key}`),
+applied first to the sale the money belongs to and then to the member's oldest open
+charge; rows flip to `settled` when fully allocated and `settled_at` is stamped.
+`MemberReceivableService` writes the register in the same transaction as the ledger
+posting, called from `AccountingService` (recordSale, recordSaleReturn,
+recordCreditSettlement), `LoanDisbursementService`, `LoanServicingService` and
+`EquityService`. Added the `receivables` reconciliation module (per-member open balances vs
+`1200`) and surfaced the sale's register row, outstanding amount and allocation history on
+the admin order page.
+Files: `database/migrations/2026_11_28_170457_create_member_receivables_tables.php`,
+`app/Models/{MemberReceivable,MemberReceivableAllocation}.php`,
+`database/factories/{MemberReceivable,MemberReceivableAllocation}Factory.php`,
+`app/Services/MemberReceivableService.php` (new),
+`app/Services/{AccountingService,LoanDisbursementService,LoanServicingService,EquityService,ReconciliationService}.php`,
+`app/Http/Controllers/Admin/OrderController.php`,
+`resources/js/pages/admin/commerce/orders/show.tsx`, `tests/Feature/MemberReceivableTest.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,04-MARKETPLACE}.md`.
+Verification:
+- `artisan test --compact tests/Feature/MemberReceivableTest.php` → 7 passed (37 assertions)
+- `artisan test --compact` (full suite) → 566 passed (3603 assertions)
+- `vendor/bin/phpstan analyse` (level 7, no baseline) → no errors; `pint --dirty` → applied
+- `npm run types:check` → no errors; `npm run build` → succeeded
+- Browser walkthrough was not exercised (Herd not confirmed running); the receivable card
+  is type-checked, built, and covered by service and model tests.
+Follow-ups: pre-existing `1200` balances are not backfilled, so the `receivables` module
+will report members with historical charges until opening register rows are entered. A
+credit-note return on an unpaid credit sale does not shrink the pending
+`sale_payments.amount`, so confirming the stale full amount can over-credit the receivable
+— needs a payment-adjustment or partial-settlement path.

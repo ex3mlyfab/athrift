@@ -17,7 +17,10 @@ use InvalidArgumentException;
  */
 class EquityService
 {
-    public function __construct(private readonly LedgerService $ledger) {}
+    public function __construct(
+        private readonly LedgerService $ledger,
+        private readonly MemberReceivableService $receivables,
+    ) {}
 
     public function purchaseShares(string $memberId, float $amount, string $reference, ?string $idempotencyKey = null): JournalEntry
     {
@@ -65,10 +68,16 @@ class EquityService
 
     public function chargeFine(string $memberId, float $amount, string $reference, bool $collected = false, ?string $idempotencyKey = null): JournalEntry
     {
-        return $this->post('fine.charged', $reference, 'Member fine', [
+        $entry = $this->post('fine.charged', $reference, 'Member fine', [
             JournalLine::debit($collected ? 'cash.bank' : 'receivable.members', $this->value($amount), $memberId, 'Member fine'),
             JournalLine::credit('revenue.fines', $this->value($amount), $memberId, 'Member fine'),
         ], $idempotencyKey);
+
+        if (! $collected) {
+            $this->receivables->chargeFine($memberId, $amount, $reference);
+        }
+
+        return $entry;
     }
 
     /**

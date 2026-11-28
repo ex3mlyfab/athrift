@@ -8,6 +8,8 @@ use App\Commerce\OrderService;
 use App\Commerce\ReturnService;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Models\MemberReceivable;
+use App\Models\MemberReceivableAllocation;
 use App\Models\Sale;
 use App\Models\SaleReturn;
 use DomainException;
@@ -83,6 +85,12 @@ class OrderController extends Controller
         $admin = $request->user('admin');
         $canManage = $admin !== null && Gate::forUser($admin)->allows('commerce.orders.manage');
 
+        $receivable = MemberReceivable::query()
+            ->where('type', MemberReceivable::TYPE_CREDIT_SALE)
+            ->where('source_id', $sale->id)
+            ->with('allocations')
+            ->first();
+
         return Inertia::render('admin/commerce/orders/show', [
             'order' => [
                 ...$this->summary($sale),
@@ -126,6 +134,21 @@ class OrderController extends Controller
                     'confirmed_at' => $payment->confirmed_at?->toIso8601String(),
                 ])->values(),
                 'returns' => $sale->returns->map(fn (SaleReturn $return): array => $this->presentReturn($return))->values(),
+                'receivable' => $receivable === null ? null : [
+                    'reference' => $receivable->reference,
+                    'amount' => (float) $receivable->amount,
+                    'settled_amount' => (float) $receivable->settled_amount,
+                    'outstanding' => $receivable->outstandingKobo() / 100,
+                    'status' => $receivable->status,
+                    'allocations' => $receivable->allocations
+                        ->sortBy('created_at')
+                        ->map(fn (MemberReceivableAllocation $allocation): array => [
+                            'id' => $allocation->id,
+                            'type' => $allocation->type,
+                            'amount' => (float) $allocation->amount,
+                            'created_at' => $allocation->created_at?->toIso8601String(),
+                        ])->values(),
+                ],
                 'returnable' => $this->returnsService->returnableQuantities($sale),
                 'timeline' => ActivityLog::forSubject(Sale::class, $sale->id)
                     ->orderBy('occurred_at')
