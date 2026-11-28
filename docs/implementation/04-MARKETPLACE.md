@@ -232,7 +232,11 @@ the outstanding balance — each part payment becomes its own confirmed `sale_pa
 the remainder stays pending, and the sale moves to `payment_status = partial` until the
 balance is collected; cancel (releases any reservation, no ledger impact if unpaid,
 reversal if paid) — a part-paid credit sale refunds only the cash collected, with the
-uncollected remainder cleared from `receivable.members` instead of paid out.
+uncollected remainder cleared from `receivable.members` instead of paid out. A refund
+after a completed return is allowed: it refunds the order total less the amounts already
+credited, restocks only the units still out, and applies the same cash/receivable split.
+While a return is still `requested`, refunds are refused so an approval cannot race a
+refund.
 
 **Acceptance.** Staff can move an order through its lifecycle; every transition is
 audit-logged with actor; list is paginated and permission-scoped; refunding or cancelling
@@ -241,6 +245,18 @@ receivable register and the control account at zero for that sale.
 
 **Test.** `AdminOrderTest` — permission matrix + transition + audit row + partial credit
 payments.
+
+**Member credit statement.** `GET /portal/credit` (`portal.credit.index`) lists the
+signed-in member's credit purchases with each confirmed part payment, any returns, the
+amount paid to date and the balance still owed. Outstanding comes from the sale's
+`member_receivables` row, so a credit-note return immediately lowers the statement
+balance. Cash and loan purchases are excluded; members never see another member's rows.
+Optional `from`/`to` dates (sale date, inclusive) narrow the statement to a period; the
+page echoes the applied range (`filters.from`/`filters.to`) and the totals cover only the
+matching sales. `GET /portal/credit/statement` (`portal.credit.statement`) renders the same
+filtered rows and totals as a downloadable PDF — `credit_statement_{member}.pdf` when
+unfiltered, `credit_statement_{member}_{from}_{to}.pdf` (an omitted side becomes `start`
+or `end`) for a period — for filing or printing.
 
 ---
 
@@ -288,6 +304,10 @@ sale item; fulfilment is idempotent.
    instead of over-crediting the register.
 5. Mark `completed`; order becomes `refunded` if fully returned. A full loan return
    completes the loan and deletes any remaining unpaid instalments.
+6. Refunding the rest of an order that has completed returns is allowed: the refund is the
+   order total less the amounts already credited, only the units still out are restocked,
+   and a part-paid credit sale keeps the cash/`receivable.members` split. While any return
+   is still `requested`, refunds are refused so approval cannot race a refund.
 
 **Acceptance.** Refund cannot exceed paid amount; stock returns correctly; ledger nets
 to zero for a full return; partial returns are supported; a loan return leaves the

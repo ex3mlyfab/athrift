@@ -144,6 +144,9 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::post('/membership-exits/{exitRequest}/payout', [MembershipExitController::class, 'confirm'])
                 ->name('membership-exits.pay')
                 ->middleware('can:members.exit.approve');
+            Route::post('/membership-exits/{exitRequest}/reverse-payout', [MembershipExitController::class, 'reversePayout'])
+                ->name('membership-exits.reverse-payout')
+                ->middleware('can:members.exit.approve');
             Route::post('/membership-exits/{exitRequest}/reject', [MembershipExitController::class, 'reject'])
                 ->name('membership-exits.reject')
                 ->middleware('can:members.exit.approve');
@@ -435,6 +438,10 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
 
                 Route::post('/{loan}/recoveries', [LoanController::class, 'recordRecovery'])
                     ->name('recoveries.store')
+                    ->middleware('can:loans.repayments.record');
+
+                Route::post('/{loan}/payoff', [LoanController::class, 'payOff'])
+                    ->name('payoff')
                     ->middleware('can:loans.repayments.record');
             });
 

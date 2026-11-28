@@ -2,11 +2,12 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     Bell,
     BookOpen,
+    Briefcase,
+    CreditCard,
     DoorOpen,
     FolderGit2,
     LayoutGrid,
     PiggyBank,
-    Briefcase,
     Receipt,
     Store,
 } from 'lucide-react';
@@ -51,6 +52,11 @@ const mainNavItems: NavItem[] = [
         title: 'My Orders',
         href: '/portal/orders',
         icon: Receipt,
+    },
+    {
+        title: 'My Credit',
+        href: '/portal/credit',
+        icon: CreditCard,
     },
     {
         title: 'End Membership',

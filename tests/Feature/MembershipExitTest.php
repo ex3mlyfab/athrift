@@ -1,6 +1,8 @@
 <?php
 
+use App\Accounting\LedgerService;
 use App\Models\Account;
+use App\Models\ActivityLog;
 use App\Models\CooperativeSetting;
 use App\Models\JournalEntry;
 use App\Models\Loan;
@@ -74,6 +76,14 @@ function exitTestAdmin(): User
 
     $role = Role::where('name', 'super_admin')->firstOrFail();
     $admin->roles()->attach($role);
+
+    return $admin;
+}
+
+function exitTestAdminWithRole(string $role): User
+{
+    $admin = User::factory()->admin()->create();
+    $admin->roles()->attach(Role::where('name', $role)->firstOrFail());
 
     return $admin;
 }
@@ -670,4 +680,157 @@ it('flags an exit payable mismatch when an approved payout is not on the ledger'
         ->and($rows[0]['module'])->toBe('exits')
         ->and($rows[0]['expected'])->toBe('0.00')
         ->and($rows[0]['actual'])->toBe('1000.00');
+});
+
+it('reverses a failed payout, restoring the payable and returning the exit to awaiting payout', function () {
+    $member = exitTestMember();
+    exitTestAccount($member, 1000);
+    $admin = exitTestAdmin();
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+    app(MembershipExitService::class)->approve($exitRequest, $admin);
+    app(MembershipExitService::class)->confirmPayout($exitRequest->fresh(), $admin, 'TRF-1');
+
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.membership-exits.reverse-payout', $exitRequest), [
+            'reason' => 'Bank rejected the transfer',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    $exitRequest->refresh();
+
+    $reversal = JournalEntry::where('idempotency_key', 'membership.exit.payout_reversal:'.$exitRequest->id)->sole();
+    $lines = $reversal->lines()->with('account')->get();
+    $debit = $lines->where('type', 'debit')->sole();
+    $credit = $lines->where('type', 'credit')->sole();
+
+    expect($exitRequest->status)->toBe('approved')
+        ->and($exitRequest->payout_attempts)->toBe(1)
+        ->and($exitRequest->payout_reference)->toBeNull()
+        ->and($exitRequest->paid_by_id)->toBeNull()
+        ->and($exitRequest->paid_at)->toBeNull()
+        ->and((float) $debit->amount)->toBe(1000.0)
+        ->and($debit->account->code)->toBe('1000')
+        ->and((float) $credit->amount)->toBe(1000.0)
+        ->and($credit->account->code)->toBe('2400')
+        ->and($credit->member_id)->toBe($member->id)
+        ->and((float) app(LedgerService::class)->balance('cash.bank'))->toBe(0.0)
+        ->and((float) app(LedgerService::class)->balance('payable.members'))->toBe(1000.0)
+        ->and(app(ReconciliationService::class)->check('exits'))->toBe([])
+        ->and($member->fresh()->status)->toBe('exited');
+
+    $log = ActivityLog::where('action', 'membership.exit.payout_reversed')->sole();
+
+    expect($log->new_values['reason'])->toBe('Bank rejected the transfer')
+        ->and($log->new_values['previous_payout_reference'])->toBe('TRF-1');
+});
+
+it('posts a fresh cash journal when a reversed payout is confirmed again', function () {
+    $member = exitTestMember();
+    exitTestAccount($member, 1000);
+    $admin = exitTestAdmin();
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+    app(MembershipExitService::class)->approve($exitRequest, $admin);
+    app(MembershipExitService::class)->confirmPayout($exitRequest->fresh(), $admin, 'TRF-1');
+    app(MembershipExitService::class)->reversePayout($exitRequest->fresh(), $admin, 'Returned by bank');
+    app(MembershipExitService::class)->confirmPayout($exitRequest->fresh(), $admin, 'TRF-2');
+
+    $exitRequest->refresh();
+
+    expect($exitRequest->status)->toBe('paid')
+        ->and($exitRequest->payout_attempts)->toBe(2)
+        ->and($exitRequest->payout_reference)->toBe('TRF-2')
+        ->and(JournalEntry::where('idempotency_key', 'membership.exit.payout:'.$exitRequest->id)->count())->toBe(1)
+        ->and(JournalEntry::where('idempotency_key', 'membership.exit.payout:'.$exitRequest->id.':2')->count())->toBe(1)
+        ->and(JournalEntry::where('idempotency_key', 'membership.exit.payout_reversal:'.$exitRequest->id)->count())->toBe(1)
+        ->and((float) app(LedgerService::class)->balance('cash.bank'))->toBe(-1000.0)
+        ->and((float) app(LedgerService::class)->balance('payable.members'))->toBe(0.0)
+        ->and(app(ReconciliationService::class)->check('exits'))->toBe([]);
+});
+
+it('reverses a share-only payout against the payable', function () {
+    $member = exitTestMember();
+    $admin = exitTestAdmin();
+    app(ShareService::class)->purchase($member, 3, $admin);
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+    app(MembershipExitService::class)->approve($exitRequest, $admin);
+    app(MembershipExitService::class)->confirmPayout($exitRequest->fresh(), $admin, 'TRF-9');
+    app(MembershipExitService::class)->reversePayout($exitRequest->fresh(), $admin, 'Recalled by bank');
+
+    $reversal = JournalEntry::where('idempotency_key', 'membership.exit.payout_reversal:'.$exitRequest->id)->sole();
+
+    expect((float) $reversal->lines()->where('type', 'debit')->sum('amount'))->toBe(300.0)
+        ->and($reversal->lines()->where('type', 'debit')->value('account_id'))
+        ->toBe(Account::where('code', '1000')->value('id'))
+        ->and((float) app(LedgerService::class)->balance('payable.members'))->toBe(300.0)
+        ->and(app(ReconciliationService::class)->check('exits'))->toBe([])
+        ->and(app(ReconciliationService::class)->check('shares'))->toBe([]);
+});
+
+it('refuses to reverse a payout that was never paid', function () {
+    $member = exitTestMember();
+    exitTestAccount($member, 1000);
+    $admin = exitTestAdmin();
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+    app(MembershipExitService::class)->approve($exitRequest, $admin);
+
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.membership-exits.reverse-payout', $exitRequest), [
+            'reason' => 'Should not post',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('error');
+
+    expect($exitRequest->fresh()->status)->toBe('approved')
+        ->and($exitRequest->fresh()->payout_attempts)->toBe(0)
+        ->and(JournalEntry::where('idempotency_key', 'like', 'membership.exit.payout_reversal:%')->exists())->toBeFalse();
+});
+
+it('treats a repeated reversal as a no-op', function () {
+    $member = exitTestMember();
+    exitTestAccount($member, 1000);
+    $admin = exitTestAdmin();
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+    app(MembershipExitService::class)->approve($exitRequest, $admin);
+    app(MembershipExitService::class)->confirmPayout($exitRequest->fresh(), $admin, 'TRF-1');
+
+    app(MembershipExitService::class)->reversePayout($exitRequest->fresh(), $admin, 'First reversal');
+    app(MembershipExitService::class)->reversePayout($exitRequest->fresh(), $admin, 'Retry after timeout');
+
+    expect(JournalEntry::where('idempotency_key', 'like', 'membership.exit.payout_reversal:%')->count())->toBe(1)
+        ->and($exitRequest->fresh()->status)->toBe('approved')
+        ->and($exitRequest->fresh()->payout_attempts)->toBe(1);
+});
+
+it('requires a reason and permission to reverse a payout', function () {
+    $member = exitTestMember();
+    exitTestAccount($member, 1000);
+    $admin = exitTestAdmin();
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+    app(MembershipExitService::class)->approve($exitRequest, $admin);
+    app(MembershipExitService::class)->confirmPayout($exitRequest->fresh(), $admin, 'TRF-1');
+
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.membership-exits.reverse-payout', $exitRequest))
+        ->assertSessionHasErrors('reason');
+
+    expect($exitRequest->fresh()->status)->toBe('paid')
+        ->and(JournalEntry::where('idempotency_key', 'like', 'membership.exit.payout_reversal:%')->exists())->toBeFalse();
+
+    $auditor = exitTestAdminWithRole('auditor');
+
+    $this->actingAs($auditor, 'admin')
+        ->post(route('admin.membership-exits.reverse-payout', $exitRequest), [
+            'reason' => 'Should be forbidden',
+        ])
+        ->assertForbidden();
+
+    expect($exitRequest->fresh()->status)->toBe('paid')
+        ->and(JournalEntry::where('idempotency_key', 'like', 'membership.exit.payout_reversal:%')->exists())->toBeFalse();
 });

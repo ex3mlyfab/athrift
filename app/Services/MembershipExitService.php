@@ -311,6 +311,9 @@ class MembershipExitService
     /**
      * Finance confirms the bank transfer has been made: post the cash movement
      * against the payout payable. Approval already recognised the obligation.
+     *
+     * Each confirmation is keyed by attempt so a payout reversed and retried
+     * posts a fresh journal instead of colliding with the original.
      */
     public function confirmPayout(MembershipExitRequest $exitRequest, User $admin, ?string $reference = null): MembershipExitRequest
     {
@@ -330,6 +333,7 @@ class MembershipExitService
             $netKobo = (int) round((float) $locked->net_payout * 100);
             $shareKobo = (int) round((float) $locked->share_refund * 100);
             $totalKobo = $netKobo + $shareKobo;
+            $attempt = (int) $locked->payout_attempts + 1;
 
             if ($totalKobo > 0) {
                 $this->ledger->post(new JournalPayload(
@@ -339,7 +343,7 @@ class MembershipExitService
                         JournalLine::debit('payable.members', $totalKobo, $locked->user_id, 'Membership exit payout'),
                         JournalLine::credit('cash.bank', $totalKobo, null, 'Membership exit payout'),
                     ],
-                    idempotencyKey: 'membership.exit.payout:'.$locked->id,
+                    idempotencyKey: $this->payoutKey($locked, $attempt),
                     source: $locked,
                     actorId: $admin->id,
                 ));
@@ -350,6 +354,7 @@ class MembershipExitService
                 'payout_reference' => $reference,
                 'paid_by_id' => $admin->id,
                 'paid_at' => now(),
+                'payout_attempts' => $attempt,
             ]);
 
             $this->log('membership.exit.paid', $locked, 'admin', $admin->id, [
@@ -357,6 +362,74 @@ class MembershipExitService
                 'share_refund' => $shareKobo / 100,
                 'total_payout' => $totalKobo / 100,
                 'payout_reference' => $reference,
+                'attempt' => $attempt,
+            ]);
+
+            return $locked->fresh(['user', 'journalEntry', 'payer']);
+        });
+    }
+
+    /**
+     * Finance reports the bank transfer failed: post the mirror of the payout
+     * journal (cash back in, payable restored) and return the exit to the
+     * payout queue so the transfer can be retried.
+     */
+    public function reversePayout(MembershipExitRequest $exitRequest, User $admin, string $reason): MembershipExitRequest
+    {
+        if (trim($reason) === '') {
+            throw new DomainException('A reversal reason is required.');
+        }
+
+        return DB::transaction(function () use ($exitRequest, $admin, $reason): MembershipExitRequest {
+            $locked = MembershipExitRequest::whereKey($exitRequest->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== 'paid') {
+                // A retry of a reversal that already posted is a no-op; an exit
+                // that was never paid has nothing to reverse.
+                if ((int) $locked->payout_attempts >= 1) {
+                    return $locked->fresh(['user', 'reviewer', 'payer']);
+                }
+
+                throw new DomainException('Only a paid payout can be reversed.');
+            }
+
+            $locked->loadMissing('user');
+
+            $netKobo = (int) round((float) $locked->net_payout * 100);
+            $shareKobo = (int) round((float) $locked->share_refund * 100);
+            $totalKobo = $netKobo + $shareKobo;
+            $attempt = max(1, (int) $locked->payout_attempts);
+            $previousReference = $locked->payout_reference;
+
+            if ($totalKobo > 0) {
+                $this->ledger->post(new JournalPayload(
+                    date: now(),
+                    memo: 'Reversal of membership exit payout for '.$locked->user->name,
+                    lines: [
+                        JournalLine::debit('cash.bank', $totalKobo, null, 'Reversed membership exit payout'),
+                        JournalLine::credit('payable.members', $totalKobo, $locked->user_id, 'Reversed membership exit payout'),
+                    ],
+                    idempotencyKey: $this->reversalKey($locked, $attempt),
+                    source: $locked,
+                    actorId: $admin->id,
+                ));
+            }
+
+            $locked->update([
+                'status' => 'approved',
+                'payout_attempts' => $attempt,
+                'payout_reference' => null,
+                'paid_by_id' => null,
+                'paid_at' => null,
+            ]);
+
+            $this->log('membership.exit.payout_reversed', $locked, 'admin', $admin->id, [
+                'reason' => $reason,
+                'net_payout' => $netKobo / 100,
+                'share_refund' => $shareKobo / 100,
+                'total_payout' => $totalKobo / 100,
+                'previous_payout_reference' => $previousReference,
+                'attempt' => $attempt,
             ]);
 
             return $locked->fresh(['user', 'journalEntry', 'payer']);
@@ -509,6 +582,24 @@ class MembershipExitService
             source: $exitRequest,
             actorId: $admin->id,
         ));
+    }
+
+    /**
+     * The first payout keeps the original key; a retry after a reversal is
+     * suffixed with its attempt so it posts its own journal.
+     */
+    private function payoutKey(MembershipExitRequest $exitRequest, int $attempt): string
+    {
+        return $attempt <= 1
+            ? 'membership.exit.payout:'.$exitRequest->id
+            : 'membership.exit.payout:'.$exitRequest->id.':'.$attempt;
+    }
+
+    private function reversalKey(MembershipExitRequest $exitRequest, int $attempt): string
+    {
+        return $attempt <= 1
+            ? 'membership.exit.payout_reversal:'.$exitRequest->id
+            : 'membership.exit.payout_reversal:'.$exitRequest->id.':'.$attempt;
     }
 
     /**

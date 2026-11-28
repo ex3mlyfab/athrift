@@ -50,6 +50,9 @@ class MemberReceivable extends Model
 
     public const TYPE_FINE = 'fine';
 
+    /** Carried-forward balance from before the register existed. */
+    public const TYPE_OPENING = 'opening';
+
     public const STATUS_OPEN = 'open';
 
     public const STATUS_SETTLED = 'settled';

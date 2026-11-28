@@ -21,6 +21,7 @@ class LoanRepaymentService
     public function __construct(
         private readonly LedgerService $ledger,
         private readonly SavingsService $savings,
+        private readonly LoanIssuanceService $issuance,
     ) {}
 
     /**
@@ -65,6 +66,85 @@ class LoanRepaymentService
     }
 
     /**
+     * Settle a loan ahead of its schedule in a single receipt.
+     *
+     * The full outstanding balance is collected at once — remaining scheduled
+     * interest included, because flat interest is contractual and recognises as
+     * it is paid. The unpaid instalments are replaced by one payoff row so the
+     * schedule stops showing amounts that can never fall due, which also closes
+     * rows left behind when earlier payments were made out of order. Repeating
+     * the call after a completed payoff is a no-op.
+     */
+    public function payOff(Loan $loan, User $processedBy, string $paymentMethod = 'bank_transfer'): void
+    {
+        if (! in_array($paymentMethod, self::PAYMENT_METHODS, true)) {
+            throw new DomainException('Choose a valid repayment method.');
+        }
+
+        DB::transaction(function () use ($loan, $processedBy, $paymentMethod): void {
+            $locked = Loan::query()->whereKey($loan->getKey())->lockForUpdate()->firstOrFail();
+            $locked->loadMissing('user');
+
+            if ($locked->repayments()->where('idempotency_key', $this->payoffKey($locked->id))->exists()) {
+                return;
+            }
+
+            if ($locked->status !== 'active') {
+                throw new DomainException('Only an active loan can be settled early.');
+            }
+
+            $balanceKobo = (int) round((float) $locked->balance * 100);
+
+            if ($balanceKobo <= 0) {
+                throw new DomainException('This loan has already been settled.');
+            }
+
+            $pending = $locked->repayments()
+                ->where('status', '!=', 'paid')
+                ->orderBy('due_date')
+                ->orderBy('id')
+                ->get();
+
+            if ($pending->isEmpty()) {
+                throw new DomainException('This loan has no outstanding instalments to settle.');
+            }
+
+            $scheduledInterestKobo = $pending->sum(
+                fn (LoanRepayment $repayment): int => Money::ofNaira((string) $repayment->interest_portion)->amountInKobo,
+            );
+            $interestKobo = min($scheduledInterestKobo, $balanceKobo);
+            $principalKobo = $balanceKobo - $interestKobo;
+
+            if ($paymentMethod === 'savings') {
+                $this->withdrawFromSavings(
+                    $locked->user,
+                    $balanceKobo / 100,
+                    'loan.payoff.withdrawal:'.$locked->id,
+                    (string) $processedBy->id,
+                );
+            }
+
+            $payoff = $locked->repayments()->create([
+                'amount' => Money::ofKobo($balanceKobo)->toDecimal(),
+                'principal_portion' => Money::ofKobo($principalKobo)->toDecimal(),
+                'interest_portion' => Money::ofKobo($interestKobo)->toDecimal(),
+                'due_date' => now()->toDateString(),
+                'status' => 'paid',
+                'paid_at' => now(),
+                'payment_method' => $paymentMethod,
+                'idempotency_key' => $this->payoffKey($locked->id),
+            ]);
+
+            $locked->repayments()
+                ->where('status', '!=', 'paid')
+                ->whereKeyNot($payoff->getKey())
+                ->delete();
+
+            $this->settle($payoff, $paymentMethod, $processedBy->id);
+        });
+    }
+
+    /**
      * Apply an already-paid repayment to the loan balance and post the ledger.
      *
      * Shared by admin confirmations and the TSCC upload job so every channel
@@ -93,6 +173,11 @@ class LoanRepaymentService
             if ($newBalance <= 0) {
                 $loan->update(['status' => 'completed']);
             }
+
+            // A payment made out of order, or one that settled an amount no
+            // instalment matched, moves the balance without moving the rows;
+            // re-spread so the unpaid instalments keep summing to the balance.
+            $this->issuance->rebuildRemainingSchedule($loan);
 
             $principal = (float) $repayment->principal_portion;
             $interest = (float) $repayment->interest_portion;
@@ -132,6 +217,11 @@ class LoanRepaymentService
                 actorId: $actorId,
             ));
         });
+    }
+
+    private function payoffKey(string $loanId): string
+    {
+        return 'loan.payoff:'.$loanId;
     }
 
     /**

@@ -1953,3 +1953,256 @@ Verification:
 Follow-ups: a part-paid credit sale still has no member-facing statement of part payments;
 refund/cancel remains blocked once any return is `completed`, so mixed return-then-refund
 flows still go through the return flow only.
+
+## 2026-11-28T19:35Z — AR-05 (member credit statement) — completed
+
+Owner: AI assistant
+Summary: Closes the AR-04 follow-up. Members now have a credit statement at
+`GET /portal/credit` listing every credit purchase with each confirmed part payment, the
+returns raised against it, the amount paid to date and the balance still owed. The
+outstanding figure is read from the sale's `member_receivables` row, so a credit-note
+return immediately lowers the statement balance instead of showing the original total.
+Pending payment rows are listed last as the outstanding balance; a pending-only order
+shows no payments received yet. Cash and loan purchases are excluded, and the query is
+scoped to the authenticated member. The portal sidebar gains a My Credit link.
+Files: `app/Http/Controllers/Portal/CreditController.php`, `routes/portal.php`,
+`resources/js/pages/portal/credit.tsx`, `resources/js/components/app-sidebar.tsx`,
+`tests/Feature/PortalCreditStatementTest.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,04-MARKETPLACE}.md`.
+Verification:
+- `artisan test --compact tests/Feature/PortalCreditStatementTest.php` → 5 passed (81 assertions)
+- `artisan test --compact` (full suite) → 587 passed (3799 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → clean
+- `npm run types:check` → no errors; `npm run build` → succeeded
+- Browser walkthrough was not exercised (Herd not running); the page is type-checked,
+  built, and covered by HTTP/Inertia assertions for scoping, part payments and returns.
+Follow-ups: the statement is per credit sale and has no PDF/print export; refund/cancel
+of a credit sale after a completed return still has to go through the return flow.
+
+## 2026-11-28T20:05Z — AR-06 (credit statement PDF) — completed
+
+Owner: AI assistant
+Summary: Closes the AR-05 follow-up. Members can now download their credit statement as a
+PDF from `GET /portal/credit/statement` (`portal.credit.statement`); the page gains a
+"Download PDF" control next to the title. `CreditController` now builds the rows and
+totals once in a private `statementData()` helper shared by the Inertia page and the PDF,
+so the two views can never drift. The PDF view mirrors the loan/savings statement style:
+member meta, purchased/paid/outstanding totals, then per-order payment and return tables
+with paid versus outstanding status labels. Filename is `credit_statement_{member}.pdf`.
+Files: `app/Http/Controllers/Portal/CreditController.php`, `routes/portal.php`,
+`resources/views/pdf/credit-statement.blade.php`, `resources/js/pages/portal/credit.tsx`,
+`tests/Feature/PortalCreditStatementTest.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,04-MARKETPLACE}.md`.
+Verification:
+- `artisan test --compact tests/Feature/{PortalCreditStatementTest,StatementGenerationTest}.php`
+  → 9 passed (92 assertions)
+- `artisan test --compact` (full suite) → 589 passed (3806 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → clean
+- `npm run types:check` → no errors; `npm run build` → succeeded
+- The PDF download is asserted via content-type and filename headers; no browser
+  walkthrough was run (Herd not running).
+Follow-ups: ~~the PDF reflects the page's current data only (no date-range selection)~~
+(closed by the 2026-11-28 date-range entry below); refund/cancel of a credit sale after a
+completed return still has to go through the return flow.
+
+## 2026-11-28T20:45Z — AR-07 (refund after completed returns) — completed
+
+Owner: AI assistant
+Summary: Closes the AR-04/AR-06 follow-up that blocked refunds once any return had been
+completed. `OrderService::refund()` now refunds the order total less the amounts already
+credited through completed returns instead of refusing outright, and `restockItems()` skips
+units a completed return already put back, so stock and COGS are not double-counted.
+`refundPartiallyPaidCreditSale()` takes the refundable remainder and splits it against the
+sale's live receivable balance: the cash actually collected is credited to `cash.bank` and
+only the outstanding receivable is cleared, which keeps the split correct when a part-paid
+credit sale was partially returned (total 2,000 / paid 500 / returned 1,000 → refund 500
+cash + clear 500 receivable). A new `receivableOutstandingKobo()` falls back to
+total − returns − collections for legacy sales without a register row. Refunds are refused
+while a return is still `requested`, so an approval cannot race a refund. Cancel remains
+unchanged in effect: returns require a `fulfilled` order, which can only transition to
+`refunded`.
+Files: `app/Commerce/OrderService.php`, `tests/Feature/{ReturnsTest,MemberReceivableTest}.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,04-MARKETPLACE}.md`.
+Verification:
+- `artisan test --compact tests/Feature/{ReturnsTest,MemberReceivableTest}.php`
+  → 29 passed (213 assertions)
+- commerce-adjacent run (AdminOrder, SalesPosting, PosFlow, MarketplaceReports,
+  PortalCreditStatement, StatementGeneration) → 37 passed (454 assertions)
+- `artisan test --compact` (full suite) → 591 passed (3828 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → passed
+- No frontend changes, so types:check/build were not rerun.
+Follow-ups: a return whose value exceeds the sale's outstanding receivable still spills the
+excess onto the member's other open charges; refunding in that state throws rather than
+silently over-refund. Cancel-after-return stays unreachable because returns require a
+fulfilled order.
+
+## 2026-11-28T21:20Z — AR-08 (receivables opening backfill) — completed
+
+Owner: AI assistant
+Summary: Closes the AR-01 follow-up that pre-register `receivable.members` balances were
+never carried into the register, leaving the receivables reconciliation reporting
+historical members until rows were entered by hand. New idempotent command
+`athrift:backfill-receivables` compares each member's posted control balance with the
+register's open outstanding and creates one `opening` receivable (`idempotency_key =
+receivable.opening:{member}`) for the gap, so a migrated database reconciles on the first
+run and a second run changes nothing. A member whose register exceeds the control balance
+is warned about and the command exits non-zero so a deploy/alert pipeline notices.
+`MemberReceivableService::chargeOpeningBalance()` owns the write so every register row is
+still created through the keyed service.
+Files: `app/Console/Commands/BackfillReceivables.php`, `app/Models/MemberReceivable.php`,
+`app/Services/MemberReceivableService.php`,
+`tests/Feature/BackfillReceivablesCommandTest.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,06-QA-RELEASE}.md`.
+Verification:
+- `artisan test --compact tests/Feature/BackfillReceivablesCommandTest.php`
+  → 5 passed (24 assertions)
+- `artisan test --compact` (full suite) → 596 passed (3852 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → passed
+- No frontend changes, so types:check/build were not rerun.
+Follow-ups: an existing `opening` row is never topped up, so legacy charges that appear
+after a first backfill run need a manual adjustment; the release runbook now calls the
+command before `athrift:reconcile` on upgrades from pre-register databases.
+
+## 2026-11-28T22:10Z — Loan early payoff and schedule re-spread — completed
+
+Owner: AI assistant
+Summary: Closes the loan-return follow-up that a mid-schedule payoff was impossible and that
+instalments paid out of order were never re-spread. `LoanRepaymentService::payOff()` now
+settles an active loan in one receipt: it locks the loan, treats an existing
+`loan.payoff:{loanId}` row as an idempotent no-op, collects the full `loan.balance`
+(remaining scheduled interest included, because flat interest is contractual), splits it
+into pending interest (capped at the balance) and principal, withdraws savings first when
+that channel is chosen (`loan.payoff.withdrawal:{loanId}:{account}`), writes one paid
+`Early payoff` row, deletes every superseded unpaid row, and posts the standard
+`loan.repayment` journal through `settle()` before completing the loan. `settle()` now calls
+`rebuildRemainingSchedule()` after each receipt, so rows paid out of order or unmatched
+partial TSCC receipts leave the unpaid instalments summing exactly to the reduced balance
+(the flat schedule re-spreads to the same amounts). Members keep the intent-only model:
+`POST /portal/loans/{loan}/payoff` records a `loan.payoff.intent` activity with the balance
+and pending count, and only an admin holding `loans.repayments.record` confirms via
+`POST /admin/loans/{loan}/payoff`. The portal loan page shows an early-payoff panel with the
+outstanding balance while the loan is active, and its statement link was demoted to a
+secondary button so the payoff is the single primary action.
+Files: `app/Services/LoanRepaymentService.php`,
+`app/Http/Controllers/{Portal,Admin}/LoanController.php`, `routes/{portal,admin}.php`,
+`resources/js/pages/portal/loans/show.tsx`, `tests/Feature/LoanEarlyPayoffTest.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,09-LOAN-DISBURSEMENTS}.md`.
+Verification:
+- `artisan test --compact tests/Feature/LoanEarlyPayoffTest.php` → 10 passed (65 assertions)
+- loan/receivable feature run (posting, management, repayment security, returns, backfills,
+  disbursements, portal checkout, POS loan sale, credit statement, receivables) →
+  88 passed (629 assertions)
+- `artisan test --compact` (full suite) → 606 passed (3917 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → applied
+- `npm run types:check` → no errors; `npm run build` → succeeded
+Follow-ups: a payoff collects the remaining scheduled interest with no early-settlement
+rebate; defaulted loans stay on the recovery/write-off path; an admin payoff still has no
+dedicated screen (route only, like individual repayment recording).
+
+## 2026-11-28T19:43Z — Failed payout reversal — completed
+
+Owner: AI assistant
+Summary: Closes the EXIT-03 follow-up that a failed or recalled bank transfer had no
+reversal path, leaving finance to post a manual correcting entry. `MembershipExitService`
+gains `reversePayout()`: it requires `status = paid`, posts the mirror journal
+`membership.exit.payout_reversal` (`Dr cash.bank / Cr payable.members`) for
+`net_payout + share_refund`, then returns the request to `approved`, clearing
+`paid_by_id`, `paid_at` and `payout_reference` and logging
+`membership.exit.payout_reversed` with the reason and the previous reference. The member
+stays exited and share refunds are not unwound — only the cash movement is corrected so the
+payable reappears in the queue and the `exits` reconciliation stays balanced. Payout
+journals are now attempt-keyed: `payout_attempts` is added to
+`membership_exit_requests` (seeded to 1 for exits already paid), the first confirmation
+keeps `membership.exit.payout:{id}`, and a retry after a reversal posts
+`membership.exit.payout:{id}:{attempt}` instead of being swallowed by the ledger's
+idempotency check. Reversals are keyed the same way and are idempotent: repeating one while
+the request is `approved` with `payout_attempts >= 1` is a no-op. Finance reaches it through
+`POST /admin/membership-exits/{exitRequest}/reverse-payout`
+(`admin.membership-exits.reverse-payout`, permission `members.exit.approve`, reason
+required); paid rows on the admin queue show a red "Reverse payout" action with a
+confirmation dialog, and reversed rows show an amber "retry the transfer" note.
+Also fixed a MySQL-only failure in the earlier receivables migration: the generated
+`member_receivable_allocations_member_receivable_id_created_at_index` name exceeds MySQL's
+64-character identifier limit, so `artisan migrate` aborted (SQLite tests never caught it).
+The index now uses the explicit name `mra_receivable_created_index`.
+Files: `app/Services/MembershipExitService.php`,
+`app/Http/Controllers/Admin/MembershipExitController.php`,
+`app/Models/MembershipExitRequest.php`, `routes/admin.php`,
+`resources/js/pages/admin/membership-exits/index.tsx`,
+`database/migrations/2026_11_28_193831_add_payout_attempts_to_membership_exit_requests_table.php`,
+`database/migrations/2026_11_28_170457_create_member_receivables_tables.php`,
+`tests/Feature/MembershipExitTest.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,10-EQUITY}.md`.
+Verification:
+- `artisan test --compact tests/Feature/MembershipExitTest.php` → 33 passed (269 assertions)
+- `artisan test --compact` (full suite) → 612 passed (3964 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → applied
+- `npm run types:check` → no errors; `npm run build` → succeeded
+- `artisan migrate` on the MySQL dev database → all pending migrations applied; the
+  `payout_attempts` column and the renamed allocation index were confirmed present
+Follow-ups: a reversal leaves the member `exited` and does not reopen savings accounts (the
+exit itself was not undone); reversing a zero-value payout posts no journal but still
+returns the request to `approved`; the admin payoff screen and the payoff rebate policy
+remain open.
+
+## 2026-11-28T19:54Z — Receivable opening top-up on backfill re-run — completed
+
+Owner: AI assistant
+Summary: Closes the AR-01 follow-up that `athrift:backfill-receivables` was create-only:
+once a member had an `opening` row, a legacy charge posted after the first run left the
+control balance above the register and the command silently "created" a row that
+`firstOrCreate` returned unchanged, so `athrift:reconcile` kept failing with no actionable
+signal. `MemberReceivableService::topUpOpeningBalance()` now locks the member's
+`receivable.opening:{member}` row and adds the gap to its `amount`, creating the row when it
+does not exist. Adding a gap reopens a row that an earlier settlement had closed
+(`status = open`, `settled_at = null`) while leaving `settled_amount` untouched, so
+outstanding becomes exactly the new control balance. The command calls it with the computed
+gap and reports created vs topped-up counts separately
+(`Created X opening receivable(s) and topped up Y existing one(s).`), still warning and
+exiting non-zero when the register exceeds the control balance.
+Files: `app/Services/MemberReceivableService.php`,
+`app/Console/Commands/BackfillReceivables.php`,
+`tests/Feature/BackfillReceivablesCommandTest.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,06-QA-RELEASE}.md`.
+Verification:
+- `artisan test --compact tests/Feature/BackfillReceivablesCommandTest.php` → 7 passed
+  (38 assertions)
+- receivable feature run (backfill, register, returns, portal credit statement) →
+  43 passed (339 assertions)
+- `artisan test --compact` (full suite) → 614 passed (3978 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → passed
+- No frontend changes, so types:check/build were not rerun.
+Follow-ups: a register that exceeds the control balance (a legacy credit with no register
+counterpart) still needs a manual adjustment; the added gap is not allocated against any
+other charge, so it remains on the opening row for the oldest-first settlement order.
+
+## 2026-11-28T20:05Z — Credit-statement date-range selection — completed
+
+Owner: AI assistant
+Summary: Closes the AR-06 follow-up that the credit statement (page and PDF) always
+reflected all data. `CreditController` now validates an optional `from`/`to` pair
+(`Y-m-d`, with `to` required to be `after_or_equal:from` when `from` is present) and passes
+it through the shared `statementData()` helper, so the filtered rows and totals are built
+once for both views. The page receives the applied range as `filters.from`/`filters.to`,
+renders From/To date inputs with Apply and (when filtered) Clear, echoes the period under
+the title, keeps the PDF link carrying the applied query, and shows a range-specific empty
+state instead of the "no purchases yet" copy. The PDF template shows a "Statement Period"
+line and the download name becomes `credit_statement_{member}_{from}_{to}.pdf` (an omitted
+side becomes `start`/`end`), leaving the unfiltered `credit_statement_{member}.pdf` name
+unchanged.
+Files: `app/Http/Controllers/Portal/CreditController.php`,
+`resources/js/pages/portal/credit.tsx`,
+`resources/views/pdf/credit-statement.blade.php`,
+`tests/Feature/PortalCreditStatementTest.php`,
+`docs/implementation/{04-MARKETPLACE,03-ACCOUNTING-CORE}.md`.
+Verification:
+- `artisan test --compact tests/Feature/PortalCreditStatementTest.php` → 12 passed
+  (145 assertions)
+- `artisan test --compact` (full suite) → 619 passed (4035 assertions)
+- `vendor/bin/phpstan analyse app/Http/Controllers/Portal/CreditController.php` → no errors
+- `pint --dirty` → passed; `npm run types:check` → no errors; `npm run build` → succeeded
+- The PDF filename for a filtered range is asserted via its content-disposition header; no
+  browser walkthrough was run (Herd not started).
+Follow-ups: the range filters on the sale date only (not payment date), so a period
+statement still shows every part payment of a sale placed in that window; refund/cancel of
+a credit sale after a completed return still has to go through the return flow.

@@ -1,5 +1,6 @@
 <?php
 
+use App\Accounting\LedgerService;
 use App\Commerce\OrderService;
 use App\Enums\BatchStatus;
 use App\Models\Account;
@@ -461,7 +462,40 @@ it('refuses a cash refund method for a loan-funded order', function () {
     expect(SaleReturn::count())->toBe(0);
 });
 
-it('blocks a full refund once a return has been completed', function () {
+it('refunds the remaining units and value after a partial return', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 2, $member);
+    $admin = mkt07Admin();
+    $batch = ProductBatch::sole();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'One faulty item',
+        'refund_method' => 'cash',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+    $this->post(route('admin.commerce.returns.approve', $return))->assertSessionHasNoErrors();
+
+    expect($batch->fresh()->quantity_current)->toBe(4)
+        ->and(app(LedgerService::class)->balance('revenue.sales'))->toBe('2000.00');
+
+    $this->post(route('admin.commerce.orders.refund', $order), [
+        'reason' => 'Refund the rest',
+    ])->assertSessionHasNoErrors();
+
+    $order->refresh();
+
+    expect($order->status)->toBe('refunded')
+        ->and($order->payment_status)->toBe('refunded')
+        ->and($order->returns()->count())->toBe(1)
+        ->and($batch->fresh()->quantity_current)->toBe(5)
+        ->and(app(LedgerService::class)->balance('revenue.sales'))->toBe('0.00')
+        ->and(app(LedgerService::class)->balance('cash.bank'))->toBe('0.00');
+});
+
+it('refuses to refund while a return is still pending', function () {
     $member = User::factory()->create();
     $product = mkt07Product();
     $order = mkt07FulfilledOrder($product, 2, $member);
@@ -473,13 +507,10 @@ it('blocks a full refund once a return has been completed', function () {
         'items' => mkt07Lines($order, 1),
     ])->assertSessionHasNoErrors();
 
-    $return = SaleReturn::sole();
-    $this->post(route('admin.commerce.returns.approve', $return))->assertSessionHasNoErrors();
-
     $this->post(route('admin.commerce.orders.refund', $order), [
         'reason' => 'Refund the rest',
     ])->assertSessionHasErrors('order');
 
     expect($order->fresh()->status)->toBe('fulfilled')
-        ->and($order->fresh()->payment_status)->toBe('paid');
+        ->and(SaleReturn::sole()->status)->toBe('requested');
 });

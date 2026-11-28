@@ -237,4 +237,48 @@ class LoanController extends Controller
             'Payment request recorded. Pay by bank transfer or salary deduction; an admin will confirm and record it once received.',
         );
     }
+
+    /**
+     * Record a member's request to settle the whole outstanding balance early.
+     *
+     * Like an instalment request this is only an intent; an admin confirms the
+     * funds and settles the loan (admin.loans.payoff).
+     */
+    public function requestPayoff(Request $request, Loan $loan): RedirectResponse
+    {
+        abort_unless($loan->user_id === $request->user()->id, 404);
+
+        if ($loan->status !== 'active') {
+            return back()->withErrors(['error' => 'Only an active loan can be paid off early.']);
+        }
+
+        $balance = (float) $loan->balance;
+
+        if ($balance <= 0) {
+            return back()->withErrors(['error' => 'This loan has already been settled.']);
+        }
+
+        ActivityLog::create([
+            'actor_id' => $request->user()->id,
+            'actor_type' => 'member',
+            'action' => 'loan.payoff.intent',
+            'subject_type' => Loan::class,
+            'subject_id' => $loan->id,
+            'new_values' => [
+                'loan_id' => $loan->id,
+                'amount' => $balance,
+                'pending_instalments' => $loan->repayments()->where('status', '!=', 'paid')->count(),
+            ],
+            'metadata' => [
+                'ip' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ],
+            'occurred_at' => now(),
+        ]);
+
+        return back()->with(
+            'success',
+            'Early payoff request recorded for NGN '.number_format($balance, 2).'. Pay by bank transfer or salary deduction; an admin will confirm and settle the loan once received.',
+        );
+    }
 }

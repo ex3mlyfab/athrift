@@ -235,7 +235,10 @@ vulnerable dependency fails CI.
 1. Run `composer ci:check` locally (after OPS-06 additions).
 2. `php artisan migrate --force` on deploy (review destructive migrations manually).
 3. `php artisan config:cache route:cache view:cache` in the deploy script.
-4. Restart queue workers; run `athrift:reconcile` once after deploy.
+4. Restart queue workers; run `athrift:reconcile` once after deploy. On an upgrade from a
+   pre-register database, run `athrift:backfill-receivables` first so legacy
+   `receivable.members` balances get opening register rows; it is safe to re-run, and a
+   re-run tops up an opening row when a legacy charge appears after the first pass.
 5. Bump the service worker `VERSION` if static assets changed.
 6. Smoke test: login (member + admin), savings deposit, POS cash sale, report page,
    offline page.

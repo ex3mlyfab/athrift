@@ -61,6 +61,22 @@ export default function PortalLoansShow({ loan }: Props) {
         }
     };
 
+    const handlePayoff = () => {
+        if (
+            confirm(
+                'Request to settle the full outstanding balance now? An admin will confirm the funds were received before the loan is closed.',
+            )
+        ) {
+            router.post(`/portal/loans/${loan.id}/payoff`);
+        }
+    };
+
+    const outstanding = Number(loan.balance);
+    const pendingInstalments = loan.repayments.filter(
+        (repayment) => repayment.status !== 'paid',
+    ).length;
+    const canPayOff = loan.status === 'active' && outstanding > 0;
+
     const columns: ColumnDef<Repayment>[] = [
         {
             accessorKey: 'due_date',
@@ -143,7 +159,7 @@ export default function PortalLoansShow({ loan }: Props) {
                     <a
                         href={`/portal/loans/${loan.id}/statement`}
                         target="_blank"
-                        className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium whitespace-nowrap text-primary-foreground ring-offset-background transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+                        className="inline-flex h-10 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium whitespace-nowrap text-slate-700 ring-offset-background transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
                     >
                         Download Statement
                     </a>
@@ -199,6 +215,38 @@ export default function PortalLoansShow({ loan }: Props) {
                         </CardContent>
                     </Card>
                 </div>
+
+                {canPayOff && (
+                    <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-5 sm:p-6 dark:border-indigo-800 dark:bg-indigo-950/60">
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <h3 className="text-base font-semibold text-indigo-900 dark:text-indigo-100">
+                                    Settle this loan early
+                                </h3>
+                                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-indigo-800 dark:text-indigo-200">
+                                    Pay the full outstanding balance of{' '}
+                                    <span className="font-semibold">
+                                        {formatCurrency(loan.balance)}
+                                    </span>{' '}
+                                    in one payment and close the{' '}
+                                    {pendingInstalments} remaining installment
+                                    {pendingInstalments === 1 ? '' : 's'}. The
+                                    amount includes the remaining scheduled
+                                    interest, so it is not discounted. An admin
+                                    confirms the funds before the loan is
+                                    closed.
+                                </p>
+                            </div>
+                            <Button
+                                size="lg"
+                                onClick={handlePayoff}
+                                className="shrink-0"
+                            >
+                                Request early payoff
+                            </Button>
+                        </div>
+                    </div>
+                )}
 
                 {loan.interest_upfront && (
                     <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">

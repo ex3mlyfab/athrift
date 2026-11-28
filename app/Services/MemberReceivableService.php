@@ -11,6 +11,7 @@ use App\Models\Sale;
 use App\Models\SalePayment;
 use Athrift\Shared\Domain\Money;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -81,6 +82,50 @@ final class MemberReceivableService
             amountKobo: $this->kobo((string) $amount),
             idempotencyKey: 'receivable.fine:'.$fineReference,
         );
+    }
+
+    /**
+     * Register a balance that predates the subledger so the register and the
+     * `receivable.members` control account agree from the first reconcile.
+     */
+    public function chargeOpeningBalance(string $memberId, int $amountKobo): MemberReceivable
+    {
+        return $this->charge(
+            memberId: $memberId,
+            type: MemberReceivable::TYPE_OPENING,
+            sourceId: null,
+            description: 'Opening balance carried forward from the receivable control account',
+            amountKobo: $amountKobo,
+            idempotencyKey: 'receivable.opening:'.$memberId,
+            issuedAt: now(),
+        );
+    }
+
+    /**
+     * Close a late-appearing gap between the control account and the register:
+     * create the member's opening row, or add the difference to the existing
+     * one and reopen it when earlier settlement had already closed it.
+     */
+    public function topUpOpeningBalance(string $memberId, int $amountKobo): MemberReceivable
+    {
+        return DB::transaction(function () use ($memberId, $amountKobo): MemberReceivable {
+            $opening = MemberReceivable::query()
+                ->where('idempotency_key', 'receivable.opening:'.$memberId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($opening === null) {
+                return $this->chargeOpeningBalance($memberId, $amountKobo);
+            }
+
+            $opening->update([
+                'amount' => Money::ofKobo($opening->amountKobo() + $amountKobo)->toDecimal(),
+                'status' => MemberReceivable::STATUS_OPEN,
+                'settled_at' => null,
+            ]);
+
+            return $opening;
+        });
     }
 
     /**

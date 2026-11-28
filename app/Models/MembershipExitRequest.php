@@ -34,6 +34,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $payout_reference
  * @property string|null $paid_by_id
  * @property Carbon|null $paid_at
+ * @property int $payout_attempts
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User $user
@@ -60,6 +61,7 @@ class MembershipExitRequest extends Model
             'checked_at' => 'datetime',
             'reviewed_at' => 'datetime',
             'paid_at' => 'datetime',
+            'payout_attempts' => 'integer',
         ];
     }
 

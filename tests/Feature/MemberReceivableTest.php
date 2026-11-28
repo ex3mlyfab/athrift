@@ -329,6 +329,42 @@ it('refunds only the cash collected when a part-paid credit sale is refunded', f
         ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
 });
 
+it('refunds the remainder of a part-paid credit sale after a partial return', function () {
+    $admin = mrAdmin();
+    $member = User::factory()->create();
+    $sale = mrFulfilledCreditSale($member, $admin);
+
+    app(OrderService::class)->confirmPayment($sale->fresh(), $admin, 'PART-RETURN', 500, 'part-return-1');
+
+    $return = app(ReturnService::class)->request(
+        $sale,
+        [['sale_item_id' => $sale->items()->first()->id, 'quantity' => 1]],
+        'One item damaged',
+        $admin,
+        'credit_note',
+    );
+
+    app(ReturnService::class)->approve($return, $admin);
+
+    expect(MemberReceivable::sole()->outstandingKobo())->toBe(50000)
+        ->and(app(LedgerService::class)->balance('cash.bank'))->toBe('500.00');
+
+    app(OrderService::class)->refund($sale->fresh(), $admin, 'Refund the rest.');
+
+    $receivable = MemberReceivable::sole();
+
+    expect($sale->fresh()->status)->toBe('refunded')
+        ->and($sale->fresh()->payment_status)->toBe('refunded')
+        ->and($sale->fresh()->payments()->pluck('status')->unique()->all())->toBe(['refunded'])
+        ->and($receivable->outstandingKobo())->toBe(0)
+        ->and((string) $receivable->settled_amount)->toBe('2000.00')
+        ->and(MemberReceivableAllocation::where('type', MemberReceivableAllocation::TYPE_RETURN)->sum('amount'))->toEqual(1500.0)
+        ->and(app(LedgerService::class)->balance('cash.bank'))->toBe('0.00')
+        ->and(app(LedgerService::class)->balance('revenue.sales'))->toBe('0.00')
+        ->and(app(LedgerService::class)->memberBalance((string) $member->id, 'receivable.members'))->toBe('0.00')
+        ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
+});
+
 it('registers an uncollected loan penalty as a receivable', function () {
     $member = User::factory()->create();
     $loan = Loan::factory()->create(['user_id' => $member->id, 'status' => 'active']);

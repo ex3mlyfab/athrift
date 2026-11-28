@@ -8,10 +8,13 @@ use App\Commerce\Exceptions\InvalidOrderTransitionException;
 use App\Models\ActivityLog;
 use App\Models\Loan;
 use App\Models\LoanProduct;
+use App\Models\MemberReceivable;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SalePayment;
+use App\Models\SaleReturn;
+use App\Models\SaleReturnItem;
 use App\Models\User;
 use App\Models\UserSavingsAccount;
 use App\Notifications\OrderReadyNotification;
@@ -488,7 +491,8 @@ class OrderService
 
     /**
      * Cancel an unpaid or paid order: pending orders simply close, settled
-     * orders restock and refund before closing.
+     * orders restock the units still out, refund what has not already been
+     * refunded through completed returns, then close.
      */
     public function cancel(Sale $sale, User $admin, string $reason): Sale
     {
@@ -500,10 +504,6 @@ class OrderService
             $locked = Sale::with('items.product')->whereKey($sale->getKey())->lockForUpdate()->firstOrFail();
             $settled = $locked->statusEnum()?->isSettled() ?? false;
 
-            if ($locked->returns()->where('status', 'completed')->exists()) {
-                throw new DomainException('This order has completed returns; finish the return flow instead of cancelling.');
-            }
-
             if ($settled && $locked->sale_type === 'LOAN') {
                 throw new DomainException('Cancel the linked loan before cancelling this order.');
             }
@@ -514,18 +514,24 @@ class OrderService
                 $linkedLoan->update(['status' => 'rejected']);
             }
 
+            $refundAmount = $settled ? $this->remainingRefundAmount($locked) : 0.0;
+
+            if ($settled && $refundAmount <= 0) {
+                throw new DomainException('This order has nothing left to refund.');
+            }
+
             $this->transition($locked, OrderStatus::Cancelled, $admin);
 
             if ($settled) {
                 $cogs = $this->restockItems($locked, 'Order '.$locked->order_no.' cancelled: '.$reason);
 
-                if (! $this->refundPartiallyPaidCreditSale($locked, $cogs, 'cancel', $admin)) {
+                if (! $this->refundPartiallyPaidCreditSale($locked, $refundAmount, $cogs, 'cancel', $admin)) {
                     [$purpose, $delivery] = $this->refundPlan($locked);
 
-                    $this->refundToSource($locked, (float) $locked->total_amount, 'sale.refund:'.$locked->id.':cancel', $admin);
+                    $this->refundToSource($locked, $refundAmount, 'sale.refund:'.$locked->id.':cancel', $admin);
                     $this->accounting->recordSaleReturn(
                         $locked,
-                        (float) $locked->total_amount,
+                        $refundAmount,
                         $cogs,
                         $purpose,
                         'cancel:'.$locked->id,
@@ -547,7 +553,9 @@ class OrderService
     }
 
     /**
-     * Full refund of a settled order (MKT-07 extends this with partial returns).
+     * Full refund of a settled order, honouring returns already completed:
+     * only the units still out are restocked and only the unrefunded remainder
+     * moves on the ledger.
      */
     public function refund(Sale $sale, User $admin, string $reason): Sale
     {
@@ -566,19 +574,25 @@ class OrderService
                 throw new DomainException('Settle or reverse the linked loan before refunding this order.');
             }
 
-            if ($locked->returns()->where('status', 'completed')->exists()) {
-                throw new DomainException('This order has completed returns; finish the return flow instead of refunding it.');
+            if ($locked->returns()->where('status', 'requested')->exists()) {
+                throw new DomainException('Approve or reject the pending return before refunding this order.');
+            }
+
+            $refundAmount = $this->remainingRefundAmount($locked);
+
+            if ($refundAmount <= 0) {
+                throw new DomainException('This order has nothing left to refund.');
             }
 
             $cogs = $this->restockItems($locked, 'Order '.$locked->order_no.' refunded: '.$reason);
 
-            if (! $this->refundPartiallyPaidCreditSale($locked, $cogs, 'refund', $admin)) {
+            if (! $this->refundPartiallyPaidCreditSale($locked, $refundAmount, $cogs, 'refund', $admin)) {
                 [$purpose, $delivery] = $this->refundPlan($locked);
 
-                $this->refundToSource($locked, (float) $locked->total_amount, 'sale.refund:'.$locked->id.':refund', $admin);
+                $this->refundToSource($locked, $refundAmount, 'sale.refund:'.$locked->id.':refund', $admin);
                 $this->accounting->recordSaleReturn(
                     $locked,
-                    (float) $locked->total_amount,
+                    $refundAmount,
                     $cogs,
                     $purpose,
                     'refund:'.$locked->id,
@@ -591,7 +605,7 @@ class OrderService
             $this->transition($locked, OrderStatus::Refunded, $admin);
             $this->log($locked, 'order.refunded', $admin, [
                 'reason' => $reason,
-                'amount' => (float) $locked->total_amount,
+                'amount' => $refundAmount,
             ]);
 
             return $locked->refresh();
@@ -812,29 +826,67 @@ class OrderService
     }
 
     /**
-     * Return allocated quantities to their original batches.
+     * Return the units still out to their original batches. Units already
+     * restocked by a completed return are skipped so a later refund does not
+     * double-count stock or COGS.
      */
     private function restockItems(Sale $sale, string $note): float
     {
+        $returned = $this->completedReturnedQuantities($sale);
         $cogs = 0.0;
 
         foreach ($sale->items()->with(['product', 'batch'])->get() as $item) {
-            if ($item->batch_id === null || $item->batch === null) {
+            $remaining = (int) $item->quantity - ($returned[$item->id] ?? 0);
+
+            if ($remaining <= 0 || $item->batch_id === null || $item->batch === null) {
                 continue;
             }
 
             $this->inventory->restoreStock(
                 $item->batch,
-                (int) $item->quantity,
+                $remaining,
                 Sale::class,
                 $sale->id,
                 $note,
             );
 
-            $cogs += (float) $item->cost_at_sale * (int) $item->quantity;
+            $cogs += (float) $item->cost_at_sale * $remaining;
         }
 
         return $cogs;
+    }
+
+    /**
+     * Quantity per sale item already restocked through completed returns.
+     *
+     * @return array<string, int>
+     */
+    private function completedReturnedQuantities(Sale $sale): array
+    {
+        return SaleReturnItem::query()
+            ->whereIn('sale_return_id', SaleReturn::query()
+                ->where('sale_id', $sale->id)
+                ->where('status', 'completed')
+                ->select('id'))
+            ->selectRaw('sale_item_id, SUM(quantity) as returned')
+            ->groupBy('sale_item_id')
+            ->pluck('returned', 'sale_item_id')
+            ->map(fn ($quantity): int => (int) $quantity)
+            ->all();
+    }
+
+    /**
+     * What a full refund can still return: the order total less amounts already
+     * credited through completed returns.
+     */
+    private function remainingRefundAmount(Sale $sale): float
+    {
+        $alreadyRefunded = (float) SaleReturn::query()
+            ->where('sale_id', $sale->id)
+            ->where('status', 'completed')
+            ->sum('refund_amount');
+
+        return max(0.0, round((float) $sale->total_amount - $alreadyRefunded, 2));
     }
 
     /**
@@ -855,25 +907,32 @@ class OrderService
 
     /**
      * Refund a credit sale that was only partly collected: the cash the member
-     * actually paid goes back, and the uncollected remainder is cleared from
-     * the member receivable instead of being refunded as cash.
+     * actually paid goes back, and whatever is still owed on the receivable is
+     * cleared instead of being refunded as cash. Returns already completed
+     * reduce both sides through the register, so the split reads the live
+     * outstanding balance rather than the original order total.
      */
-    private function refundPartiallyPaidCreditSale(Sale $sale, float $cogs, string $label, User $admin): bool
+    private function refundPartiallyPaidCreditSale(Sale $sale, float $amount, float $cogs, string $label, User $admin): bool
     {
         if ($sale->sale_type !== 'CREDIT' || $sale->payment_status === 'paid') {
             return false;
         }
 
+        $amountKobo = (int) round($amount * 100);
         $collectedKobo = (int) round((float) $sale->payments()->where('status', 'confirmed')->sum('amount') * 100);
-        $totalKobo = (int) round((float) $sale->total_amount * 100);
-        $outstandingKobo = $totalKobo - $collectedKobo;
+        $receivableKobo = min($amountKobo, $this->receivableOutstandingKobo($sale));
+        $cashKobo = min($amountKobo - $receivableKobo, $collectedKobo);
 
-        if ($collectedKobo <= 0 || $outstandingKobo <= 0) {
+        if ($cashKobo <= 0) {
             return false;
         }
 
-        $cash = $collectedKobo / 100;
-        $receivable = $outstandingKobo / 100;
+        if ($cashKobo < $amountKobo - $receivableKobo) {
+            throw new DomainException('Completed returns already exceed what was collected for this order; adjust the receivable before refunding.');
+        }
+
+        $cash = $cashKobo / 100;
+        $receivable = $receivableKobo / 100;
         $delivery = min((float) $sale->total_amount, max(0.0, (float) $sale->delivery_fee));
         $cashDelivery = min($delivery, $cash);
         $returnKey = $label.':'.$sale->id;
@@ -881,16 +940,44 @@ class OrderService
         $this->refundToSource($sale, $cash, 'sale.refund:'.$sale->id.':'.$label, $admin);
 
         $this->accounting->recordSaleReturn($sale, $cash, $cogs, 'cash.bank', $returnKey.':cash', $cashDelivery);
-        $this->accounting->recordSaleReturn(
-            $sale,
-            $receivable,
-            0.0,
-            'receivable.members',
-            $returnKey.':receivable',
-            $delivery - $cashDelivery,
-        );
+
+        if ($receivable > 0) {
+            $this->accounting->recordSaleReturn(
+                $sale,
+                $receivable,
+                0.0,
+                'receivable.members',
+                $returnKey.':receivable',
+                $delivery - $cashDelivery,
+            );
+        }
 
         return true;
+    }
+
+    /**
+     * Outstanding balance on the sale's receivable row, falling back to
+     * total less completed returns and confirmed payments for legacy sales.
+     */
+    private function receivableOutstandingKobo(Sale $sale): int
+    {
+        $receivable = MemberReceivable::query()
+            ->where('type', MemberReceivable::TYPE_CREDIT_SALE)
+            ->where('source_id', $sale->id)
+            ->first();
+
+        if ($receivable !== null) {
+            return $receivable->outstandingKobo();
+        }
+
+        $returnedKobo = (int) round((float) SaleReturn::query()
+            ->where('sale_id', $sale->id)
+            ->where('status', 'completed')
+            ->sum('refund_amount') * 100);
+        $collectedKobo = (int) round((float) $sale->payments()->where('status', 'confirmed')->sum('amount') * 100);
+        $totalKobo = (int) round((float) $sale->total_amount * 100);
+
+        return max(0, $totalKobo - $returnedKobo - $collectedKobo);
     }
 
     /**

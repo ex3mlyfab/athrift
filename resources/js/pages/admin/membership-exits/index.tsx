@@ -5,6 +5,7 @@ import {
     Clock,
     DoorOpen,
     FileText,
+    Undo2,
     XCircle,
 } from 'lucide-react';
 import type { FormEventHandler } from 'react';
@@ -54,6 +55,7 @@ interface ExitRequest {
     share_refund: string;
     payout_reference: string | null;
     paid_at: string | null;
+    payout_attempts: number;
     rejection_reason: string | null;
     created_at: string;
     reviewed_at: string | null;
@@ -153,10 +155,12 @@ export default function MembershipExitsIndex({
     const [approving, setApproving] = useState<ExitRequest | null>(null);
     const [rejecting, setRejecting] = useState<ExitRequest | null>(null);
     const [paying, setPaying] = useState<ExitRequest | null>(null);
+    const [reversing, setReversing] = useState<ExitRequest | null>(null);
     const [approveProcessing, setApproveProcessing] = useState(false);
 
     const rejectForm = useForm({ reason: '' });
     const payForm = useForm({ payout_reference: '' });
+    const reverseForm = useForm({ reason: '' });
 
     const confirmApprove = (): void => {
         if (!approving) {
@@ -207,6 +211,25 @@ export default function MembershipExitsIndex({
                 setPaying(null);
             },
         });
+    };
+
+    const submitReverse: FormEventHandler = (e) => {
+        e.preventDefault();
+
+        if (!reversing) {
+            return;
+        }
+
+        reverseForm.post(
+            `/admin/membership-exits/${reversing.id}/reverse-payout`,
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    reverseForm.reset();
+                    setReversing(null);
+                },
+            },
+        );
     };
 
     const activeFilter = filters.status ?? '';
@@ -439,6 +462,20 @@ export default function MembershipExitsIndex({
                                                                 }
                                                             </p>
                                                         )}
+                                                        {exitRequest.status ===
+                                                            'approved' &&
+                                                            exitRequest.payout_attempts >
+                                                                0 && (
+                                                                <p className="mt-1 max-w-[16rem] text-xs font-medium text-amber-700 dark:text-amber-400">
+                                                                    Payout reversed{' '}
+                                                                    {exitRequest.payout_attempts ===
+                                                                    1
+                                                                        ? 'once'
+                                                                        : `${exitRequest.payout_attempts} times`}{' '}
+                                                                    — retry the
+                                                                    transfer
+                                                                </p>
+                                                            )}
                                                     </td>
                                                     <td className="py-3 text-right">
                                                         {exitRequest.status ===
@@ -480,18 +517,37 @@ export default function MembershipExitsIndex({
                                                                 Mark paid
                                                             </Button>
                                                         ) : (
-                                                            <div className="text-xs text-muted-foreground">
+                                                            <div className="flex flex-col items-end gap-1.5">
+                                                                <div className="text-xs text-muted-foreground">
+                                                                    {exitRequest.status ===
+                                                                    'paid'
+                                                                        ? `Paid ${formatDate(exitRequest.paid_at)}`
+                                                                        : `Reviewed ${formatDate(exitRequest.reviewed_at)}`}
+                                                                    {exitRequest.payout_reference && (
+                                                                        <div>
+                                                                            Ref{' '}
+                                                                            {
+                                                                                exitRequest.payout_reference
+                                                                            }
+                                                                        </div>
+                                                                    )}
+                                                                </div>
                                                                 {exitRequest.status ===
-                                                                'paid'
-                                                                    ? `Paid ${formatDate(exitRequest.paid_at)}`
-                                                                    : `Reviewed ${formatDate(exitRequest.reviewed_at)}`}
-                                                                {exitRequest.payout_reference && (
-                                                                    <div>
-                                                                        Ref{' '}
-                                                                        {
-                                                                            exitRequest.payout_reference
+                                                                    'paid' && (
+                                                                    <Button
+                                                                        size="sm"
+                                                                        variant="outline"
+                                                                        className="border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/50"
+                                                                        onClick={() =>
+                                                                            setReversing(
+                                                                                exitRequest,
+                                                                            )
                                                                         }
-                                                                    </div>
+                                                                    >
+                                                                        <Undo2 className="mr-1 size-4" />
+                                                                        Reverse
+                                                                        payout
+                                                                    </Button>
                                                                 )}
                                                             </div>
                                                         )}
@@ -716,6 +772,65 @@ export default function MembershipExitsIndex({
                                 disabled={rejectForm.processing}
                             >
                                 Reject application
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog
+                open={reversing !== null}
+                onOpenChange={(open) => !open && setReversing(null)}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Reverse this payout?</DialogTitle>
+                        <DialogDescription>
+                            {reversing && (
+                                <>
+                                    Use this when the bank transfer failed or
+                                    was recalled. It posts a correcting entry
+                                    that brings{' '}
+                                    <span className="font-semibold">
+                                        {formatCurrency(totalPayout(reversing))}
+                                    </span>{' '}
+                                    back into the bank account and restores{' '}
+                                    <span className="font-semibold">
+                                        {reversing.user?.name}
+                                    </span>
+                                    &apos;s payout payable. The exit returns to
+                                    awaiting payout so the transfer can be
+                                    retried.
+                                </>
+                            )}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={submitReverse} className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="reversal-reason">Reason</Label>
+                            <Textarea
+                                id="reversal-reason"
+                                value={reverseForm.data.reason}
+                                onChange={(e) =>
+                                    reverseForm.setData('reason', e.target.value)
+                                }
+                                placeholder="Why did the transfer fail?"
+                                rows={3}
+                            />
+                            <InputError message={reverseForm.errors.reason} />
+                        </div>
+                        <DialogFooter className="gap-2">
+                            <DialogClose asChild>
+                                <Button type="button" variant="outline">
+                                    Cancel
+                                </Button>
+                            </DialogClose>
+                            <Button
+                                type="submit"
+                                variant="destructive"
+                                disabled={reverseForm.processing}
+                            >
+                                Reverse payout
                             </Button>
                         </DialogFooter>
                     </form>

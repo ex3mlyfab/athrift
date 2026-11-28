@@ -280,11 +280,16 @@ Rules: after each posting, subledger check —
 | `membership.exit` | `savings.control` (member) | `revenue.fees` (exit fee), `payable.members` (member, net payout) |
 | `share.refund` | `equity.share_capital` (member) | `payable.members` (member) |
 | `membership.exit.payout` | `payable.members` (member) | `cash.bank` |
+| `membership.exit.payout_reversal` | `cash.bank` | `payable.members` (member) |
 
 Approval closes the savings accounts and recognises the payout as a liability, so cash is
 not credited until finance confirms the bank transfer. The `exits` reconciliation module
 requires the `payable.members` control to equal approved exits that are not yet paid
-(`net_payout + share_refund` per request).
+(`net_payout + share_refund` per request). A failed transfer is corrected by
+`membership.exit.payout_reversal`, which mirrors the payout journal and returns the request
+to `approved`; payout journals are keyed by attempt
+(`membership.exit.payout:{id}` for the first, `:attempt` thereafter) so a retry after a
+reversal posts its own cash movement instead of colliding with the original key.
 
 ### Loans — ACC-07
 
@@ -307,6 +312,15 @@ repayment first posts the savings withdrawal (`savings.control` → `cash.bank`)
 standard repayment journal, so both subledgers move. A sale return on a loan-funded order
 credits `loan.receivable`, records a paid principal-only `Sale return` repayment, and
 re-spreads the unpaid instalments so the remaining schedule equals the loan balance.
+
+After every settlement the pending instalments are re-spread onto the reduced balance, so
+rows legitimately paid out of order (or receipts that matched no instalment) leave the
+schedule summing to `loan.balance`. An early payoff
+(`LoanRepaymentService::payOff`, `admin.loans.payoff`) collects the whole remaining balance
+in one receipt — scheduled interest included, because flat interest is contractual — posts
+it through the same `loan.repayment` journal keyed `loan.repayment:{payoffId}`, and replaces
+the unpaid instalments with one `loan.payoff:{loanId}` payoff row so the loan completes with
+an empty schedule.
 
 ### Procurement / expenses — ACC-08
 
@@ -352,7 +366,19 @@ the uncollected remainder until the final confirmation. Refunding or cancelling 
 part-paid credit sale splits the reversal: the cash actually collected is credited back
 to `cash.bank`, while only the uncollected remainder is credited to `receivable.members`
 and allocated against the register, so neither the member nor the control account is
-over-refunded.
+over-refunded. A refund that follows completed returns honours them: only the units still
+out are restocked and only the order total less the amounts already credited moves on the
+ledger, split the same way. Balances charged before the register existed are carried over by
+`athrift:backfill-receivables`, which creates one idempotent `opening` receivable per member
+for the gap between the per-member `receivable.members` control balance and the register, so
+a migrated database reconciles from the first run. Re-running it tops up an existing
+`opening` row by any gap that appeared later (a charge posted after the first backfill) and
+reopens it when earlier settlement had already closed it, leaving `settled_amount`
+untouched. A member whose register exceeds the control balance is still warned about and
+needs a manual adjustment. Members can review the same charges and
+part payments on the portal credit statement (`/portal/credit`), whose balance is read from
+`member_receivables`. The statement and its PDF (`/portal/credit/statement`) accept optional
+`from`/`to` sale-date bounds so a member can print just one period.
 
 ### Equity / other — ACC-10
 

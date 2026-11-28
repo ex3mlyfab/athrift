@@ -256,6 +256,27 @@ class LoanController extends Controller
         return back()->with('success', 'Repayment recorded and posted to the ledger.');
     }
 
+    /**
+     * Confirm an early payoff and settle the whole outstanding balance.
+     */
+    public function payOff(Request $request, Loan $loan, LoanRepaymentService $service): RedirectResponse
+    {
+        $validated = $request->validate([
+            'payment_method' => ['required', 'string', 'in:bank_transfer,cash,savings,tscc'],
+        ]);
+
+        /** @var User $actor */
+        $actor = auth('admin')->user();
+
+        try {
+            $service->payOff($loan, $actor, $validated['payment_method']);
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Loan settled in full and posted to the ledger.');
+    }
+
     public function chargePenalty(Request $request, Loan $loan, LoanServicingService $service): RedirectResponse
     {
         $validated = $request->validate([

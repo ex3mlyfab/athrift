@@ -61,6 +61,21 @@ class MembershipExitController extends Controller
         return back()->with('success', 'Payout confirmed and the cash journal posted.');
     }
 
+    public function reversePayout(Request $request, MembershipExitRequest $exitRequest, MembershipExitService $service): RedirectResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:1000'],
+        ]);
+
+        try {
+            $service->reversePayout($exitRequest, $request->user('admin'), $validated['reason']);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Payout reversed and the cash entry corrected. The exit is awaiting payout again.');
+    }
+
     public function reject(Request $request, MembershipExitRequest $exitRequest, MembershipExitService $service): RedirectResponse
     {
         $validated = $request->validate([

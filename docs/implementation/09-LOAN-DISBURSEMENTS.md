@@ -271,6 +271,34 @@ return. Paid rows and due dates are kept, remaining scheduled interest
 (`total_interest − paid interest`, zero when upfront) is preserved because a return
 reduces principal only, and the last instalment absorbs the kobo remainder.
 
+`LoanRepaymentService::settle()` also calls the rebuild after every receipt, so a row paid
+out of order, or an unmatched partial amount (TSCC uploads), cannot leave the unpaid
+instalments summing to more than the new balance; for the regular flat schedule the
+re-spread reproduces the same amounts.
+
+### Early payoff
+
+`LoanRepaymentService::payOff($loan, $actor, $paymentMethod)` settles an active loan in one
+receipt:
+
+1. Lock the loan; a loan whose payoff row (`idempotency_key = loan.payoff:{loanId}`) already
+   exists is a no-op, so retries are safe.
+2. The amount is the full `loan.balance` — remaining scheduled interest included, since flat
+   interest is contractual and recognised as it is paid. Pending instalments supply the
+   interest split (capped at the balance); upfront-interest cash loans therefore post
+   principal only.
+3. A savings-funded payoff withdraws the balance first (key
+   `loan.payoff.withdrawal:{loanId}:{account}`), then the single paid `Early payoff` row is
+   written, every other unpaid row is deleted, and `settle()` posts the ledger and completes
+   the loan.
+
+Members cannot settle a loan themselves: `POST /portal/loans/{loan}/payoff`
+(`portal.loans.payoff`) records a `loan.payoff.intent` activity with the balance and pending
+instalment count, exactly like an instalment request. Only an admin holding
+`loans.repayments.record` confirms via `POST /admin/loans/{loan}/payoff`
+(`admin.loans.payoff`). The portal loan page shows the outstanding balance and a **Request
+early payoff** action while the loan is active.
+
 `LoanRepaymentService` needs no change: with `interest_portion = 0` it credits only
 `loan.receivable` and marks the loan `completed` at zero balance.
 

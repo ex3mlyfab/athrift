@@ -36,7 +36,7 @@ return new class extends Migration
             $table->string('idempotency_key')->unique();
             $table->timestamps();
 
-            $table->index(['member_receivable_id', 'created_at']);
+            $table->index(['member_receivable_id', 'created_at'], 'mra_receivable_created_index');
             $table->index(['type', 'source_id']);
         });
     }

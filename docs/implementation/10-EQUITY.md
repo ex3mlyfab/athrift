@@ -224,10 +224,23 @@ signatures and keys are unchanged, so `EquityPostingTest` keeps passing.
   savings remain, so a share-only exit posts a single approval journal.
 - `confirmPayout()` (EXIT-03) posts `membership.exit.payout`: one
   `Dr payable.members / Cr cash.bank` for `net_payout + share_refund`, keyed
-  `membership.exit.payout:{exitRequestId}`, then sets `status = paid` with `paid_by_id`,
-  `paid_at` and an optional bank `payout_reference`. Re-confirming is a no-op.
+  `membership.exit.payout:{exitRequestId}` for the first attempt and
+  `membership.exit.payout:{exitRequestId}:{attempt}` afterwards, then sets `status = paid`
+  with `paid_by_id`, `paid_at`, the optional bank `payout_reference` and increments
+  `payout_attempts`. Re-confirming an already-paid exit is a no-op.
+- `reversePayout(MembershipExitRequest, User $admin, string $reason)` — finance reports the
+  transfer failed or was recalled (`POST /admin/membership-exits/{id}/reverse-payout`,
+  `admin.membership-exits.reverse-payout`, permission `members.exit.approve`, reason
+  required). Requires `status = paid`, posts
+  `membership.exit.payout_reversal` (`Dr cash.bank / Cr payable.members`) keyed
+  `membership.exit.payout_reversal:{exitRequestId}[:{attempt}]`, then returns the request to
+  `approved`, clearing `paid_by_id`, `paid_at` and `payout_reference` and logging
+  `membership.exit.payout_reversed` with the reason. The member stays exited and share
+  refunds are untouched; only the cash movement is corrected. Repeating the reversal is a
+  no-op (detected by `payout_attempts >= 1` while still `approved`).
 - `membership_exit_requests` gains `share_quantity`, `share_refund`,
-  `share_transaction_id` (null on delete), plus `payout_reference`, `paid_by_id`, `paid_at`.
+  `share_transaction_id` (null on delete), plus `payout_reference`, `paid_by_id`, `paid_at`
+  and `payout_attempts` (seeded to 1 for exits already paid when it was added).
   Double approval is idempotent: the early `approved` return plus the unique refund key
   produce exactly one refund row and journal.
 - The `exits` reconciliation module requires `payable.members` to equal approved, unpaid
