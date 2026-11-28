@@ -101,6 +101,7 @@ Route::prefix('portal')->name('portal.')->group(function (): void {
                 Route::post('/', [LoanController::class, 'store'])->name('store');
                 Route::get('/{loan}', [LoanController::class, 'show'])->name('show');
                 Route::post('/repayments/{repayment}/pay', [LoanController::class, 'pay'])->name('repayments.pay');
+                Route::post('/{loan}/payoff', [LoanController::class, 'requestPayoff'])->name('payoff');
                 Route::get('/{loan}/statement', [StatementController::class, 'loanStatement'])->name('statement');
             });
 
