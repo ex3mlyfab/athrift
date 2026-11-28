@@ -2031,10 +2031,10 @@ Verification:
 - `artisan test --compact` (full suite) → 591 passed (3828 assertions)
 - `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → passed
 - No frontend changes, so types:check/build were not rerun.
-Follow-ups: a return whose value exceeds the sale's outstanding receivable still spills the
-excess onto the member's other open charges; refunding in that state throws rather than
-silently over-refund. Cancel-after-return stays unreachable because returns require a
-fulfilled order.
+Follow-ups: ~~a return whose value exceeds the sale's outstanding receivable still spills
+the excess onto the member's other open charges~~ (closed by the return cap entry below);
+refunding in that state throws rather than silently over-refund. Cancel-after-return stays
+unreachable because returns require a fulfilled order.
 
 ## 2026-11-28T21:20Z — AR-08 (receivables opening backfill) — completed
 
@@ -2206,3 +2206,33 @@ Verification:
 Follow-ups: the range filters on the sale date only (not payment date), so a period
 statement still shows every part payment of a sale placed in that window; refund/cancel of
 a credit sale after a completed return still has to go through the return flow.
+
+## 2026-11-28T20:31Z — Credit-note return capped at outstanding — completed
+
+Owner: AI assistant
+Summary: Closes the AR-07 follow-up that a credit return worth more than the sale's
+outstanding receivable settled the excess against the member's other open charges.
+`ReturnService::assertWithinOutstanding()` now refuses a return when its value exceeds
+what the sale still owes — the sale's `member_receivables` outstanding (falling back to
+order total less confirmed payments when no register row exists) minus the refund amount
+of other `requested` returns. The cap is checked both when the return is requested and
+again at approval (excluding the return itself), so a part payment confirmed in between
+blocks approval instead of spilling; the approval path runs inside its transaction, so a
+failed check also rolls back the restock. Fully paid credit sales are exempt because their
+returns refund cash (`cash.bank`) rather than the receivable. The error is surfaced to the
+admin return form through the existing `order`/`return` bags with the naira amount still
+owed.
+Files: `app/Commerce/ReturnService.php`, `tests/Feature/ReturnsTest.php`,
+`docs/implementation/{04-MARKETPLACE,03-ACCOUNTING-CORE}.md`.
+Verification:
+- `artisan test --compact tests/Feature/ReturnsTest.php` → 19 passed (127 assertions)
+- receivable/commerce run (MemberReceivable, AdminOrder, PortalCreditStatement,
+  SalesPosting) → 47 passed (436 assertions)
+- `artisan test --compact` (full suite) → 623 passed (4052 assertions)
+- `vendor/bin/phpstan analyse app/Commerce/ReturnService.php` → no errors; `pint --dirty`
+  → passed
+- No frontend changes, so types:check/build were not rerun.
+Follow-ups: a legacy credit sale with no register row still validates against the
+order-total-minus-payments fallback, so a return there can allocate beyond the sale's own
+row; the savings refund method on an unpaid credit sale still deposits to savings while
+crediting `receivable.members`, which deserves its own policy review.

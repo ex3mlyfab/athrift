@@ -7,6 +7,7 @@ namespace App\Commerce;
 use App\Models\ActivityLog;
 use App\Models\Loan;
 use App\Models\LoanRepayment;
+use App\Models\MemberReceivable;
 use App\Models\Sale;
 use App\Models\SaleReturn;
 use App\Models\SaleReturnItem;
@@ -119,6 +120,7 @@ class ReturnService
             }
 
             $this->assertRefundable($locked, $amount);
+            $this->assertWithinOutstanding($locked, $amount);
 
             $return->update(['refund_amount' => round($amount, 2)]);
 
@@ -203,6 +205,7 @@ class ReturnService
             }
 
             $this->assertRefundable($sale, round($amount, 2), $locked->id);
+            $this->assertWithinOutstanding($sale, round($amount, 2), $locked->id);
 
             if ($sale->sale_type === 'LOAN') {
                 $this->applyToLoan($sale, round($amount, 2), $locked->id);
@@ -349,6 +352,54 @@ class ReturnService
         if (round($alreadyRefunded + $amount, 2) > round($paid, 2)) {
             throw new DomainException('The refund cannot exceed the amount paid for this order.');
         }
+    }
+
+    /**
+     * A credit-note return lowers the receivable for this sale. Anything above
+     * what the sale still owes would settle the member's unrelated charges, so
+     * the return is refused instead of spilling over.
+     */
+    private function assertWithinOutstanding(Sale $sale, float $amount, ?string $excludeReturnId = null): void
+    {
+        if ($sale->sale_type !== 'CREDIT' || $sale->payment_status === 'paid') {
+            return;
+        }
+
+        $pendingKobo = (int) round((float) SaleReturn::query()
+            ->where('sale_id', $sale->id)
+            ->where('status', 'requested')
+            ->when($excludeReturnId !== null, fn ($query) => $query->whereKeyNot($excludeReturnId))
+            ->sum('refund_amount') * 100);
+
+        $allowedKobo = max(0, $this->saleOutstandingKobo($sale) - $pendingKobo);
+
+        if ($allowedKobo <= 0) {
+            throw new DomainException('This credit order has no outstanding balance left to return against.');
+        }
+
+        if ((int) round($amount * 100) > $allowedKobo) {
+            throw new DomainException(
+                'A credit-note return cannot exceed the '.number_format($allowedKobo / 100, 2).' still owed on this order.'
+            );
+        }
+    }
+
+    private function saleOutstandingKobo(Sale $sale): int
+    {
+        $receivable = MemberReceivable::query()
+            ->where('type', MemberReceivable::TYPE_CREDIT_SALE)
+            ->where('source_id', $sale->id)
+            ->first();
+
+        if ($receivable !== null) {
+            return $receivable->outstandingKobo();
+        }
+
+        $paidKobo = (int) round((float) $sale->payments()
+            ->where('status', 'confirmed')
+            ->sum('amount') * 100);
+
+        return max(0, (int) round((float) $sale->total_amount * 100) - $paidKobo);
     }
 
     private function isFullyReturned(Sale $sale): bool

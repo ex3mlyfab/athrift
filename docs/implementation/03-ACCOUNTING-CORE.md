@@ -366,7 +366,11 @@ the uncollected remainder until the final confirmation. Refunding or cancelling 
 part-paid credit sale splits the reversal: the cash actually collected is credited back
 to `cash.bank`, while only the uncollected remainder is credited to `receivable.members`
 and allocated against the register, so neither the member nor the control account is
-over-refunded. A refund that follows completed returns honours them: only the units still
+over-refunded. A credit-note return is capped at what the sale still owes (the
+`member_receivables` outstanding less other requested returns), so a return can never
+settle the member's unrelated charges; the cap is enforced again at approval, so a part
+payment confirmed after the request blocks the return instead of spilling.
+A refund that follows completed returns honours them: only the units still
 out are restocked and only the order total less the amounts already credited moves on the
 ledger, split the same way. Balances charged before the register existed are carried over by
 `athrift:backfill-receivables`, which creates one idempotent `opening` receivable per member

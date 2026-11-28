@@ -301,7 +301,11 @@ sale item; fulfilment is idempotent.
    that sale's `member_receivables` row, keeping the AR register and control account equal.
    The same return lowers the sale's pending `sale_payments` amount to the remaining
    collectible balance, so a later payment confirmation settles only what is still owed
-   instead of over-crediting the register.
+   instead of over-crediting the register. A credit return may not exceed what the sale
+   still owes (register outstanding less other `requested` returns): anything above it
+   would settle the member's unrelated charges, so request and approval both refuse it.
+   The same cap is re-checked at approval, so a part payment confirmed after the request
+   blocks approval instead of spilling.
 5. Mark `completed`; order becomes `refunded` if fully returned. A full loan return
    completes the loan and deletes any remaining unpaid instalments.
 6. Refunding the rest of an order that has completed returns is allowed: the refund is the
@@ -312,7 +316,8 @@ sale item; fulfilment is idempotent.
 **Acceptance.** Refund cannot exceed paid amount; stock returns correctly; ledger nets
 to zero for a full return; partial returns are supported; a loan return leaves the
 remaining instalment schedule equal to the loan balance; a credit-note return never
-leaves a pending payment above the outstanding receivable.
+leaves a pending payment above the outstanding receivable and never settles another
+charge.
 
 **Test.** `ReturnsTest` — full return, partial return, over-return rejection, refund
 method variants, loan balance and schedule re-spread (with and without interest);

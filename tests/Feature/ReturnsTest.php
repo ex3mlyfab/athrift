@@ -267,6 +267,98 @@ it('uses a credit note against the member receivable for credit sales', function
         ->and(mkt07Line($journal, '1200')->member_id)->toBe($member->id);
 });
 
+it('refuses a credit-note return beyond the outstanding balance', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 2, $member, 'CREDIT');
+    $admin = mkt07Admin();
+
+    app(OrderService::class)->confirmPayment($order->fresh(), $admin, 'RET-PART-1', 1000, 'ret-part-1');
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Return everything',
+        'refund_method' => 'credit_note',
+        'items' => mkt07Lines($order, 2),
+    ])->assertSessionHasErrors([
+        'order' => 'A credit-note return cannot exceed the 3,000.00 still owed on this order.',
+    ]);
+
+    expect(SaleReturn::count())->toBe(0);
+});
+
+it('counts other requested returns against the outstanding balance', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product(10);
+    $order = mkt07FulfilledOrder($product, 3, $member, 'CREDIT');
+    $admin = mkt07Admin();
+
+    app(OrderService::class)->confirmPayment($order->fresh(), $admin, 'RET-PART-2', 1000, 'ret-part-2');
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Two units back',
+        'refund_method' => 'credit_note',
+        'items' => mkt07Lines($order, 2),
+    ])->assertSessionHasNoErrors();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'One more unit',
+        'refund_method' => 'credit_note',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasErrors([
+        'order' => 'A credit-note return cannot exceed the 1,000.00 still owed on this order.',
+    ]);
+
+    expect(SaleReturn::where('status', 'requested')->count())->toBe(1);
+});
+
+it('refuses approving a credit return once the outstanding balance has fallen below it', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 2, $member, 'CREDIT');
+    $admin = mkt07Admin();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'One unit back',
+        'refund_method' => 'credit_note',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+
+    app(OrderService::class)->confirmPayment($order->fresh(), $admin, 'RET-PART-3', 2500, 'ret-part-3');
+
+    $this->post(route('admin.commerce.returns.approve', $return))->assertSessionHasErrors([
+        'return' => 'A credit-note return cannot exceed the 1,500.00 still owed on this order.',
+    ]);
+
+    expect($return->fresh()->status)->toBe('requested')
+        ->and($product->fresh()->batches()->sum('quantity_current'))->toBe(3)
+        ->and(JournalEntry::where('idempotency_key', 'sale.return:'.$order->id.':return:'.$return->id)->exists())->toBeFalse();
+});
+
+it('refunds a fully paid credit sale without the outstanding cap', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 1, $member, 'CREDIT');
+    $admin = mkt07Admin();
+
+    app(OrderService::class)->confirmPayment($order->fresh(), $admin, 'RET-FULL', 2000, 'ret-full');
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Item unsuitable',
+        'refund_method' => 'credit_note',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+    $this->post(route('admin.commerce.returns.approve', $return))->assertSessionHasNoErrors();
+
+    $journal = JournalEntry::where('idempotency_key', 'sale.return:'.$order->id.':return:'.$return->id)->firstOrFail();
+
+    expect($return->fresh()->status)->toBe('completed')
+        ->and(mkt07Line($journal, '1000')->type)->toBe('credit');
+});
+
 it('refuses a return after the return window closes', function () {
     $product = mkt07Product();
     $order = mkt07FulfilledOrder($product, 1);
