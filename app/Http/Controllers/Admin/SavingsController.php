@@ -124,7 +124,7 @@ class SavingsController extends Controller
             ->sum('amount');
 
         $totalWithdrawn = abs((float) $account->contributions()
-            ->where('type', 'withdrawal')
+            ->whereIn('type', ['withdrawal', 'fee'])
             ->where('status', 'completed')
             ->sum('amount'));
 

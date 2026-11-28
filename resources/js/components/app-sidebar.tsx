@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     Bell,
     BookOpen,
+    DoorOpen,
     FolderGit2,
     LayoutGrid,
     PiggyBank,
@@ -50,6 +51,11 @@ const mainNavItems: NavItem[] = [
         title: 'My Orders',
         href: '/portal/orders',
         icon: Receipt,
+    },
+    {
+        title: 'End Membership',
+        href: '/portal/membership/exit',
+        icon: DoorOpen,
     },
 ];
 

@@ -128,43 +128,33 @@ it('keeps the balance correct when two stale account models deposit in sequence'
         ->and(JournalEntry::where('status', 'posted')->count())->toBe(2);
 });
 
-it('blocks member-initiated withdrawals while the flag is off', function () {
+it('does not expose a member-initiated withdrawal endpoint', function () {
     [$user, $account] = sec12Account(1000);
 
     $this->actingAs($user)
-        ->post(route('portal.savings.withdraw', $account->id), ['amount' => 100])
-        ->assertForbidden();
+        ->post("/portal/savings/{$account->id}/withdraw", ['amount' => 100])
+        ->assertNotFound();
 
     expect((float) $account->fresh()->balance)->toBe(1000.0)
         ->and(SavingsContribution::count())->toBe(0)
         ->and(JournalEntry::count())->toBe(0);
 });
 
-it('rejects a withdrawal above the available balance when withdrawals are enabled', function () {
-    config(['savings.member_withdrawals_enabled' => true]);
-
+it('rejects an administrator withdrawal above the available balance', function () {
     [$user, $account] = sec12Account(1000);
 
-    $this->actingAs($user)
-        ->post(route('portal.savings.withdraw', $account->id), ['amount' => 1200])
-        ->assertSessionHasErrors('amount');
+    expect(fn () => app(SavingsService::class)->withdraw($account->fresh(), 1200, null, $user->id))
+        ->toThrow(DomainException::class);
 
     expect((float) $account->fresh()->balance)->toBe(1000.0)
         ->and(SavingsContribution::count())->toBe(0)
         ->and(JournalEntry::count())->toBe(0);
 });
 
-it('posts a balanced journal entry for an enabled withdrawal', function () {
-    config(['savings.member_withdrawals_enabled' => true]);
-
+it('posts a balanced journal entry for a withdrawal processed by an administrator', function () {
     [$user, $account] = sec12Account(1000);
 
-    $this->actingAs($user)
-        ->post(route('portal.savings.withdraw', $account->id), [
-            'amount' => 400,
-            'idempotency_key' => 'withdraw-key-1',
-        ])
-        ->assertRedirect();
+    app(SavingsService::class)->withdraw($account, 400, 'withdraw-key-1', $user->id);
 
     expect((float) $account->fresh()->balance)->toBe(600.0);
 
@@ -186,8 +176,6 @@ it('posts a balanced journal entry for an enabled withdrawal', function () {
 });
 
 it('cannot race two stale models into a negative balance', function () {
-    config(['savings.member_withdrawals_enabled' => true]);
-
     [$user, $account] = sec12Account(1000);
 
     $staleOne = UserSavingsAccount::findOrFail($account->id);

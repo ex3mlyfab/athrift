@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * A member's application to cease membership and withdraw all savings.
+ *
+ * @property string $id ULID
+ * @property string $user_id
+ * @property string $status 'pending' | 'approved' | 'rejected' | 'cancelled'
+ * @property string|null $reason
+ * @property string $total_savings
+ * @property string $fee_percentage
+ * @property string $fee_amount
+ * @property string $net_payout
+ * @property Carbon|null $checked_at
+ * @property string|null $reviewed_by_id
+ * @property Carbon|null $reviewed_at
+ * @property string|null $rejection_reason
+ * @property string|null $journal_entry_id
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read User $user
+ * @property-read User|null $reviewer
+ * @property-read JournalEntry|null $journalEntry
+ */
+class MembershipExitRequest extends Model
+{
+    use HasUlids;
+
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'total_savings' => 'decimal:2',
+            'fee_percentage' => 'decimal:2',
+            'fee_amount' => 'decimal:2',
+            'net_payout' => 'decimal:2',
+            'checked_at' => 'datetime',
+            'reviewed_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by_id');
+    }
+
+    /**
+     * @return BelongsTo<JournalEntry, $this>
+     */
+    public function journalEntry(): BelongsTo
+    {
+        return $this->belongsTo(JournalEntry::class);
+    }
+}

@@ -165,35 +165,6 @@ class SavingsController extends Controller
         return Inertia::location($initialized['authorization_url']);
     }
 
-    public function withdraw(Request $request, UserSavingsAccount $account, SavingsService $savings): RedirectResponse
-    {
-        abort_unless($account->user_id === $request->user()->id, 404);
-
-        abort_unless(
-            (bool) config('savings.member_withdrawals_enabled'),
-            403,
-            'Member withdrawals are temporarily disabled while accounting controls are finalised.',
-        );
-
-        $validated = $request->validate([
-            'amount' => ['required', 'numeric', 'min:1'],
-            'idempotency_key' => ['nullable', 'string', 'max:100'],
-        ]);
-
-        try {
-            $savings->withdraw(
-                $account,
-                (float) $validated['amount'],
-                $validated['idempotency_key'] ?? null,
-                $request->user()->id,
-            );
-        } catch (DomainException $e) {
-            return redirect()->back()->withErrors(['amount' => $e->getMessage()]);
-        }
-
-        return redirect()->back()->with('success', 'Withdrawal recorded and posted to the ledger.');
-    }
-
     public function updateCommitment(Request $request, UserSavingsAccount $account): RedirectResponse
     {
         abort_unless($account->user_id === $request->user()->id, 404);
@@ -232,7 +203,7 @@ class SavingsController extends Controller
             ->sum('amount');
 
         $totalWithdrawn = abs((float) $account->contributions()
-            ->where('type', 'withdrawal')
+            ->whereIn('type', ['withdrawal', 'fee'])
             ->where('status', 'completed')
             ->sum('amount'));
 

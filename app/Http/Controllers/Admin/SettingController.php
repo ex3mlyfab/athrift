@@ -30,7 +30,11 @@ class SettingController extends Controller
             'address' => 'nullable|string',
             'currency' => 'nullable|string|size:3',
             'default_markup_percentage' => 'nullable|numeric|min:0',
+            'withdrawal_fee_percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
+
+        $withdrawalFee = $data['withdrawal_fee_percentage'] ?? 0;
+        unset($data['withdrawal_fee_percentage']);
 
         foreach ($data as $key => $value) {
             CooperativeSetting::updateOrCreate(
@@ -38,6 +42,14 @@ class SettingController extends Controller
                 ['value' => $value]
             );
         }
+
+        CooperativeSetting::updateOrCreate(
+            ['key' => 'savings.withdrawal_fee_percentage'],
+            [
+                'value' => $withdrawalFee,
+                'description' => 'Percentage deducted from total savings when a member exits the cooperative.',
+            ]
+        );
 
         return back()->with('success', 'Settings updated successfully.');
     }

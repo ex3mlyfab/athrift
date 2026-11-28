@@ -54,6 +54,16 @@ final class LoginController extends Controller
             ])->onlyInput('email');
         }
 
+        if ($user?->isExited()) {
+            Auth::logout();
+
+            $audit->failed($request, 'web', $credentials['email'], 'membership_exited');
+
+            return back()->withErrors([
+                'email' => 'Your membership has ended. Please contact the cooperative for assistance.',
+            ])->onlyInput('email');
+        }
+
         // Update last login tracking.
         $user?->forceFill([
             'last_login_at' => now(),

@@ -15,6 +15,8 @@ export default function SettingsEdit({
         address: settings.address || '',
         currency: settings.currency || 'NGN',
         default_markup_percentage: settings.default_markup_percentage || '50',
+        withdrawal_fee_percentage:
+            settings['savings.withdrawal_fee_percentage'] ?? '0',
     });
 
     const submit: FormEventHandler = (e) => {
@@ -157,6 +159,42 @@ export default function SettingsEdit({
                             <p className="mt-1 text-xs text-gray-500">
                                 Applied to unit cost when confirming a GRN.
                             </p>
+                        </div>
+                    </div>
+
+                    <div className="rounded-lg border border-gray-200 p-4">
+                        <h3 className="mb-4 text-base font-semibold text-gray-900">
+                            Membership exit
+                        </h3>
+                        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                            <div>
+                                <label className="mb-1 block text-sm font-medium text-gray-700">
+                                    Withdrawal Fee (%)
+                                </label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
+                                    className="w-full rounded-md border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                                    value={data.withdrawal_fee_percentage}
+                                    onChange={(e) =>
+                                        setData(
+                                            'withdrawal_fee_percentage',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                {errors.withdrawal_fee_percentage && (
+                                    <p className="mt-1 text-sm text-red-600">
+                                        {errors.withdrawal_fee_percentage}
+                                    </p>
+                                )}
+                                <p className="mt-1 text-xs text-gray-500">
+                                    Deducted from total savings when a member
+                                    exits. Set 0 for no fee.
+                                </p>
+                            </div>
                         </div>
                     </div>
 

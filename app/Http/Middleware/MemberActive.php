@@ -39,6 +39,13 @@ final class MemberActive
                 ->with('error', 'Invalid account type for this portal.');
         }
 
+        if ($user->isExited()) {
+            Auth::logout();
+
+            return redirect()->route('portal.login')
+                ->with('error', 'Your membership has ended. Please contact the cooperative for assistance.');
+        }
+
         if ($user->isSuspended()) {
             Auth::logout();
 

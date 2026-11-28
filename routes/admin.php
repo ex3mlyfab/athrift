@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\LoanController;
 use App\Http\Controllers\Admin\MarketplaceReportController;
 use App\Http\Controllers\Admin\MemberController;
+use App\Http\Controllers\Admin\MembershipExitController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\Rbac\PermissionController;
 use App\Http\Controllers\Admin\Rbac\RoleController;
@@ -123,6 +124,19 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::post('/members/{member}/kyc', [MemberController::class, 'verifyKyc'])
                 ->name('members.verifyKyc')
                 ->middleware('can:members.kyc.verify');
+
+            // ---------------------------------------------------------------
+            // Membership Exit Applications
+            // ---------------------------------------------------------------
+            Route::get('/membership-exits', [MembershipExitController::class, 'index'])
+                ->name('membership-exits.index')
+                ->middleware('can:members.exit.view');
+            Route::post('/membership-exits/{exitRequest}/approve', [MembershipExitController::class, 'approve'])
+                ->name('membership-exits.approve')
+                ->middleware('can:members.exit.approve');
+            Route::post('/membership-exits/{exitRequest}/reject', [MembershipExitController::class, 'reject'])
+                ->name('membership-exits.reject')
+                ->middleware('can:members.exit.approve');
 
             // ---------------------------------------------------------------
             // Cooperative Settings

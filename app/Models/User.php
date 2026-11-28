@@ -40,7 +40,8 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
  * @property string|null $ippis_no
  * @property string $email
  * @property string $type 'admin' | 'member'
- * @property string $status 'active' | 'pending' | 'suspended' | 'inactive'
+ * @property string $status 'active' | 'pending' | 'suspended' | 'inactive' | 'exited'
+ * @property Carbon|null $exited_at
  * @property string|null $avatar_path
  * @property string|null $phone
  * @property Carbon|null $email_verified_at
@@ -81,6 +82,7 @@ class User extends Authenticatable implements PasskeyUser
         'password',
         'type',
         'status',
+        'exited_at',
         'requires_password_change',
         'avatar_path',
         'phone',
@@ -122,6 +124,11 @@ class User extends Authenticatable implements PasskeyUser
     public function isSuspended(): bool
     {
         return $this->status === 'suspended';
+    }
+
+    public function isExited(): bool
+    {
+        return $this->status === 'exited';
     }
 
     // -----------------------------------------------------------------------
@@ -171,6 +178,16 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
+     * The membership exit applications submitted by this user.
+     *
+     * @return HasMany<MembershipExitRequest, $this>
+     */
+    public function membershipExitRequests(): HasMany
+    {
+        return $this->hasMany(MembershipExitRequest::class);
+    }
+
+    /**
      * Check if the user has a specific role by name.
      */
     public function hasRole(string $roleName): bool
@@ -215,6 +232,7 @@ class User extends Authenticatable implements PasskeyUser
             'requires_password_change' => 'boolean',
             'two_factor_confirmed_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'exited_at' => 'datetime',
         ];
     }
 

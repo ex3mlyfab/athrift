@@ -1,0 +1,530 @@
+import { Head, useForm } from '@inertiajs/react';
+import {
+    AlertTriangle,
+    CheckCircle2,
+    DoorOpen,
+    ShieldCheck,
+    Wallet,
+} from 'lucide-react';
+import type { FormEventHandler } from 'react';
+import { useState } from 'react';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+
+interface AccountBreakdown {
+    id: string;
+    name: string;
+    balance: number;
+    fee: number;
+    payout: number;
+}
+
+interface BlockingLoan {
+    id: string;
+    status: string;
+    balance: number;
+}
+
+interface PendingRequest {
+    id: string;
+    status: string;
+    reason: string | null;
+    total_savings: number;
+    fee_percentage: number;
+    fee_amount: number;
+    net_payout: number;
+    submitted_at: string | null;
+}
+
+interface Props {
+    accounts: AccountBreakdown[];
+    total_savings: number;
+    fee_percentage: number;
+    fee_amount: number;
+    net_payout: number;
+    pending_request: PendingRequest | null;
+    blocking_loans: BlockingLoan[];
+}
+
+const LOAN_STATUS_LABELS: Record<string, string> = {
+    pending: 'Awaiting approval',
+    approved: 'Approved, not yet disbursed',
+    active: 'Active',
+    defaulted: 'In default',
+};
+
+function formatCurrency(amount: number | string): string {
+    return new Intl.NumberFormat('en-NG', {
+        style: 'currency',
+        currency: 'NGN',
+    }).format(Number(amount));
+}
+
+function formatDate(value: string | null): string {
+    if (!value) {
+        return '—';
+    }
+
+    return new Date(value).toLocaleDateString('en-NG', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    });
+}
+
+export default function MembershipExit({
+    accounts,
+    total_savings,
+    fee_percentage,
+    fee_amount,
+    net_payout,
+    pending_request,
+    blocking_loans,
+}: Props) {
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [cancelOpen, setCancelOpen] = useState(false);
+
+    const { data, setData, post, processing, errors, reset } = useForm({
+        reason: '',
+    });
+
+    const { delete: cancelRequest, processing: cancelProcessing } = useForm({});
+
+    const hasBlockingLoans = blocking_loans.length > 0;
+    const hasSavings = total_savings > 0;
+    const canApply =
+        !hasBlockingLoans && hasSavings && pending_request === null;
+
+    const submit: FormEventHandler = (e) => {
+        e.preventDefault();
+
+        post('/portal/membership/exit', {
+            preserveScroll: true,
+            onSuccess: () => {
+                reset();
+                setConfirmOpen(false);
+            },
+        });
+    };
+
+    const cancel: FormEventHandler = (e) => {
+        e.preventDefault();
+
+        cancelRequest('/portal/membership/exit', {
+            preserveScroll: true,
+            onSuccess: () => setCancelOpen(false),
+        });
+    };
+
+    return (
+        <>
+            <Head title="End membership" />
+
+            <div className="space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+                <div className="flex flex-col gap-2">
+                    <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
+                        <DoorOpen className="size-7 text-primary" />
+                        End membership
+                    </h1>
+                    <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+                        Savings can only be withdrawn by leaving the
+                        cooperative. Submit an exit application and finance will
+                        review it. Once approved, every open savings account is
+                        closed, the exit fee is deducted, and your membership
+                        ends.
+                    </p>
+                </div>
+
+                {pending_request ? (
+                    <Card className="border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/30">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-amber-800 dark:text-amber-300">
+                                <CheckCircle2 className="size-5" />
+                                Application under review
+                            </CardTitle>
+                            <CardDescription className="text-amber-800/80 dark:text-amber-300/80">
+                                Submitted{' '}
+                                {formatDate(pending_request.submitted_at)}.
+                                Finance will confirm the payout and close your
+                                accounts.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                <div>
+                                    <dt className="text-xs font-semibold tracking-wide text-amber-800/80 uppercase dark:text-amber-300/80">
+                                        Total savings
+                                    </dt>
+                                    <dd className="text-lg font-bold">
+                                        {formatCurrency(
+                                            pending_request.total_savings,
+                                        )}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-xs font-semibold tracking-wide text-amber-800/80 uppercase dark:text-amber-300/80">
+                                        Exit fee (
+                                        {pending_request.fee_percentage}%)
+                                    </dt>
+                                    <dd className="text-lg font-bold text-red-700 dark:text-red-400">
+                                        −
+                                        {formatCurrency(
+                                            pending_request.fee_amount,
+                                        )}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-xs font-semibold tracking-wide text-amber-800/80 uppercase dark:text-amber-300/80">
+                                        Net payout
+                                    </dt>
+                                    <dd className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
+                                        {formatCurrency(
+                                            pending_request.net_payout,
+                                        )}
+                                    </dd>
+                                </div>
+                            </dl>
+
+                            {pending_request.reason && (
+                                <p className="rounded-lg border border-amber-200 bg-white/70 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                                    Your note: {pending_request.reason}
+                                </p>
+                            )}
+
+                            <Dialog
+                                open={cancelOpen}
+                                onOpenChange={setCancelOpen}
+                            >
+                                <DialogTrigger asChild>
+                                    <Button variant="outline">
+                                        Cancel application
+                                    </Button>
+                                </DialogTrigger>
+                                <DialogContent>
+                                    <DialogHeader>
+                                        <DialogTitle>
+                                            Cancel exit application?
+                                        </DialogTitle>
+                                        <DialogDescription>
+                                            Your savings stay untouched and your
+                                            membership continues. You can apply
+                                            again later.
+                                        </DialogDescription>
+                                    </DialogHeader>
+                                    <form onSubmit={cancel}>
+                                        <DialogFooter className="gap-2">
+                                            <DialogClose asChild>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                >
+                                                    Keep application
+                                                </Button>
+                                            </DialogClose>
+                                            <Button
+                                                type="submit"
+                                                variant="destructive"
+                                                disabled={cancelProcessing}
+                                            >
+                                                Cancel application
+                                            </Button>
+                                        </DialogFooter>
+                                    </form>
+                                </DialogContent>
+                            </Dialog>
+                        </CardContent>
+                    </Card>
+                ) : (
+                    <>
+                        {hasBlockingLoans && (
+                            <Card className="border-red-300 bg-red-50/60 dark:border-red-800 dark:bg-red-950/30">
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2 text-red-800 dark:text-red-300">
+                                        <AlertTriangle className="size-5" />
+                                        Settle your loans first
+                                    </CardTitle>
+                                    <CardDescription className="text-red-800/80 dark:text-red-300/80">
+                                        A member cannot exit while a loan is
+                                        still being repaid. Clear the loans
+                                        below, then apply again.
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <ul className="divide-y divide-red-200 dark:divide-red-900">
+                                        {blocking_loans.map((loan) => (
+                                            <li
+                                                key={loan.id}
+                                                className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+                                            >
+                                                <span className="font-medium">
+                                                    Loan #
+                                                    {loan.id
+                                                        .slice(-8)
+                                                        .toUpperCase()}
+                                                </span>
+                                                <span className="rounded-full border border-red-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
+                                                    {LOAN_STATUS_LABELS[
+                                                        loan.status
+                                                    ] ?? loan.status}
+                                                </span>
+                                                <span className="font-semibold">
+                                                    Outstanding{' '}
+                                                    {formatCurrency(
+                                                        loan.balance,
+                                                    )}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </CardContent>
+                            </Card>
+                        )}
+
+                        {!hasSavings && (
+                            <Card>
+                                <CardContent className="flex flex-col items-center gap-2 py-10 text-center">
+                                    <Wallet className="size-8 text-muted-foreground" />
+                                    <p className="font-semibold">
+                                        No savings balance
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">
+                                        There is nothing to pay out right now.
+                                    </p>
+                                </CardContent>
+                            </Card>
+                        )}
+
+                        {hasSavings && (
+                            <>
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                    <Card>
+                                        <CardContent className="space-y-1 pt-6">
+                                            <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                                <Wallet className="size-4 text-primary" />
+                                                Total savings
+                                            </div>
+                                            <p className="text-2xl font-bold tracking-tight">
+                                                {formatCurrency(total_savings)}
+                                            </p>
+                                        </CardContent>
+                                    </Card>
+                                    <Card>
+                                        <CardContent className="space-y-1 pt-6">
+                                            <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                                <ShieldCheck className="size-4 text-red-600" />
+                                                Exit fee ({fee_percentage}%)
+                                            </div>
+                                            <p className="text-2xl font-bold tracking-tight text-red-700 dark:text-red-400">
+                                                −{formatCurrency(fee_amount)}
+                                            </p>
+                                        </CardContent>
+                                    </Card>
+                                    <Card className="border-emerald-300 dark:border-emerald-800">
+                                        <CardContent className="space-y-1 pt-6">
+                                            <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-emerald-700 uppercase dark:text-emerald-400">
+                                                <CheckCircle2 className="size-4" />
+                                                Net payout
+                                            </div>
+                                            <p className="text-2xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400">
+                                                {formatCurrency(net_payout)}
+                                            </p>
+                                        </CardContent>
+                                    </Card>
+                                </div>
+
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>
+                                            What will be paid out
+                                        </CardTitle>
+                                        <CardDescription>
+                                            The fee is applied to each savings
+                                            account balance.
+                                        </CardDescription>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-sm">
+                                                <thead>
+                                                    <tr className="border-b-2 border-border text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                                        <th className="py-2 pr-4">
+                                                            Account
+                                                        </th>
+                                                        <th className="py-2 pr-4 text-right">
+                                                            Balance
+                                                        </th>
+                                                        <th className="py-2 pr-4 text-right">
+                                                            Fee
+                                                        </th>
+                                                        <th className="py-2 text-right">
+                                                            Payout
+                                                        </th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {accounts.map((account) => (
+                                                        <tr
+                                                            key={account.id}
+                                                            className="border-b border-border/60 last:border-0"
+                                                        >
+                                                            <td className="py-3 pr-4 font-medium">
+                                                                {account.name}
+                                                            </td>
+                                                            <td className="py-3 pr-4 text-right tabular-nums">
+                                                                {formatCurrency(
+                                                                    account.balance,
+                                                                )}
+                                                            </td>
+                                                            <td className="py-3 pr-4 text-right text-red-700 tabular-nums dark:text-red-400">
+                                                                −
+                                                                {formatCurrency(
+                                                                    account.fee,
+                                                                )}
+                                                            </td>
+                                                            <td className="py-3 text-right font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                                                                {formatCurrency(
+                                                                    account.payout,
+                                                                )}
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+
+                                <Card className="border-red-200 dark:border-red-900">
+                                    <CardHeader>
+                                        <CardTitle>
+                                            Apply to end membership
+                                        </CardTitle>
+                                        <CardDescription>
+                                            This closes all your savings
+                                            accounts and ends your access to the
+                                            member portal. Finance must approve
+                                            the payout before it happens.
+                                        </CardDescription>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <Dialog
+                                            open={confirmOpen}
+                                            onOpenChange={setConfirmOpen}
+                                        >
+                                            <DialogTrigger asChild>
+                                                <Button
+                                                    variant="destructive"
+                                                    disabled={!canApply}
+                                                    className="font-semibold"
+                                                >
+                                                    <DoorOpen className="size-4" />
+                                                    Apply to end membership
+                                                </Button>
+                                            </DialogTrigger>
+                                            <DialogContent>
+                                                <DialogHeader>
+                                                    <DialogTitle>
+                                                        Submit exit application?
+                                                    </DialogTitle>
+                                                    <DialogDescription>
+                                                        You will receive{' '}
+                                                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                                            {formatCurrency(
+                                                                net_payout,
+                                                            )}
+                                                        </span>{' '}
+                                                        after the{' '}
+                                                        {fee_percentage}% fee
+                                                        once finance approves.
+                                                        This cannot be undone
+                                                        after approval.
+                                                    </DialogDescription>
+                                                </DialogHeader>
+                                                <form
+                                                    onSubmit={submit}
+                                                    className="space-y-4"
+                                                >
+                                                    <div className="space-y-2">
+                                                        <Label htmlFor="reason">
+                                                            Reason for leaving
+                                                            (optional)
+                                                        </Label>
+                                                        <Textarea
+                                                            id="reason"
+                                                            value={data.reason}
+                                                            onChange={(e) =>
+                                                                setData(
+                                                                    'reason',
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            placeholder="Tell the cooperative why you are leaving"
+                                                            rows={3}
+                                                        />
+                                                        <InputError
+                                                            message={
+                                                                errors.reason
+                                                            }
+                                                        />
+                                                    </div>
+                                                    <DialogFooter className="gap-2">
+                                                        <DialogClose asChild>
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                            >
+                                                                Not now
+                                                            </Button>
+                                                        </DialogClose>
+                                                        <Button
+                                                            type="submit"
+                                                            variant="destructive"
+                                                            disabled={
+                                                                processing
+                                                            }
+                                                        >
+                                                            Submit application
+                                                        </Button>
+                                                    </DialogFooter>
+                                                </form>
+                                            </DialogContent>
+                                        </Dialog>
+                                    </CardContent>
+                                </Card>
+                            </>
+                        )}
+                    </>
+                )}
+            </div>
+        </>
+    );
+}
+
+MembershipExit.layout = {
+    breadcrumbs: [
+        {
+            title: 'End membership',
+            href: '/portal/membership/exit',
+        },
+    ],
+};

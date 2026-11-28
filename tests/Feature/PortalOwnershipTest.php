@@ -51,7 +51,6 @@ it('returns 404 when a member mutates another members savings account', function
         ->assertNotFound();
 })->with([
     'deposit' => ['portal.savings.deposits.store'],
-    'withdraw' => ['portal.savings.withdraw'],
     'commitment' => ['portal.savings.commitment.update'],
 ]);
 

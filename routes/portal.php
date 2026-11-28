@@ -9,6 +9,7 @@ use App\Http\Controllers\Portal\Auth\LogoutController;
 use App\Http\Controllers\Portal\DashboardController;
 use App\Http\Controllers\Portal\KycController;
 use App\Http\Controllers\Portal\LoanController;
+use App\Http\Controllers\Portal\MembershipExitController;
 use App\Http\Controllers\Portal\NotificationController;
 use App\Http\Controllers\Portal\PushSubscriptionController;
 use App\Http\Controllers\Portal\SavingsController;
@@ -82,9 +83,15 @@ Route::prefix('portal')->name('portal.')->group(function (): void {
                 Route::post('/accounts', [SavingsController::class, 'storeAccount'])->name('accounts.store');
                 Route::post('/{account}/deposit', [SavingsController::class, 'deposit'])->name('deposits.store');
                 Route::post('/{account}/commitment', [SavingsController::class, 'updateCommitment'])->name('commitment.update');
-                Route::post('/{account}/withdraw', [SavingsController::class, 'withdraw'])->name('withdraw');
                 Route::get('/{account}/statement', [StatementController::class, 'savingsStatement'])->name('statement');
                 Route::get('/{account}', [SavingsController::class, 'show'])->name('show');
+            });
+
+            // Membership exit — the only path for a member to withdraw savings.
+            Route::prefix('membership')->name('membership.')->group(function (): void {
+                Route::get('/exit', [MembershipExitController::class, 'index'])->name('exit.index');
+                Route::post('/exit', [MembershipExitController::class, 'store'])->name('exit.store');
+                Route::delete('/exit', [MembershipExitController::class, 'destroy'])->name('exit.destroy');
             });
 
             // Loans Module

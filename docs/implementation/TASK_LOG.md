@@ -1423,3 +1423,48 @@ Inertia visits and 302 for plain form posts, so the checkout redirect is asserte
 the `X-Inertia` header. Paystack charges above the declared amount are rejected as
 mismatches rather than partially credited; refunds/settlement reconciliation stay out of
 scope for this gap.
+
+---
+
+## 2026-11-28T09:10Z — EXIT-01 — completed
+
+Owner: AI assistant
+Summary: Implemented membership exit as the only member savings withdrawal path.
+Members submit an exit application; the system blocks members with any non-terminal
+loan (pending/approved/active/defaulted) and snapshots the configured fee percentage
+and per-account fee/payout split. Finance approves through a new admin queue, which
+re-checks loans, closes every open savings account, pauses recurring debits, writes
+`withdrawal` + `fee` contributions, posts one balanced journal (debit `savings.control`,
+credit `cash.bank` and `revenue.fees`), and marks the member `exited` (login blocked,
+history retained). Removed the direct portal withdrawal route/controller method and the
+`savings.member_withdrawals_enabled` flag. Added the `savings.withdrawal_fee_percentage`
+admin setting (0–100, default 0) with a settings UI field, plus `members.exit.view` /
+`members.exit.approve` permissions and admin navigation.
+Files: `database/migrations/2026_11_28_070000_add_exited_status_to_users_table.php`,
+`database/migrations/2026_11_28_070100_create_membership_exit_requests_table.php`,
+`app/Models/MembershipExitRequest.php`, `app/Models/User.php`,
+`app/Services/MembershipExitService.php`,
+`app/Http/Controllers/Portal/MembershipExitController.php`,
+`app/Http/Controllers/Admin/MembershipExitController.php`,
+`app/Http/Controllers/Portal/SavingsController.php`,
+`app/Http/Controllers/Admin/SavingsController.php`, `app/Http/Middleware/MemberActive.php`,
+`app/Http/Controllers/Portal/Auth/LoginController.php`,
+`app/Http/Controllers/Admin/SettingController.php`, `routes/portal.php`, `routes/admin.php`,
+`database/seeders/RbacSeeder.php`, `resources/js/pages/portal/membership/exit.tsx`,
+`resources/js/pages/admin/membership-exits/index.tsx`,
+`resources/js/pages/admin/settings/edit.tsx`, `resources/js/components/app-sidebar.tsx`,
+`resources/js/layouts/AdminLayout.tsx`, `tests/Feature/MembershipExitTest.php`,
+`tests/Feature/SavingsCoreTest.php`, `tests/Feature/SavingsConcurrencyTest.php`,
+`tests/Feature/PortalOwnershipTest.php`, deleted `config/savings.php`
+Verification:
+- `artisan test --compact tests/Feature/MembershipExitTest.php` → 13 passed (86 assertions)
+- `artisan test --compact` (full suite) → 466 passed (2884 assertions)
+- `vendor/bin/phpstan analyse` → no errors
+- `npm run types:check` → no errors; `npx eslint` on changed pages → no warnings
+- `npm run build` → succeeded; `pint --dirty` → passed
+- `artisan route:list --path=membership` shows the portal + admin exit routes;
+  `--path=portal/savings` confirms `/portal/savings/{account}/withdraw` is gone
+Follow-ups: guarantor obligations on other members' loans are not checked; payout bank
+details are not captured (admin records the disbursement outside the system); run
+`php artisan migrate --force` and re-run `db:seed --class=RbacSeeder` on deploy to add
+the new permissions.

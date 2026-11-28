@@ -36,6 +36,8 @@ final class RbacSeeder extends Seeder
             'members.delete' => 'Delete Members',
             'members.impersonate' => 'Impersonate Members',
             'members.kyc.verify' => 'Verify Member KYC',
+            'members.exit.view' => 'View Membership Exits',
+            'members.exit.approve' => 'Approve Membership Exits',
         ],
         'savings' => [
             'savings.plans.view' => 'View Savings Plans',
@@ -126,6 +128,7 @@ final class RbacSeeder extends Seeder
             'description' => 'General administrative access.',
             'permissions' => [
                 'members.view', 'members.create', 'members.edit', 'members.kyc.verify',
+                'members.exit.view', 'members.exit.approve',
                 'savings.plans.view', 'savings.contributions.view', 'savings.contributions.record',
                 'savings.contributions.approve', 'savings.payouts.view', 'loans.view', 'loans.apply',
                 'reports.view', 'reports.financial', 'audit.view', 'accounting.dashboard.view', 'accounting.suppliers.manage',
@@ -157,7 +160,7 @@ final class RbacSeeder extends Seeder
                 'members.view', 'savings.plans.view', 'savings.contributions.view',
                 'savings.payouts.view', 'loans.view', 'reports.view', 'reports.export',
                 'reports.financial', 'audit.view', 'audit.export', 'accounting.ledger.view',
-                'commerce.orders.view',
+                'commerce.orders.view', 'members.exit.view',
             ],
         ],
         'member' => [

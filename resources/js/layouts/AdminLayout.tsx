@@ -82,6 +82,11 @@ const NAV_MENU: NavEntry[] = [
                 url: '/admin/members',
                 permission: 'members.view',
             },
+            {
+                label: 'Membership Exits',
+                url: '/admin/membership-exits',
+                permission: 'members.exit.view',
+            },
             { label: 'Loans', url: '/admin/loans', permission: 'loans.view' },
         ],
     },
