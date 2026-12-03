@@ -299,13 +299,22 @@ sale item; fulfilment is idempotent.
    the schedule sums to the new balance with due dates and paid rows untouched.
    A return on an unpaid credit sale credits `receivable.members` and is allocated against
    that sale's `member_receivables` row, keeping the AR register and control account equal.
+   Savings refunds are allowed for a credit sale only once it is fully paid; unpaid and
+   part-paid credit returns must use `credit_note`, so approving a return never creates a
+   savings deposit while also clearing debt that was not collected. Request and approval
+   both enforce this rule.
    The same return lowers the sale's pending `sale_payments` amount to the remaining
    collectible balance, so a later payment confirmation settles only what is still owed
    instead of over-crediting the register. A credit return may not exceed what the sale
    still owes (register outstanding less other `requested` returns): anything above it
    would settle the member's unrelated charges, so request and approval both refuse it.
    The same cap is re-checked at approval, so a part payment confirmed after the request
-   blocks approval instead of spilling.
+   blocks approval instead of spilling. A legacy credit sale with no sale-specific
+   register row must be reconciled before a credit-note return can be requested or
+   approved; run `athrift:reconstruct-credit-sale-receivables` (dry run first, then
+   `--apply`, optionally with `--sale=<ulid>`) to rebuild it from ledger evidence without
+   double counting an existing opening balance. The service does not fall back to order
+   total less payments, and return allocation never spills into another charge.
 5. Mark `completed`; order becomes `refunded` if fully returned. A full loan return
    completes the loan and deletes any remaining unpaid instalments.
 6. Refunding the rest of an order that has completed returns is allowed: the refund is the

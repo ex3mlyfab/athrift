@@ -39,9 +39,10 @@ it('posts a share purchase to share capital', function () {
 
 it('does not double post a replayed share purchase', function () {
     $service = app(EquityService::class);
+    $member = User::factory()->create();
 
-    $service->purchaseShares(User::factory()->create()->id, 5000.0, 'SH-002');
-    $service->purchaseShares(User::factory()->create()->id, 5000.0, 'SH-002');
+    $service->purchaseShares($member->id, 5000.0, 'SH-002');
+    $service->purchaseShares($member->id, 5000.0, 'SH-002');
 
     expect(JournalEntry::where('idempotency_key', 'share.purchase:SH-002')->count())->toBe(1);
 });

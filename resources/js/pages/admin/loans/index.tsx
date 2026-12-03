@@ -1,4 +1,4 @@
-import { Head, useForm, router } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { SortingState, VisibilityState } from '@tanstack/react-table';
 import {
@@ -7,17 +7,19 @@ import {
     flexRender,
 } from '@tanstack/react-table';
 import {
-    Briefcase,
-    CreditCard,
-    Banknote,
-    Clock,
-    Plus,
-    CheckCircle,
-    XCircle,
-    HandCoins,
-    Search,
-    Download,
+    AlertTriangle,
     ArrowUpDown,
+    BadgeDollarSign,
+    Banknote,
+    Briefcase,
+    CheckCircle,
+    Clock,
+    CreditCard,
+    Download,
+    HandCoins,
+    Plus,
+    Search,
+    XCircle,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import InputError from '@/components/input-error';
@@ -37,6 +39,19 @@ interface LoanProduct {
     max_amount: string | null;
 }
 
+interface LoanRecord {
+    id: string;
+    status: string;
+    balance: string;
+    interest_upfront?: boolean;
+    user?: {
+        name?: string;
+        first_name?: string;
+        last_name?: string;
+    } | null;
+    product?: { name: string } | null;
+}
+
 interface Props {
     products: LoanProduct[];
     loans: any; // paginated
@@ -47,6 +62,7 @@ interface Props {
         pending_count: number;
     };
     filters?: any;
+    can: { payoff: boolean };
 }
 
 export default function AdminLoansIndex({
@@ -54,6 +70,7 @@ export default function AdminLoansIndex({
     loans,
     stats,
     filters = {},
+    can,
 }: Props) {
     const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
@@ -79,6 +96,19 @@ export default function AdminLoansIndex({
     const [search, setSearch] = useState(filters.search || '');
     const [isImportOpen, setIsImportOpen] = useState(false);
     const [importFile, setImportFile] = useState<File | null>(null);
+    const [payoffLoan, setPayoffLoan] = useState<LoanRecord | null>(null);
+    const [paymentMethod, setPaymentMethod] = useState('bank_transfer');
+    const [settlingPayoff, setSettlingPayoff] = useState(false);
+    const { errors: pageErrors } = usePage<{
+        errors: Record<string, string>;
+    }>().props;
+
+    const payoffMemberName =
+        payoffLoan?.user?.name ||
+        [payoffLoan?.user?.first_name, payoffLoan?.user?.last_name]
+            .filter(Boolean)
+            .join(' ') ||
+        'Member';
 
     const formatCurrency = (amount: number | string) => {
         return new Intl.NumberFormat('en-NG', {
@@ -141,6 +171,25 @@ export default function AdminLoansIndex({
         ) {
             router.post(`/admin/loans/${loanId}/disburse`);
         }
+    };
+
+    const submitPayoff = (e: React.FormEvent) => {
+        e.preventDefault();
+
+        if (!payoffLoan) {
+            return;
+        }
+
+        setSettlingPayoff(true);
+        router.post(
+            `/admin/loans/${payoffLoan.id}/payoff`,
+            { payment_method: paymentMethod },
+            {
+                preserveScroll: true,
+                onSuccess: () => setPayoffLoan(null),
+                onFinish: () => setSettlingPayoff(false),
+            },
+        );
     };
 
     const handleImport = (e: React.FormEvent) => {
@@ -283,11 +332,27 @@ export default function AdminLoansIndex({
                                 <HandCoins className="mr-1 h-4 w-4" /> Disburse
                             </Button>
                         )}
+                        {can.payoff &&
+                            row.original.status === 'active' &&
+                            Number(row.original.balance) > 0 && (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-300 dark:hover:bg-indigo-950"
+                                    onClick={() => {
+                                        setPayoffLoan(row.original);
+                                        setPaymentMethod('bank_transfer');
+                                    }}
+                                >
+                                    <BadgeDollarSign className="mr-1 h-4 w-4" />
+                                    Settle early
+                                </Button>
+                            )}
                     </div>
                 ),
             },
         ],
-        [],
+        [can.payoff],
     );
 
     const table = useReactTable({
@@ -615,6 +680,149 @@ export default function AdminLoansIndex({
                     </div>
                 )}
             </div>
+
+            {/* Early Payoff Modal */}
+            <Dialog.Root
+                open={payoffLoan !== null}
+                onOpenChange={(open) => {
+                    if (!open && !settlingPayoff) {
+                        setPayoffLoan(null);
+                    }
+                }}
+            >
+                <Dialog.Portal>
+                    <Dialog.Overlay className="fixed inset-0 z-40 bg-slate-950/60" />
+                    <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+                        <Dialog.Title className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                            Settle loan early
+                        </Dialog.Title>
+                        <Dialog.Description className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                            Confirm that the full outstanding balance has been
+                            received. This closes the loan and posts the
+                            repayment journal.
+                        </Dialog.Description>
+
+                        {payoffLoan && (
+                            <form
+                                onSubmit={submitPayoff}
+                                className="mt-6 space-y-5"
+                            >
+                                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60">
+                                    <p className="font-semibold text-slate-900 dark:text-slate-100">
+                                        {payoffMemberName}
+                                    </p>
+                                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                                        {payoffLoan.product?.name ||
+                                            'Loan product'}
+                                    </p>
+                                    <div className="mt-4 flex items-end justify-between gap-4">
+                                        <div>
+                                            <p className="text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-300">
+                                                Outstanding balance
+                                            </p>
+                                            <p className="mt-1 text-2xl font-bold text-slate-950 dark:text-white">
+                                                {formatCurrency(
+                                                    payoffLoan.balance,
+                                                )}
+                                            </p>
+                                        </div>
+                                        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                            Active loan
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+                                    <AlertTriangle
+                                        className="mt-0.5 h-5 w-5 shrink-0"
+                                        aria-hidden="true"
+                                    />
+                                    <p>
+                                        <strong>
+                                            Full balance is collected.
+                                        </strong>{' '}
+                                        {payoffLoan.interest_upfront
+                                            ? 'Interest was deducted upfront, so this payoff is principal only.'
+                                            : 'Remaining scheduled interest is included; there is no early-settlement rebate.'}
+                                    </p>
+                                </div>
+
+                                <div className="space-y-1">
+                                    <Label htmlFor="payoff_payment_method">
+                                        Payment method
+                                    </Label>
+                                    <select
+                                        id="payoff_payment_method"
+                                        value={paymentMethod}
+                                        onChange={(e) =>
+                                            setPaymentMethod(e.target.value)
+                                        }
+                                        disabled={settlingPayoff}
+                                        className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                                    >
+                                        <option value="bank_transfer">
+                                            Bank transfer
+                                        </option>
+                                        <option value="cash">Cash</option>
+                                        <option value="savings">
+                                            Member savings
+                                        </option>
+                                        <option value="tscc">
+                                            TSCC / salary deduction
+                                        </option>
+                                    </select>
+                                    <InputError
+                                        message={pageErrors.payment_method}
+                                    />
+                                    {paymentMethod === 'savings' && (
+                                        <p className="pt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                                            The full amount is withdrawn from
+                                            the member's available savings
+                                            accounts. Settlement is blocked if
+                                            the available balance is
+                                            insufficient.
+                                        </p>
+                                    )}
+                                </div>
+
+                                {pageErrors.error && (
+                                    <div
+                                        role="alert"
+                                        className="flex gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300"
+                                    >
+                                        <AlertTriangle
+                                            className="h-5 w-5 shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                        <span>{pageErrors.error}</span>
+                                    </div>
+                                )}
+
+                                <div className="flex justify-end gap-3">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={settlingPayoff}
+                                        onClick={() => setPayoffLoan(null)}
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        type="submit"
+                                        disabled={settlingPayoff}
+                                        className="bg-indigo-600 text-white hover:bg-indigo-700 active:bg-indigo-800"
+                                    >
+                                        <BadgeDollarSign className="mr-2 h-4 w-4" />
+                                        {settlingPayoff
+                                            ? 'Settling...'
+                                            : 'Confirm full settlement'}
+                                    </Button>
+                                </div>
+                            </form>
+                        )}
+                    </Dialog.Content>
+                </Dialog.Portal>
+            </Dialog.Root>
 
             {/* Import CSV Modal */}
             <Dialog.Root open={isImportOpen} onOpenChange={setIsImportOpen}>

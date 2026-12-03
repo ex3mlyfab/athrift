@@ -129,7 +129,7 @@ class StockAdjustmentService
     private function decrease($batches, int $quantity): array
     {
         $remaining = $quantity;
-        $amount = 0.0;
+        $amountKobo = 0;
         $firstBatch = null;
 
         foreach ($batches as $batch) {
@@ -139,22 +139,16 @@ class StockAdjustmentService
 
             $take = min((int) $batch->quantity_current, $remaining);
 
-            $batch->quantity_current -= $take;
-
-            if ($batch->quantity_current === 0) {
-                $batch->status = BatchStatus::Depleted;
-            }
-
+            $amountKobo += $batch->consume($take);
             $batch->save();
 
-            $amount += $take * (float) $batch->unit_cost;
             $remaining -= $take;
             $firstBatch ??= $batch;
         }
 
-        $averageCost = $quantity > 0 ? $amount / $quantity : 0.0;
+        $averageCost = $quantity > 0 ? ($amountKobo / $quantity) / 100 : 0.0;
 
-        return [$firstBatch, $averageCost, $amount];
+        return [$firstBatch, $averageCost, $amountKobo / 100];
     }
 
     /**

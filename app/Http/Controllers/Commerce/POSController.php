@@ -41,7 +41,7 @@ class POSController extends Controller
                 ];
             });
 
-        return Inertia::render('Commerce/POS', [
+        return Inertia::render('admin/commerce/pos', [
             'products' => $products,
             'members' => $members,
             'loanProducts' => LoanProduct::where('is_active', true)

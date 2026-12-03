@@ -19,6 +19,8 @@ class ChartOfAccountsSeeder extends Seeder
             ['code' => '1200', 'name' => 'Accounts Receivable', 'type' => 'asset', 'description' => 'Money owed to the cooperative by members or third parties'],
             ['code' => '1300', 'name' => 'Loans Receivable', 'type' => 'asset', 'description' => 'Outstanding principal of member loans'],
             ['code' => '1400', 'name' => 'Inventory', 'type' => 'asset', 'description' => 'Goods available for sale to members'],
+            ['code' => '1150', 'name' => 'Input VAT', 'type' => 'asset', 'description' => 'Recoverable value added tax charged by suppliers'],
+            ['code' => '1500', 'name' => 'Supplier Advances', 'type' => 'asset', 'description' => 'Prepayments and unapplied credits held for suppliers'],
 
             // Liabilities (2000 - 2999)
             ['code' => '2000', 'name' => 'Accounts Payable', 'type' => 'liability', 'description' => 'Money owed by the cooperative to suppliers'],
@@ -27,6 +29,7 @@ class ChartOfAccountsSeeder extends Seeder
             ['code' => '2300', 'name' => 'Dividends Payable', 'type' => 'liability', 'description' => 'Dividends declared but not yet paid to members'],
             ['code' => '2400', 'name' => 'Members Payable', 'type' => 'liability', 'description' => 'Approved membership exits awaiting bank payout'],
             ['code' => '2500', 'name' => 'Withholding Tax Payable', 'type' => 'liability', 'description' => 'Tax withheld from dividends and owed to the tax authority'],
+            ['code' => '2600', 'name' => 'Supplier Withholding Tax Payable', 'type' => 'liability', 'description' => 'Tax withheld from supplier settlements and owed to the tax authority'],
 
             // Equity (3000 - 3999)
             ['code' => '3000', 'name' => 'Share Capital', 'type' => 'equity', 'description' => 'Mandatory shares purchased by members'],
@@ -50,6 +53,7 @@ class ChartOfAccountsSeeder extends Seeder
             ['code' => '5400', 'name' => 'Provision for Bad Debts', 'type' => 'expense', 'description' => 'Expense recognizing uncollectible loans'],
             ['code' => '5500', 'name' => 'Software & Hosting', 'type' => 'expense', 'description' => 'IT and infrastructure costs'],
             ['code' => '5600', 'name' => 'Inventory Shrinkage', 'type' => 'expense', 'description' => 'Losses from damaged, expired, or missing stock'],
+            ['code' => '5700', 'name' => 'Purchase Variance', 'type' => 'expense', 'description' => 'Approved differences between purchase orders, receipts, and supplier invoices'],
         ];
 
         foreach ($accounts as $account) {

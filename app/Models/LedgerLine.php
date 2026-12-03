@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  * @property string $journal_entry_id
  * @property string $account_id
  * @property string|null $member_id
+ * @property string|null $supplier_id
  * @property string $type 'debit' | 'credit'
  * @property string $amount
  * @property string $currency
@@ -26,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property-read Account $account
  * @property-read Model|null $reference
  * @property-read User|null $member
+ * @property-read Supplier|null $supplier
  */
 class LedgerLine extends Model
 {
@@ -37,6 +39,7 @@ class LedgerLine extends Model
         'journal_entry_id',
         'account_id',
         'member_id',
+        'supplier_id',
         'type',
         'amount',
         'currency',
@@ -83,6 +86,14 @@ class LedgerLine extends Model
     public function member(): BelongsTo
     {
         return $this->belongsTo(User::class, 'member_id');
+    }
+
+    /**
+     * @return BelongsTo<Supplier, $this>
+     */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class, 'supplier_id');
     }
 
     /**

@@ -7,12 +7,15 @@ use App\Models\Account;
 use App\Models\JournalEntry;
 use App\Models\LedgerLine;
 use App\Models\Loan;
+use App\Models\MemberReceivable;
+use App\Models\MemberReceivableAllocation;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\Role;
 use App\Models\Sale;
 use App\Models\User;
 use App\Services\AccountingService;
+use App\Services\MemberReceivableService;
 use Database\Seeders\AccountMappingSeeder;
 use Database\Seeders\ChartOfAccountsSeeder;
 use Database\Seeders\RbacSeeder;
@@ -168,13 +171,16 @@ it('applies a credit sale return against the member receivable', function () {
     $member = User::factory()->create();
     $sale = acc09Sale('CREDIT', $member);
 
+    app(MemberReceivableService::class)->chargeCreditSale($sale);
     app(AccountingService::class)->recordSaleReturn($sale, 4000.0, 0.0, 'receivable.members', 'R1');
 
     $journal = JournalEntry::where('idempotency_key', 'sale.return:'.$sale->id.':R1')->firstOrFail();
 
     expect(acc09Line($journal, '4300')->type)->toBe('debit')
         ->and(acc09Line($journal, '1200')->type)->toBe('credit')
-        ->and(acc09Line($journal, '1200')->member_id)->toBe($member->id);
+        ->and(acc09Line($journal, '1200')->member_id)->toBe($member->id)
+        ->and(MemberReceivable::sole()->outstandingKobo())->toBe(0)
+        ->and(MemberReceivableAllocation::where('type', MemberReceivableAllocation::TYPE_RETURN)->count())->toBe(1);
 });
 
 it('refuses to refund a credit sale in cash', function () {

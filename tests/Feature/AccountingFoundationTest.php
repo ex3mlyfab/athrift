@@ -13,8 +13,10 @@ uses(RefreshDatabase::class);
 it('has the ledger schema and an open fiscal period', function () {
     expect(Schema::hasColumns('fiscal_periods', ['name', 'starts_on', 'ends_on', 'status', 'closed_at', 'closed_by']))->toBeTrue()
         ->and(Schema::hasColumns('account_mappings', ['purpose', 'account_id']))->toBeTrue()
-        ->and(Schema::hasColumns('journal_entries', ['source_type', 'source_id', 'idempotency_key', 'fiscal_period_id', 'posted_by', 'reversal_of_id', 'reversal_reason']))->toBeTrue()
-        ->and(Schema::hasColumns('ledger_lines', ['member_id', 'memo']))->toBeTrue()
+        ->and(Schema::hasColumns('journal_entries', ['source_type', 'source_id', 'idempotency_key', 'payload_hash', 'fiscal_period_id', 'posted_by', 'reversal_of_id', 'reversal_reason']))->toBeTrue()
+        ->and(Schema::hasColumns('ledger_lines', ['member_id', 'supplier_id', 'memo']))->toBeTrue()
+        ->and(Schema::hasColumns('invoices', ['idempotency_key', 'request_hash']))->toBeTrue()
+        ->and(Schema::hasColumns('payment_vouchers', ['idempotency_key', 'request_hash']))->toBeTrue()
         ->and(FiscalPeriod::query()->open()->count())->toBeGreaterThanOrEqual(1);
 });
 
@@ -25,8 +27,11 @@ it('seeds the canonical chart from the database seeder', function () {
 
     expect($accounts->count())->toBeGreaterThanOrEqual(25)
         ->and($accounts->pluck('code')->duplicates())->toBeEmpty()
+        ->and($accounts->firstWhere('code', '1150')->type)->toBe('asset')
+        ->and($accounts->firstWhere('code', '1500')->type)->toBe('asset')
+        ->and($accounts->firstWhere('code', '2600')->type)->toBe('liability')
         ->and($accounts->firstWhere('code', '4500')->type)->toBe('revenue')
-        ->and($accounts->firstWhere('code', '5600')->type)->toBe('expense');
+        ->and($accounts->firstWhere('code', '5700')->type)->toBe('expense');
 
     foreach ($accounts as $account) {
         $expected = in_array($account->type, ['liability', 'equity', 'revenue'], true) ? 'credit' : 'debit';

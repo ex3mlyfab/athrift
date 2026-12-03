@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $posted_by
  * @property Carbon|null $posted_at
  * @property string|null $idempotency_key
+ * @property string|null $payload_hash
  * @property string|null $fiscal_period_id
  * @property string|null $reversal_of_id
  * @property string|null $reversal_reason
@@ -57,6 +58,7 @@ class JournalEntry extends Model
         'posted_by',
         'posted_at',
         'idempotency_key',
+        'payload_hash',
         'fiscal_period_id',
         'reversal_of_id',
         'reversal_reason',

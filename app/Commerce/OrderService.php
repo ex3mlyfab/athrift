@@ -718,7 +718,7 @@ class OrderService
      */
     private function allocateAndPersistItems(Sale $sale, array $cartItems): float
     {
-        $totalCogs = 0.0;
+        $totalCogsKobo = 0;
 
         foreach ($cartItems as $item) {
             $product = $item['product'];
@@ -747,15 +747,15 @@ class OrderService
                     'batch_id' => $usage['batch']->id,
                     'quantity' => $usage['quantity'],
                     'unit_price' => $unitPrice,
-                    'cost_at_sale' => $usage['unit_cost'],
+                    'cost_at_sale' => number_format($usage['cost_kobo'] / $usage['quantity'] / 100, 4, '.', ''),
                     'subtotal' => $unitPrice * $usage['quantity'],
                 ]);
 
-                $totalCogs += (float) $usage['unit_cost'] * $usage['quantity'];
+                $totalCogsKobo += $usage['cost_kobo'];
             }
         }
 
-        return $totalCogs;
+        return $totalCogsKobo / 100;
     }
 
     /**
@@ -788,7 +788,7 @@ class OrderService
      */
     private function allocateHeldItems(Sale $sale): float
     {
-        $totalCogs = 0.0;
+        $totalCogsKobo = 0;
 
         foreach ($sale->items()->with('product')->get() as $item) {
             if ($item->batch_id !== null) {
@@ -814,15 +814,15 @@ class OrderService
                     'batch_id' => $usage['batch']->id,
                     'quantity' => $usage['quantity'],
                     'unit_price' => $unitPrice,
-                    'cost_at_sale' => $usage['unit_cost'],
+                    'cost_at_sale' => number_format($usage['cost_kobo'] / $usage['quantity'] / 100, 4, '.', ''),
                     'subtotal' => $unitPrice * $usage['quantity'],
                 ]);
 
-                $totalCogs += (float) $usage['unit_cost'] * $usage['quantity'];
+                $totalCogsKobo += $usage['cost_kobo'];
             }
         }
 
-        return $totalCogs;
+        return $totalCogsKobo / 100;
     }
 
     /**

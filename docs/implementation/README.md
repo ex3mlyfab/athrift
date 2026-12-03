@@ -19,6 +19,7 @@ any assistant can execute a task without re-deriving context.
 | [05-PWA.md](05-PWA.md) | PWA-01..PWA-05: shipped architecture, caching policy, future work |
 | [06-QA-RELEASE.md](06-QA-RELEASE.md) | OPS-01..OPS-08: tests, CI gates, production checklist |
 | [08-COMPLETION-GAPS.md](08-COMPLETION-GAPS.md) | GAP-01..GAP-05: post-program gaps — upload dedupe, loan issuance, deposit confirmation, payments, push |
+| [11-PROCUREMENT.md](11-PROCUREMENT.md) | PROC-01..PROC-11: suppliers, purchase orders, GRNs, supplier payables, accounting, RBAC, and release plan |
 | [TASK_LOG.md](TASK_LOG.md) | **Append-only** status log. Update after every task. |
 
 ## Execution protocol

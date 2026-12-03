@@ -53,13 +53,14 @@ function sec07GrnPayload(Product $product): array
     return [
         'supplier_id' => Supplier::create(['name' => 'Acme Supplies', 'status' => 'active'])->id,
         'store_id' => Store::create(['name' => 'Main Store', 'is_active' => true])->id,
-        'received_date' => '2026-01-15',
+        'received_date' => today()->toDateString(),
         'notes' => 'January delivery',
         'items' => [
             [
                 'product_id' => $product->id,
-                'quantity' => 10,
-                'unit_cost' => 500,
+                'accepted_quantity' => 10,
+                'rejected_quantity' => 0,
+                'unit_cost' => '500.0000',
                 'expiry_date' => '2027-01-15',
             ],
         ],
@@ -79,38 +80,47 @@ it('records the acting admin when a GRN is created and confirmed', function () {
 
     expect($grn->received_by_id)->toBe($admin->id)
         ->and($grn->confirmed_by_id)->toBeNull()
-        ->and($grn->status)->toBe('received');
+        ->and($grn->status)->toBe('draft');
 
+    $checker = sec08LoginAdminWithRole('admin');
     $this->post(route('admin.commerce.grn.confirm', $grn->id))
-        ->assertRedirect();
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
 
     $grn->refresh();
 
     expect($grn->status)->toBe('confirmed')
         ->and($grn->received_by_id)->toBe($admin->id)
-        ->and($grn->confirmed_by_id)->toBe($admin->id)
+        ->and($grn->confirmed_by_id)->toBe($checker->id)
         ->and(ProductBatch::where('supplier_id', $grn->supplier_id)->count())->toBe(1)
         ->and(InventoryTransaction::where('reference_id', $grn->id)->count())->toBe(1)
         ->and(JournalEntry::where('idempotency_key', 'grn.received:'.$grn->id)->count())->toBe(1);
+
+    $journal = JournalEntry::where('idempotency_key', 'grn.received:'.$grn->id)->sole();
+
+    expect($journal->transaction_date->toDateString())->toBe(today()->toDateString())
+        ->and($journal->lines->pluck('supplier_id')->unique()->all())->toBe([$grn->supplier_id]);
 });
 
-it('lets an admin holding commerce.inventory.manage confirm a GRN', function () {
-    $admin = sec08LoginAdminWithRole('admin');
+it('lets an admin holding commerce.grn.confirm confirm another admins GRN', function () {
+    sec07LoginAdmin();
     $product = Product::factory()->create();
 
     $this->post(route('admin.commerce.grn.store'), sec07GrnPayload($product))
         ->assertRedirect();
 
     $grn = GoodsReceivedNote::firstOrFail();
+    $checker = sec08LoginAdminWithRole('admin');
 
     $this->post(route('admin.commerce.grn.confirm', $grn->id))
-        ->assertRedirect();
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
 
     expect($grn->fresh()->status)->toBe('confirmed')
-        ->and($grn->fresh()->confirmed_by_id)->toBe($admin->id);
+        ->and($grn->fresh()->confirmed_by_id)->toBe($checker->id);
 });
 
-it('forbids admins without commerce.inventory.manage from confirming a GRN', function () {
+it('forbids admins without commerce.grn.confirm from confirming a GRN', function () {
     $officer = sec08LoginAdminWithRole('loan_officer');
 
     $grn = GoodsReceivedNote::create([

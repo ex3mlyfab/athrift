@@ -64,7 +64,7 @@ export default function PortalLoansShow({ loan }: Props) {
     const handlePayoff = () => {
         if (
             confirm(
-                'Request to settle the full outstanding balance now? An admin will confirm the funds were received before the loan is closed.',
+                'Request to settle the full outstanding balance now? No early-settlement rebate applies. An admin will confirm the funds were received before the loan is closed.',
             )
         ) {
             router.post(`/portal/loans/${loan.id}/payoff`);
@@ -230,11 +230,12 @@ export default function PortalLoansShow({ loan }: Props) {
                                     </span>{' '}
                                     in one payment and close the{' '}
                                     {pendingInstalments} remaining installment
-                                    {pendingInstalments === 1 ? '' : 's'}. The
-                                    amount includes the remaining scheduled
-                                    interest, so it is not discounted. An admin
-                                    confirms the funds before the loan is
-                                    closed.
+                                    {pendingInstalments === 1 ? '' : 's'}. The{' '}
+                                    {loan.interest_upfront
+                                        ? 'Interest was deducted upfront, so this payoff is principal only.'
+                                        : 'The full balance includes all remaining scheduled interest. Early payment does not earn a rebate.'}{' '}
+                                    An admin confirms the funds before the loan
+                                    is closed.
                                 </p>
                             </div>
                             <Button
@@ -256,8 +257,7 @@ export default function PortalLoansShow({ loan }: Props) {
                         <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                             <div className="flex justify-between rounded-lg bg-gray-50 px-4 py-2">
                                 <dt className="text-gray-500">
-                                    {loan.interest_rate_category ===
-                                    'executive'
+                                    {loan.interest_rate_category === 'executive'
                                         ? 'Executive rate'
                                         : loan.interest_rate_category ===
                                             'member'

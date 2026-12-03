@@ -68,12 +68,13 @@ class LoanRepaymentService
     /**
      * Settle a loan ahead of its schedule in a single receipt.
      *
-     * The full outstanding balance is collected at once — remaining scheduled
-     * interest included, because flat interest is contractual and recognises as
-     * it is paid. The unpaid instalments are replaced by one payoff row so the
-     * schedule stops showing amounts that can never fall due, which also closes
-     * rows left behind when earlier payments were made out of order. Repeating
-     * the call after a completed payoff is a no-op.
+     * The full outstanding balance is collected at once with no early-settlement
+     * rebate — remaining scheduled interest included, because flat interest is
+     * contractual and recognises as it is paid. The unpaid instalments are
+     * replaced by one payoff row so the schedule stops showing amounts that can
+     * never fall due, which also closes rows left behind when earlier payments
+     * were made out of order. Repeating the call after a completed payoff is a
+     * no-op.
      */
     public function payOff(Loan $loan, User $processedBy, string $paymentMethod = 'bank_transfer'): void
     {

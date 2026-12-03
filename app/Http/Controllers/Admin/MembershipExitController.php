@@ -58,7 +58,14 @@ class MembershipExitController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', 'Payout confirmed and the cash journal posted.');
+        $hasCashPayout = (float) $exitRequest->net_payout + (float) $exitRequest->share_refund > 0;
+
+        return back()->with(
+            'success',
+            $hasCashPayout
+                ? 'Payout confirmed and the cash journal posted.'
+                : 'Zero-value payout confirmed. No cash journal was required.',
+        );
     }
 
     public function reversePayout(Request $request, MembershipExitRequest $exitRequest, MembershipExitService $service): RedirectResponse

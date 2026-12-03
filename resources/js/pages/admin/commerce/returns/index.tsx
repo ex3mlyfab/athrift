@@ -22,6 +22,8 @@ interface ReturnRow {
     sale: {
         id: string;
         order_no: string | null;
+        sale_type: string;
+        payment_status: string;
         member: { first_name: string; last_name: string } | null;
     } | null;
     items: ReturnLine[];
@@ -60,8 +62,41 @@ const REFUND_METHODS = [
     { value: 'loan', label: 'Reduce loan balance' },
 ];
 
+function refundMethodsForSale(sale: ReturnRow['sale']): typeof REFUND_METHODS {
+    return REFUND_METHODS.filter((option) => {
+        if (sale?.sale_type === 'LOAN') {
+            return option.value === 'loan';
+        }
+
+        if (sale?.sale_type === 'CREDIT') {
+            return (
+                option.value === 'credit_note' ||
+                (option.value === 'savings' && sale.payment_status === 'paid')
+            );
+        }
+
+        return option.value !== 'loan';
+    });
+}
+
+function defaultRefundMethod(sale: ReturnRow['sale']): string {
+    if (sale?.sale_type === 'LOAN') {
+        return 'loan';
+    }
+
+    return sale?.sale_type === 'CREDIT' ? 'credit_note' : 'cash';
+}
+
 function ReturnActions({ row }: { row: ReturnRow }) {
-    const [method, setMethod] = useState(row.refund_method ?? 'cash');
+    const availableMethods = refundMethodsForSale(row.sale);
+    const [method, setMethod] = useState(() => {
+        const requestedMethod = row.refund_method;
+
+        return requestedMethod !== null &&
+            availableMethods.some((option) => option.value === requestedMethod)
+            ? requestedMethod
+            : defaultRefundMethod(row.sale);
+    });
     const [processing, setProcessing] = useState(false);
 
     const approve = () => {
@@ -100,7 +135,7 @@ function ReturnActions({ row }: { row: ReturnRow }) {
                 onChange={(event) => setMethod(event.target.value)}
                 className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none"
             >
-                {REFUND_METHODS.map((option) => (
+                {availableMethods.map((option) => (
                     <option key={option.value} value={option.value}>
                         {option.label}
                     </option>

@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
     Wallet,
@@ -21,13 +21,25 @@ interface Journal {
     status: string;
 }
 
+interface ProcurementMetrics {
+    as_of: string;
+    accounts_payable: string;
+    overdue_accounts_payable: string;
+    supplier_advances: string;
+    unremitted_wht: string;
+    open_commitments: string;
+    match_exceptions: number;
+    reconciliation_balanced: boolean;
+}
+
 interface Props {
     totalAssets: number;
     totalLiabilities: number;
     netIncome: number;
-    accountsPayable: number;
+    accountsPayable: number | string;
     pettyCashBalance: number;
     recentActivity: Journal[];
+    procurement: ProcurementMetrics;
 }
 
 export default function Dashboard({
@@ -37,12 +49,13 @@ export default function Dashboard({
     accountsPayable,
     pettyCashBalance,
     recentActivity,
+    procurement,
 }: Props) {
-    const formatCurrency = (amount: number) => {
+    const formatCurrency = (amount: number | string) => {
         return new Intl.NumberFormat('en-NG', {
             style: 'currency',
             currency: 'NGN',
-        }).format(amount);
+        }).format(Number(amount));
     };
 
     const columns = useMemo<ColumnDef<Journal>[]>(
@@ -158,6 +171,116 @@ export default function Dashboard({
                         </p>
                     </CardContent>
                 </Card>
+            </div>
+
+            <div className="mt-8">
+                <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <h2 className="text-lg font-semibold tracking-tight">
+                            Procurement Control
+                        </h2>
+                        <p className="text-sm text-slate-600 dark:text-slate-300">
+                            Posted balances and open commitments as of{' '}
+                            {procurement.as_of}.
+                        </p>
+                    </div>
+                    <Link
+                        href="/admin/reports/procurement"
+                        className="text-sm font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-800 dark:text-indigo-300 dark:hover:text-indigo-200"
+                    >
+                        View procurement reports
+                    </Link>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    <Card>
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-sm font-semibold">
+                                Overdue Accounts Payable
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold text-amber-700 tabular-nums dark:text-amber-300">
+                                {formatCurrency(
+                                    procurement.overdue_accounts_payable,
+                                )}
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-sm font-semibold">
+                                Supplier Advances
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold tabular-nums">
+                                {formatCurrency(procurement.supplier_advances)}
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-sm font-semibold">
+                                Unremitted Withholding Tax
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold tabular-nums">
+                                {formatCurrency(procurement.unremitted_wht)}
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-sm font-semibold">
+                                Open Purchase Commitments
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold tabular-nums">
+                                {formatCurrency(procurement.open_commitments)}
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-sm font-semibold">
+                                Match Exceptions
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold text-red-700 tabular-nums dark:text-red-300">
+                                {procurement.match_exceptions}
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-sm font-semibold">
+                                Supplier Reconciliation
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <span
+                                className={`inline-flex rounded-full border px-3 py-1 text-sm font-semibold ${
+                                    procurement.reconciliation_balanced
+                                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                                        : 'border-red-300 bg-red-50 text-red-800 dark:border-red-700 dark:bg-red-950 dark:text-red-300'
+                                }`}
+                            >
+                                {procurement.reconciliation_balanced
+                                    ? 'Balanced'
+                                    : 'Review differences'}
+                            </span>
+                        </CardContent>
+                    </Card>
+                </div>
             </div>
 
             <div className="mt-8">

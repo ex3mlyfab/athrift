@@ -55,7 +55,7 @@ class CloseAccountingPeriod extends Command
             return self::FAILURE;
         }
 
-        $mismatches = $reconciliation->check();
+        $mismatches = $reconciliation->check(null, $period->ends_on);
 
         if ($mismatches !== []) {
             $this->table(

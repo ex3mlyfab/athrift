@@ -380,6 +380,8 @@ class OrderController extends Controller
                 'sale' => [
                     'id' => $return->sale->id,
                     'order_no' => $return->sale->order_no,
+                    'sale_type' => $return->sale->sale_type,
+                    'payment_status' => $return->sale->payment_status,
                     'member' => $return->sale->member === null ? null : [
                         'first_name' => $return->sale->member->first_name,
                         'last_name' => $return->sale->member->last_name,

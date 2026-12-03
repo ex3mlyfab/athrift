@@ -283,10 +283,10 @@ receipt:
 
 1. Lock the loan; a loan whose payoff row (`idempotency_key = loan.payoff:{loanId}`) already
    exists is a no-op, so retries are safe.
-2. The amount is the full `loan.balance` — remaining scheduled interest included, since flat
-   interest is contractual and recognised as it is paid. Pending instalments supply the
-   interest split (capped at the balance); upfront-interest cash loans therefore post
-   principal only.
+2. The amount is the full `loan.balance` with no early-settlement rebate — remaining
+   scheduled interest included, since flat interest is contractual and recognised as it is
+   paid. Pending instalments supply the interest split (capped at the balance);
+   upfront-interest cash loans therefore post principal only.
 3. A savings-funded payoff withdraws the balance first (key
    `loan.payoff.withdrawal:{loanId}:{account}`), then the single paid `Early payoff` row is
    written, every other unpaid row is deleted, and `settle()` posts the ledger and completes
@@ -297,7 +297,12 @@ Members cannot settle a loan themselves: `POST /portal/loans/{loan}/payoff`
 instalment count, exactly like an instalment request. Only an admin holding
 `loans.repayments.record` confirms via `POST /admin/loans/{loan}/payoff`
 (`admin.loans.payoff`). The portal loan page shows the outstanding balance and a **Request
-early payoff** action while the loan is active.
+early payoff** action while the loan is active. The admin loans index exposes the matching
+**Settle early** action for active loans with a positive balance through `can.payoff`; its
+confirmation dialog shows the exact amount, explains that remaining scheduled interest is
+included (upfront-interest cash loans are principal only), and requires a payment method.
+Savings-funded settlement warns that the member's available savings must cover the full
+balance, and server-side errors stay visible in the dialog.
 
 `LoanRepaymentService` needs no change: with `interest_portion = 0` it credits only
 `loan.receivable` and marks the loan `completed` at zero balance.

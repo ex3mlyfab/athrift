@@ -1,6 +1,7 @@
 <?php
 
 use App\Accounting\Exceptions\ClosedPeriodException;
+use App\Accounting\Exceptions\IdempotencyConflictException;
 use App\Accounting\Exceptions\NonPostableAccountException;
 use App\Accounting\Exceptions\UnbalancedJournalException;
 use App\Accounting\Exceptions\UnmappedPurposeException;
@@ -11,6 +12,7 @@ use App\Models\Account;
 use App\Models\FiscalPeriod;
 use App\Models\JournalEntry;
 use App\Models\LedgerLine;
+use App\Models\Supplier;
 use App\Models\User;
 use Database\Seeders\AccountMappingSeeder;
 use Database\Seeders\ChartOfAccountsSeeder;
@@ -234,4 +236,45 @@ it('refuses to reverse a draft entry', function () {
 
     expect(fn () => app(LedgerService::class)->reverse($entry, 'Nope'))
         ->toThrow(RuntimeException::class);
+});
+
+it('tags supplier postings and preserves the dimension through reversal', function () {
+    $supplier = Supplier::create(['name' => 'Ledger Supplier']);
+    $ledger = app(LedgerService::class);
+    $entry = $ledger->post(new JournalPayload(
+        date: now(),
+        memo: 'Supplier receipt',
+        lines: [
+            JournalLine::debit('inventory', '1000.00', supplierId: $supplier->id),
+            JournalLine::credit('payable.suppliers', '1000.00', supplierId: $supplier->id),
+        ],
+        idempotencyKey: 'supplier:dimension',
+        source: $supplier,
+    ));
+
+    expect($entry->lines->pluck('supplier_id')->unique()->all())->toBe([$supplier->id])
+        ->and($ledger->supplierBalance($supplier->id, 'payable.suppliers'))->toBe('1000.00');
+
+    $reversal = $ledger->reverse($entry, 'Receipt cancelled');
+
+    expect($reversal->lines->pluck('supplier_id')->unique()->all())->toBe([$supplier->id])
+        ->and($ledger->supplierBalance($supplier->id, 'payable.suppliers'))->toBe('0.00');
+});
+
+it('rejects an idempotency key replay with a different payload', function () {
+    $ledger = app(LedgerService::class);
+    $ledger->post(ledgerTestPayload('supplier:conflict', 100_000));
+
+    expect(fn () => $ledger->post(ledgerTestPayload('supplier:conflict', 200_000)))
+        ->toThrow(IdempotencyConflictException::class);
+
+    expect(JournalEntry::count())->toBe(1)
+        ->and(LedgerLine::count())->toBe(2);
+});
+
+it('rounds decimal strings to kobo without binary floating point arithmetic', function () {
+    expect(JournalLine::toKobo('0.0049'))->toBe(0)
+        ->and(JournalLine::toKobo('0.0050'))->toBe(1)
+        ->and(JournalLine::toKobo('123456789.1234'))->toBe(12345678912)
+        ->and(fn () => JournalLine::toKobo(1.25))->toThrow(InvalidArgumentException::class);
 });

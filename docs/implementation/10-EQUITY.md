@@ -227,7 +227,8 @@ signatures and keys are unchanged, so `EquityPostingTest` keeps passing.
   `membership.exit.payout:{exitRequestId}` for the first attempt and
   `membership.exit.payout:{exitRequestId}:{attempt}` afterwards, then sets `status = paid`
   with `paid_by_id`, `paid_at`, the optional bank `payout_reference` and increments
-  `payout_attempts`. Re-confirming an already-paid exit is a no-op.
+  `payout_attempts`. A zero-value payout sets the same paid state without a cash journal.
+  Re-confirming an already-paid exit is a no-op.
 - `reversePayout(MembershipExitRequest, User $admin, string $reason)` — finance reports the
   transfer failed or was recalled (`POST /admin/membership-exits/{id}/reverse-payout`,
   `admin.membership-exits.reverse-payout`, permission `members.exit.approve`, reason
@@ -236,8 +237,10 @@ signatures and keys are unchanged, so `EquityPostingTest` keeps passing.
   `membership.exit.payout_reversal:{exitRequestId}[:{attempt}]`, then returns the request to
   `approved`, clearing `paid_by_id`, `paid_at` and `payout_reference` and logging
   `membership.exit.payout_reversed` with the reason. The member stays exited and share
-  refunds are untouched; only the cash movement is corrected. Repeating the reversal is a
-  no-op (detected by `payout_attempts >= 1` while still `approved`).
+  refunds are untouched; only the cash movement is corrected. A zero-value payout has no
+  cash movement to reverse, so reversal is refused and its paid confirmation is preserved.
+  Repeating a completed positive-value reversal is a no-op (detected by
+  `payout_attempts >= 1` while still `approved`).
 - `membership_exit_requests` gains `share_quantity`, `share_refund`,
   `share_transaction_id` (null on delete), plus `payout_reference`, `paid_by_id`, `paid_at`
   and `payout_attempts` (seeded to 1 for exits already paid when it was added).

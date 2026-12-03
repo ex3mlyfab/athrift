@@ -72,6 +72,7 @@ class ReturnService
             }
 
             $this->assertWithinWindow($locked);
+            $this->assertCreditSavingsRefundAllowed($locked, $refundMethod);
 
             $return = SaleReturn::create([
                 'sale_id' => $locked->id,
@@ -178,6 +179,8 @@ class ReturnService
             if ($sale->sale_type === 'CREDIT' && ! in_array($method, ['credit_note', 'savings'], true)) {
                 throw new DomainException('Credit sale returns must be a credit note or savings credit.');
             }
+
+            $this->assertCreditSavingsRefundAllowed($sale, $method);
 
             $amount = 0.0;
             $cogs = 0.0;
@@ -354,10 +357,18 @@ class ReturnService
         }
     }
 
+    private function assertCreditSavingsRefundAllowed(Sale $sale, ?string $method): void
+    {
+        if ($sale->sale_type === 'CREDIT' && $method === 'savings' && $sale->payment_status !== 'paid') {
+            throw new DomainException('Unpaid or part-paid credit sales must be returned as a credit note, not credited to savings.');
+        }
+    }
+
     /**
      * A credit-note return lowers the receivable for this sale. Anything above
      * what the sale still owes would settle the member's unrelated charges, so
-     * the return is refused instead of spilling over.
+     * the return is refused instead of spilling over. Legacy sales without a
+     * sale-specific register row must be reconciled before they can be returned.
      */
     private function assertWithinOutstanding(Sale $sale, float $amount, ?string $excludeReturnId = null): void
     {
@@ -391,15 +402,11 @@ class ReturnService
             ->where('source_id', $sale->id)
             ->first();
 
-        if ($receivable !== null) {
-            return $receivable->outstandingKobo();
+        if ($receivable === null) {
+            throw new DomainException('This credit sale has no receivable register entry. Reconcile it before processing a credit-note return.');
         }
 
-        $paidKobo = (int) round((float) $sale->payments()
-            ->where('status', 'confirmed')
-            ->sum('amount') * 100);
-
-        return max(0, (int) round((float) $sale->total_amount * 100) - $paidKobo);
+        return $receivable->outstandingKobo();
     }
 
     private function isFullyReturned(Sale $sale): bool

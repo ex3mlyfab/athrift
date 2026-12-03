@@ -18,6 +18,7 @@ use App\Models\LoanProduct;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\SavingsPlan;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Models\UserSavingsAccount;
 use App\Services\AccountingReportService;
@@ -329,6 +330,32 @@ it('10. produces a balanced trial balance and balance sheet', function () {
     expect((float) $trial['totals']['debit'])->toBe((float) $trial['totals']['credit'])
         ->and($sheet['balanced'])->toBeTrue()
         ->and((float) $sheet['total_assets'])->toBe((float) $sheet['total_liabilities_and_equity']);
+});
+
+it('11. reconciles supplier payable tags with the AP control account', function () {
+    $suppliers = [Supplier::create(['name' => 'Invariant Supplier A']), Supplier::create(['name' => 'Invariant Supplier B'])];
+    $ledger = app(LedgerService::class);
+
+    foreach ($suppliers as $index => $supplier) {
+        $amount = 1_000 + ($index * 500);
+        $ledger->post(new JournalPayload(
+            date: now(),
+            memo: 'Supplier payable '.$supplier->name,
+            lines: [
+                JournalLine::debit('expense.admin', $amount, supplierId: $supplier->id),
+                JournalLine::credit('payable.suppliers', $amount, supplierId: $supplier->id),
+            ],
+            idempotencyKey: 'ops03:supplier:'.$supplier->id,
+        ));
+    }
+
+    $supplierTotal = array_sum(array_map(
+        fn (Supplier $supplier): int => $ledger->supplierBalanceKobo($supplier->id, 'payable.suppliers'),
+        $suppliers,
+    ));
+
+    expect($supplierTotal)->toBe(2_500)
+        ->and(JournalLine::toKobo($ledger->balance('payable.suppliers')))->toBe($supplierTotal);
 });
 
 it('flags an injected unbalanced entry when recomputing the invariant', function () {

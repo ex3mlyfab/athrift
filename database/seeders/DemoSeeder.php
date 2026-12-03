@@ -240,14 +240,21 @@ final class DemoSeeder extends Seeder
     private function seedSuppliers(): array
     {
         $names = ['Acme Wholesale', 'Greenfield Foods', 'Lagos Hardware'];
+        $suppliers = [];
 
-        return array_map(
-            fn (string $name): Supplier => Supplier::firstOrCreate(
+        foreach ($names as $index => $name) {
+            $suppliers[] = Supplier::firstOrCreate(
                 ['name' => $name],
-                ['contact_person' => 'Sales Desk', 'phone' => '08000000000', 'status' => 'active'],
-            ),
-            $names,
-        );
+                [
+                    'code' => 'SUP-DEMO-'.str_pad((string) ($index + 1), 3, '0', STR_PAD_LEFT),
+                    'contact_person' => 'Sales Desk',
+                    'phone' => '08000000000',
+                    'status' => 'active',
+                ],
+            );
+        }
+
+        return $suppliers;
     }
 
     /**

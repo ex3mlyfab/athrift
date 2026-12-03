@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Models\GoodsReceivedNote;
 use App\Models\Invoice;
 use App\Models\Permission;
+use App\Models\Product;
 use App\Models\Role;
+use App\Models\Store;
 use App\Models\Supplier;
 use App\Models\User;
 use Database\Seeders\AccountMappingSeeder;
@@ -12,6 +15,7 @@ use Database\Seeders\ChartOfAccountsSeeder;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 
 /**
  * Create an admin holding exactly the given permissions via a throwaway role.
@@ -44,6 +48,37 @@ function sec01AdminWithPermissions(array $permissions): User
     return $admin;
 }
 
+function sec01DraftGrn(User $receivedBy): GoodsReceivedNote
+{
+    $product = Product::factory()->create([
+        'type' => 'goods',
+        'is_inventory_tracked' => true,
+    ]);
+
+    $grn = GoodsReceivedNote::create([
+        'supplier_id' => Supplier::factory()->create()->id,
+        'store_id' => Store::create(['name' => 'SEC-01 GRN Store', 'is_active' => true])->id,
+        'status' => 'draft',
+        'received_by_id' => $receivedBy->id,
+        'received_date' => today(),
+        'subtotal' => '10.0000',
+        'landed_cost_total' => '10.0000',
+        'total' => '10.0000',
+    ]);
+
+    $grn->items()->create([
+        'product_id' => $product->id,
+        'quantity' => 1,
+        'accepted_quantity' => 1,
+        'unit_cost' => '10.0000',
+        'line_subtotal' => '10.0000',
+        'landed_cost' => '10.0000',
+        'total_amount' => '10.0000',
+    ]);
+
+    return $grn;
+}
+
 it('denies the admin dashboard without reports.view', function () {
     $admin = User::factory()->admin()->create();
 
@@ -68,7 +103,8 @@ dataset('admin get route capabilities', [
     'accounting dashboard' => ['admin.accounting.dashboard', 'accounting.dashboard.view'],
     'accounting journals' => ['admin.accounting.journals.index', 'accounting.journals.view'],
     'accounting bills' => ['admin.accounting.bills.index', 'accounting.bills.view'],
-    'accounting suppliers' => ['admin.accounting.suppliers.index', 'accounting.suppliers.manage'],
+    'accounting suppliers' => ['admin.accounting.suppliers.index', 'accounting.suppliers.view'],
+    'accounting supplier create' => ['admin.accounting.suppliers.create', 'accounting.suppliers.manage'],
     'accounting accounts' => ['admin.accounting.accounts.index', 'accounting.accounts.manage'],
     'accounting vouchers' => ['admin.accounting.vouchers.index', 'accounting.vouchers.manage'],
     'accounting ledger' => ['admin.accounting.ledger.index', 'accounting.ledger.view'],
@@ -87,7 +123,10 @@ dataset('admin get route capabilities', [
     'commerce orders' => ['admin.commerce.orders.index', 'commerce.orders.view'],
     'commerce returns' => ['admin.commerce.returns.index', 'commerce.returns.manage'],
     'commerce reports' => ['admin.commerce.reports.index', 'reports.view'],
-    'commerce grn' => ['admin.commerce.grn.index', 'commerce.inventory.manage'],
+    'commerce grn' => ['admin.commerce.grn.index', 'commerce.grn.view'],
+    'commerce grn create' => ['admin.commerce.grn.create', 'commerce.grn.manage'],
+    'procurement purchase orders' => ['admin.procurement.orders.index', 'procurement.orders.view'],
+    'procurement purchase order create' => ['admin.procurement.orders.create', 'procurement.orders.manage'],
     'commerce catalog products' => ['admin.commerce.catalog.products', 'commerce.catalog.manage'],
     'trial balance export' => ['admin.reports.trial-balance.export', 'reports.export'],
 ]);
@@ -107,6 +146,70 @@ it('enforces the capability boundary on admin get routes', function (string $rou
         ->get(route($routeName))
         ->assertOk();
 })->with('admin get route capabilities');
+
+dataset('proc04 grn route capabilities', [
+    'index' => ['GET', 'admin.commerce.grn.index', 'commerce.grn.view', false],
+    'create' => ['GET', 'admin.commerce.grn.create', 'commerce.grn.manage', false],
+    'store' => ['POST', 'admin.commerce.grn.store', 'commerce.grn.manage', false],
+    'print' => ['GET', 'admin.commerce.grn.print', 'commerce.grn.view', true],
+    'edit' => ['GET', 'admin.commerce.grn.edit', 'commerce.grn.manage', true],
+    'update' => ['PATCH', 'admin.commerce.grn.update', 'commerce.grn.manage', true],
+    'show' => ['GET', 'admin.commerce.grn.show', 'commerce.grn.view', true],
+    'confirm' => ['POST', 'admin.commerce.grn.confirm', 'commerce.grn.confirm', true],
+    'cancel' => ['POST', 'admin.commerce.grn.cancel', 'commerce.grn.manage', true],
+    'reverse' => ['POST', 'admin.commerce.grn.reverse', 'commerce.grn.reverse', true],
+]);
+
+it('requires the admin guard on every PROC-04 GRN route', function (string $method, string $routeName, string $permission, bool $requiresGrn) {
+    $grn = sec01DraftGrn(User::factory()->admin()->create());
+    $parameters = $requiresGrn ? ['grn' => $grn] : [];
+    $url = route($routeName, $parameters);
+
+    $this->call($method, $url)->assertRedirect(route('admin.login'));
+
+    $member = User::factory()->create();
+
+    $this->actingAs($member, 'web')
+        ->call($method, $url)
+        ->assertRedirect(route('admin.login'));
+
+    app('auth')->guard('admin')->setUser($member);
+
+    $this->call($method, $url)->assertRedirect(route('admin.login'));
+})->with('proc04 grn route capabilities');
+
+it('gates every PROC-04 GRN route with its exact capability', function (string $method, string $routeName, string $permission, bool $requiresGrn) {
+    $this->withoutVite();
+    $this->seed([ChartOfAccountsSeeder::class, AccountMappingSeeder::class]);
+
+    $grn = sec01DraftGrn(User::factory()->admin()->create());
+    $parameters = $requiresGrn ? ['grn' => $grn] : [];
+    $url = route($routeName, $parameters);
+    $payload = in_array($method, ['POST', 'PATCH'], true) ? ['reason' => 'Capability probe'] : [];
+
+    expect(Route::getRoutes()->getByName($routeName)->gatherMiddleware())->toContain('can:'.$permission);
+
+    $otherPermissions = array_values(array_diff([
+        'commerce.grn.view',
+        'commerce.grn.manage',
+        'commerce.grn.confirm',
+        'commerce.grn.reverse',
+    ], [$permission]));
+    $denied = sec01AdminWithPermissions($otherPermissions);
+
+    $this->actingAs($denied, 'admin')
+        ->call($method, $url, $payload)
+        ->assertForbidden();
+
+    $allowed = sec01AdminWithPermissions([$permission]);
+    $response = $this->actingAs($allowed, 'admin')->call($method, $url, $payload);
+
+    if ($method === 'GET') {
+        $response->assertOk();
+    } else {
+        $response->assertRedirect();
+    }
+})->with('proc04 grn route capabilities');
 
 it('renders the restored rbac and bill detail pages for authorised admins', function () {
     $this->seed([ChartOfAccountsSeeder::class, AccountMappingSeeder::class]);
@@ -178,6 +281,32 @@ it('gates write actions independently from read actions', function () {
         ->assertOk();
 });
 
+it('enforces supplier detail and banking capability boundaries', function () {
+    $this->withoutVite();
+    $this->seed([ChartOfAccountsSeeder::class, AccountMappingSeeder::class]);
+    $supplier = Supplier::factory()->withBankDetails()->create();
+    $viewer = sec01AdminWithPermissions(['accounting.suppliers.view']);
+
+    $this->actingAs($viewer, 'admin')->get(route('admin.accounting.suppliers.show', $supplier))->assertOk();
+    $this->actingAs($viewer, 'admin')->get(route('admin.accounting.suppliers.statement', $supplier))->assertOk();
+    $this->actingAs($viewer, 'admin')->get(route('admin.accounting.suppliers.edit', $supplier))->assertForbidden();
+    $this->actingAs($viewer, 'admin')->get(route('admin.accounting.suppliers.banking', $supplier))->assertForbidden();
+    $this->actingAs($viewer, 'admin')->post(route('admin.accounting.suppliers.banking.approve', $supplier))->assertForbidden();
+
+    $member = User::factory()->create();
+    app('auth')->guard('admin')->logout();
+    $this->actingAs($member, 'web')->get(route('admin.accounting.suppliers.show', $supplier))->assertRedirect(route('admin.login'));
+
+    $manager = sec01AdminWithPermissions(['accounting.suppliers.manage', 'accounting.suppliers.banking.view']);
+    $this->actingAs($manager, 'admin')->get(route('admin.accounting.suppliers.edit', $supplier))->assertOk();
+    $this->actingAs($manager, 'admin')->get(route('admin.accounting.suppliers.banking', $supplier))->assertOk();
+
+    $approver = sec01AdminWithPermissions(['accounting.suppliers.banking.approve']);
+    $this->actingAs($approver, 'admin')->post(route('admin.accounting.suppliers.banking.approve', $supplier))->assertRedirect(route('admin.accounting.suppliers.show', $supplier));
+
+    expect($supplier->fresh()->bank_details_status)->toBe('approved');
+});
+
 it('does not let members reach the admin area', function () {
     $member = User::factory()->create();
 
@@ -206,8 +335,43 @@ it('serves the point of sale only for permitted admins', function () {
     $cashier = sec01AdminWithPermissions(['commerce.sales.process']);
 
     $this->actingAs($cashier, 'admin')
+        ->get(route('admin.commerce.pos'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('admin/commerce/pos'));
+
+    $this->actingAs($cashier, 'admin')
         ->post(route('admin.commerce.pos.checkout'), [])
         ->assertStatus(302); // validation redirect — authorization passed
+});
+
+it('serves POS collection props for empty and populated catalogs', function () {
+    $cashier = sec01AdminWithPermissions(['commerce.sales.process']);
+
+    $this->actingAs($cashier, 'admin')
+        ->get(route('admin.commerce.pos'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/commerce/pos')
+            ->has('products', 0)
+            ->has('members', fn (Assert $members) => $members->etc())
+            ->has('loanProducts', 0));
+
+    $activeProduct = Product::factory()->create([
+        'name' => 'Active POS product',
+        'is_active' => true,
+    ]);
+    Product::factory()->create(['is_active' => false]);
+
+    $this->actingAs($cashier, 'admin')
+        ->get(route('admin.commerce.pos'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/commerce/pos')
+            ->has('products', 1)
+            ->where('products.0.id', $activeProduct->id)
+            ->where('products.0.name', 'Active POS product')
+            ->has('members', fn (Assert $members) => $members->etc())
+            ->has('loanProducts', 0));
 });
 
 it('declares a capability on every admin route except the auth allowlist', function () {

@@ -278,7 +278,7 @@ class LoanController extends Controller
 
         return back()->with(
             'success',
-            'Early payoff request recorded for NGN '.number_format($balance, 2).'. Pay by bank transfer or salary deduction; an admin will confirm and settle the loan once received.',
+            'Early payoff request recorded for NGN '.number_format($balance, 2).'. No early-settlement rebate applies. Pay by bank transfer or salary deduction; an admin will confirm and settle the loan once received.',
         );
     }
 }

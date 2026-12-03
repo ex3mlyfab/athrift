@@ -2236,3 +2236,559 @@ Follow-ups: a legacy credit sale with no register row still validates against th
 order-total-minus-payments fallback, so a return there can allocate beyond the sale's own
 row; the savings refund method on an unpaid credit sale still deposits to savings while
 crediting `receivable.members`, which deserves its own policy review.
+
+## 2026-11-29T05:19Z — Loan admin early-settlement screen — completed
+
+Owner: AI assistant
+Summary: Closes the payoff follow-up that the admin endpoint existed without an admin
+surface. `Admin\LoanController::index()` now exposes `can.payoff` from
+`loans.repayments.record`. The admin loans table shows **Settle early** only for active
+loans with a positive balance and that capability. Its confirmation dialog shows the
+member, product and exact outstanding amount, explains the contractual-interest treatment
+(principal only when interest was deducted upfront), requires a payment method, warns that
+savings-funded settlement needs sufficient available savings, keeps server errors visible,
+and disables repeat submission while the request is in flight. The existing payoff route,
+service and journal behavior are unchanged.
+Files: `app/Http/Controllers/Admin/LoanController.php`,
+`resources/js/pages/admin/loans/index.tsx`, `tests/Feature/LoanEarlyPayoffTest.php`,
+`docs/implementation/09-LOAN-DISBURSEMENTS.md`.
+Verification:
+- `artisan test --compact tests/Feature/LoanEarlyPayoffTest.php` → 12 passed (89 assertions)
+- `artisan test --compact` (full suite) → 625 passed (4076 assertions)
+- `vendor/bin/phpstan analyse app/Http/Controllers/Admin/LoanController.php` → no errors
+- `pint --dirty` → passed; `npm run types:check` → no errors; `npm run build` → succeeded
+- `npx prettier --check` and `npx eslint` on the page → formatting passed; no lint errors
+  (the existing TanStack `useReactTable` React Compiler warning remains)
+- No browser walkthrough was run because the dev server was not started.
+Follow-ups: the early-settlement rebate policy remains open; defaulted loans still use the
+recovery/write-off path rather than this active-loan action.
+
+## 2026-11-29T06:03Z — LOAN-PAYOFF-NO-REBATE — completed
+
+Owner: AI assistant
+Summary: Closes the open early-settlement rebate policy with the explicit decision that
+early payment earns no rebate. `LoanRepaymentService::payOff()` already collected the full
+outstanding balance, including all remaining scheduled interest, so its calculation and
+journal behavior are unchanged. The service contract, portal payoff panel, confirmation
+prompt and success message, and the accounting/loan documentation now state the policy;
+upfront-interest cash loans remain principal-only because their interest was already
+collected at disbursement. The payoff feature tests name the no-rebate outcomes explicitly
+and assert that the member-facing request message carries the policy.
+Files: `app/Services/LoanRepaymentService.php`,
+`app/Http/Controllers/Portal/LoanController.php`,
+`resources/js/pages/portal/loans/show.tsx`, `tests/Feature/LoanEarlyPayoffTest.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,09-LOAN-DISBURSEMENTS,TASK_LOG}.md`.
+Verification:
+- `artisan test --compact tests/Feature/LoanEarlyPayoffTest.php` → 12 passed (90 assertions)
+- `artisan test --compact` (full suite, final tree) → 625 passed (4077 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → passed
+- `npm run types:check` → no errors; `npm run build` → succeeded
+- `npx prettier --check` on both payoff pages → passed; `npx eslint` → no errors (the
+  existing TanStack `useReactTable` React Compiler warning remains on the admin page)
+- Authenticated browser walkthrough was not completed: Herd HTTP redirected to member
+  login and no authenticated browser session was available.
+Follow-ups: none for the rebate policy; defaulted loans still use the recovery/write-off
+path rather than the active-loan payoff action.
+
+## 2026-11-29T06:51Z — CREDIT-RETURN-SAVINGS-POLICY — completed
+
+Owner: AI assistant
+Summary: Closes the AR-07 follow-up where an unpaid or part-paid credit-sale return
+approved as `savings` both created a savings deposit and cleared `receivable.members`.
+`ReturnService` now permits savings refunds for credit sales only when `payment_status`
+is `paid`; unpaid and part-paid returns must use `credit_note`. The rule is enforced when
+the return is requested and checked again against the locked sale at approval, before any
+restock, savings contribution, journal or receivable allocation can occur. The admin order
+and returns screens expose only methods valid for the sale, default credit sales to a credit
+note, and explain the restriction. Fully paid credit-sale savings refunds remain supported.
+Files: `app/Commerce/ReturnService.php`, `app/Http/Controllers/Admin/OrderController.php`,
+`resources/js/pages/admin/commerce/{orders/show,returns/index}.tsx`,
+`tests/Feature/ReturnsTest.php`, `docs/implementation/{03-ACCOUNTING-CORE,04-MARKETPLACE,TASK_LOG}.md`.
+Verification:
+- `artisan test --compact tests/Feature/ReturnsTest.php` → 24 passed (176 assertions)
+- `artisan test --compact` (full suite) → 630 passed (4126 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → passed
+- `npm run types:check` → no errors; `npm run build` → succeeded
+- Prettier and ESLint on both changed pages → passed
+- Project-wide Prettier/ESLint still report pre-existing issues in unrelated equity/portal
+  pages; those files were left untouched
+- Authenticated browser walkthrough was not completed: Herd responded, but the in-app
+  browser navigation timed out and no authenticated admin session was available.
+Follow-ups: none for this mismatch; any legacy requested savings return on an unpaid or
+part-paid credit sale must be changed to `credit_note` before it can be approved.
+
+## 2026-11-29T07:30:50Z — CREDIT-RETURN-LEGACY-REGISTER — completed
+
+Owner: AI assistant
+Summary: Closes the return-cap follow-up for legacy credit sales without a sale-specific
+receivable row. `ReturnService::saleOutstandingKobo()` no longer falls back to order total
+less confirmed payments: unpaid and part-paid credit-note returns are refused at request
+and approval until the sale has its own register entry. `MemberReceivableService` now
+allocates return-type entries only to the target sale under lock and rejects a missing or
+insufficient open sale receivable, so returns, refunds and cancellations cannot spill into
+unrelated member charges. Cash settlements keep their existing sale-first, oldest-next
+allocation behavior.
+Files: `app/Commerce/ReturnService.php`, `app/Services/MemberReceivableService.php`,
+`tests/Feature/{ReturnsTest,MemberReceivableTest,SalesPostingTest}.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,04-MARKETPLACE,06-QA-RELEASE,TASK_LOG}.md`.
+Verification:
+- `artisan test --compact tests/Feature/SalesPostingTest.php tests/Feature/ReturnsTest.php tests/Feature/MemberReceivableTest.php`
+  → 51 passed (349 assertions)
+- `artisan test --compact` (full suite, final tree) → 634 passed (4151 assertions)
+- `vendor/bin/phpstan analyse app/Commerce/ReturnService.php app/Services/MemberReceivableService.php`
+  → no errors; `pint --dirty` → passed; `git diff --check` → passed
+- No frontend files changed for this task, so types/build and a browser walkthrough were
+  not rerun.
+Follow-ups: legacy sale-specific receivable rows still need manual reconstruction before
+credit-note returns can proceed; `athrift:backfill-receivables` creates only member-level
+opening rows. Zero-value payout reversal and production deploy/authenticated browser
+verification remain open.
+
+## 2026-11-29T08:47:16Z — CREDIT-SALE-RECEIVABLE-RECONSTRUCTION — completed
+
+Owner: AI assistant
+Summary: Closes the legacy sale-level register reconstruction follow-up. The new
+`athrift:reconstruct-credit-sale-receivables` command previews missing `credit_sale`
+receivables by default and writes only with `--apply`; `--sale=<ulid>` limits a run to one
+sale. `CreditSaleReceivableReconstructor` derives charges, settlements and returns from
+posted `receivable.members` journals, moves matching existing allocations without changing
+their idempotency keys, and creates allocations only for unallocated ledger remainders.
+Reconstructed outstanding is offset by reducing aggregate opening rows and then consuming
+an existing positive member control-account gap, so the register and control account stay
+equal without double counting. Reversed or unexpected journals, duplicate rows,
+over-allocation, cross-member evidence, negative receivable state and insufficient
+reclassification capacity are refused. Apply mode preflights every selected sale before
+writing, uses an execution lock plus per-sale/member/account row locks, verifies
+reconciliation before commit, and appends a `member_receivable.reconstructed` activity
+entry. The operator runbook is backfill, reconstruction dry run, reconstruction `--apply`,
+then `athrift:reconcile receivables`; reruns are idempotent.
+Files: `app/Services/CreditSaleReceivableReconstructor.php`,
+`app/Console/Commands/ReconstructCreditSaleReceivables.php`, `app/Models/Sale.php`,
+`tests/Feature/CreditSaleReceivableReconstructionTest.php`,
+`docs/implementation/{03-ACCOUNTING-CORE,04-MARKETPLACE,06-QA-RELEASE,TASK_LOG}.md`.
+Verification:
+- `artisan test --compact tests/Feature/CreditSaleReceivableReconstructionTest.php`
+  → 14 passed (119 assertions)
+- `artisan test --compact` (full suite, final tree) → 648 passed (4270 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → passed;
+  `git diff --check` → passed
+- `artisan help athrift:reconstruct-credit-sale-receivables` → command and options
+  registered correctly
+- No frontend files changed for this task, so types/build and a browser walkthrough were
+  not rerun.
+Follow-ups: zero-value payout reversal and production deploy/authenticated browser
+verification remain open. Run the documented reconstruction sequence on each upgrade from
+a pre-register database before permitting credit-note returns on legacy sales.
+
+## 2026-11-29T09:00:36Z — ZERO-VALUE-PAYOUT-REVERSAL — completed
+
+Owner: AI assistant
+Summary: Closes the zero-value membership-exit payout follow-up. Confirming a payout whose
+net savings and share refund are both zero still records the paid confirmation, payer,
+timestamp, reference and attempt count, but posts no cash journal and now returns a truthful
+success message. `MembershipExitService::reversePayout()` refuses zero-value reversals
+because there is no cash movement to correct, preserving the paid state without a journal,
+status reset or reversal audit entry. The admin queue hides the reversal action for
+zero-value payouts and the confirmation dialog explains that no transfer or journal is
+required. Positive-value payout and reversal behavior is unchanged.
+Files: `app/Services/MembershipExitService.php`,
+`app/Http/Controllers/Admin/MembershipExitController.php`,
+`resources/js/pages/admin/membership-exits/index.tsx`,
+`tests/Feature/MembershipExitTest.php`, `docs/implementation/{10-EQUITY,TASK_LOG}.md`.
+Verification:
+- `artisan test --compact tests/Feature/MembershipExitTest.php` → 35 passed (289 assertions)
+- `artisan test --compact` (full suite, final tree) → 650 passed (4290 assertions)
+- `vendor/bin/phpstan analyse` → no errors; `pint --dirty` → passed;
+  `git diff --check` → passed
+- `npm run types:check` → no errors; `npm run build` → succeeded
+- Prettier and ESLint on the changed admin page → passed
+- Browser navigation reached the admin login, but an authenticated admin session was not
+  available for the payout-dialog walkthrough.
+Follow-ups: production deploy and authenticated browser verification remain open.
+
+## 2026-11-29T09:37Z — UI-POS-LAYOUT — completed
+
+Owner: AI assistant
+Summary: Fixed the commerce POS layout wrapper. The page now renders from the
+`admin/commerce/pos` namespace and declares `AdminLayout` as its persistent page layout,
+so the member portal `AppLayout` is no longer wrapped around the admin shell. This removes
+duplicate navigation/header chrome and nested main landmarks while preserving the POS UI.
+Files: `app/Http/Controllers/Commerce/POSController.php`,
+`resources/js/pages/Commerce/POS.tsx` (moved to `resources/js/pages/admin/commerce/pos.tsx`),
+`tests/Feature/AdminAuthorizationTest.php`, `docs/implementation/TASK_LOG.md`.
+Verification:
+- Targeted Pest filter `serves the point of sale only for permitted admins` → 1 passed
+  (15 assertions), including the `admin/commerce/pos` Inertia component assertion
+- Full Pest suite → 650 passed (4298 assertions)
+- `npm run types:check` → passed; `npm run build` → succeeded
+- Pint on both changed PHP files → passed; Prettier on the moved POS page → passed;
+  `git diff --check` → passed
+- Browser navigation reached the admin login; authenticated desktop/mobile visual
+  verification is pending user sign-in.
+Follow-ups: sign in through the selected in-app browser tab, then verify one admin shell,
+no portal sidebar, one main landmark, and no viewport overflow on the POS page.
+
+## 2026-11-29T10:02Z — BUG-POS-UNDEFINED-MAP — completed
+
+Owner: AI assistant
+Summary: Traced the reported `undefined.map` crash to `admin/commerce/pos`, not the
+TSCC upload pages, using the production manifest and minified `pos-BzHoAQeu.js` chunk.
+The POS page now defaults absent `products`, `members`, and `loanProducts` props to empty
+arrays and renders an explicit empty-catalog state instead of calling `.map()` on an
+undefined value. Added regression coverage for empty and populated POS collection props
+and inactive-product filtering; the server response contract remains unchanged.
+Files: `resources/js/pages/admin/commerce/pos.tsx`,
+`tests/Feature/AdminAuthorizationTest.php`, `docs/implementation/TASK_LOG.md`.
+Verification:
+- Targeted Pest filter `POS` after the production build → 2 passed (36 assertions)
+- Full `AdminAuthorizationTest.php` suite → 42 passed (531 assertions)
+- `npm run types:check` → passed; Prettier and ESLint on the POS page → passed
+- Scoped Pint on `tests/Feature/AdminAuthorizationTest.php` → passed
+- `git diff --check` → passed; `npm run build` → succeeded, producing
+  `public/build/assets/pos-BPeq48Un.js` with the empty state and safe defaults
+- Unauthenticated POS route returned the expected redirect to the admin login.
+Follow-ups: authenticated browser verification remains pending because the in-app
+browser has no signed-in admin session; sign in and reload the POS page to confirm the
+crash is gone in both populated and empty-catalog states.
+
+## 2026-11-29T15:16:17Z — PROC-PLAN — completed
+
+Owner: AI assistant
+Summary: Added the Phase 10 procurement and supplier-payables implementation plan. It
+covers supplier master data, purchase orders, PO-linked GRNs, three-way invoice matching,
+supplier advances and credit notes, physical returns, payments, withholding tax, the AP
+subledger, reconciliation, reporting, RBAC, maker/checker controls, admin screens, legacy
+backfill, and release verification. The plan was checked against current code and records
+the existing duplicate GRN/bill AP risk, split inventory writers, non-atomic voucher
+posting, missing supplier ledger dimension, unreliable AP dashboard, four-decimal ledger
+precision, and current same-actor GRN test. PROC-01..PROC-11 are registered with acceptance
+criteria and tests; no application behavior changed.
+Files: `docs/implementation/11-PROCUREMENT.md`,
+`docs/implementation/{00-ROADMAP,README,TASK_LOG}.md`.
+Verification:
+- Read-only architecture and RBAC/UI audits completed; plan reconciled with their findings
+- Local Markdown links in all three changed documents → valid
+- Prettier check on `11-PROCUREMENT.md` → passed
+- `git diff --check` on tracked documentation and new-plan whitespace check → passed
+- PROC IDs and dependencies match between the plan and roadmap
+- Documentation-only change: Pest, Pint, PHPStan, TypeScript, build, and browser checks were
+  not applicable and were not run
+Follow-ups: begin with PROC-01 — Accounting and RBAC foundation. Implementation has not
+started and requires a separate task.
+
+## 2026-11-29T16:06:22Z — PROC-01 — completed
+
+Owner: AI assistant
+Summary: Established the procurement accounting and RBAC foundation. Ledger lines now
+carry an indexed supplier dimension through posting and reversal; journal payload hashes
+make reused idempotency keys conflict when the payload changes; decimal parsing and GRN
+totals use integer-scaled arithmetic; GRN accounting uses the receipt business date. Added
+input VAT, supplier advances, supplier WHT payable, and purchase-variance accounts and
+mappings. Seeded granular procurement permissions plus procurement officer, storekeeper,
+accountant, and finance manager roles without broadening custom roles, and split existing
+supplier/GRN route capabilities. Supplier bills and payment vouchers now use validated,
+client-idempotent services and atomic transactions, restrict paying accounts to mapped
+cash/bank purposes, enforce active suppliers, supplier/GRN consistency, outstanding
+supplier and partial-GRN caps, and roll back document state when ledger posting fails.
+Inventory-purpose bills are blocked until matching exists. Dashboard AP now comes from the
+supplier payable control, and narrow procurement screens no longer serialize supplier
+banking details.
+Files: `app/Accounting/{JournalLine,LedgerService}.php`,
+`app/Accounting/Exceptions/IdempotencyConflictException.php`,
+`app/Commerce/Exceptions/InvalidProcurementStateException.php`, `app/Enums/PaymentVoucherStatus.php`,
+`app/Http/Controllers/Admin/Accounting/{BillController,DashboardController,PaymentVoucherController,SupplierController}.php`,
+`app/Http/Controllers/Commerce/GoodsReceivedNoteController.php`,
+`app/Http/Requests/Admin/Accounting/{StoreBillRequest,StorePaymentVoucherRequest}.php`,
+`app/Models/{GoodsReceivedNote,Invoice,JournalEntry,LedgerLine,PaymentVoucher}.php`,
+`app/Services/{AccountingService,SupplierInvoiceService,SupplierPaymentVoucherService}.php`,
+`config/procurement.php`, `database/migrations/2026_11_29_1535*.php`,
+`database/seeders/{AccountMappingSeeder,ChartOfAccountsSeeder,RbacSeeder}.php`,
+`resources/js/pages/admin/accounting/{bills/create,dashboard,vouchers/create}.tsx`,
+`routes/admin.php`, `tests/Feature/{AccountMappingTest,AccountingFoundationTest,AccountingInvariantsTest,AccountingModulesTest,AdminAuthorizationTest,EquityPostingTest,GrnFlowTest,InventoryFifoTest,LedgerServiceTest,ProcurementFoundationTest,ProcurementPostingTest}.php`,
+`docs/implementation/{00-ROADMAP,11-PROCUREMENT,TASK_LOG}.md`.
+Verification:
+- Focused PROC-01/regression set → 145 passed (1003 assertions)
+- Full `artisan test --compact` suite → 670 passed (4439 assertions)
+- `vendor/bin/phpstan analyse --no-progress` → no errors
+- `vendor/bin/pint --dirty --format agent` → passed
+- `npm run types:check` → passed; `npm run build` → succeeded
+- ESLint and Prettier on all changed React pages → passed; `git diff --check` → passed
+- Authenticated browser walkthrough was not completed: the in-app Browser could not attach
+  or create a tab in this session, so no visual/interaction result is claimed
+Follow-ups: continue with PROC-02. Legacy supplier ledger lines remain untagged until the
+PROC-10 backfill, so supplier-level payment capacity is intentionally fail-closed for those
+balances. GRN maker/checker and extraction of stock movement into `InventoryService` remain
+PROC-04 work. Authenticated browser verification of the bill/voucher forms and dashboard
+remains pending.
+
+## 2026-11-29T17:58:56Z — PROC-02 — completed
+
+Owner: AI assistant
+Summary: Implemented the supplier master and payable register. Suppliers now have unique
+codes, legal names, active/inactive/blocked status, payment terms, credit limits, VAT/WHT
+defaults, encrypted bank details, and maker/checker bank approval with masked immutable
+audit entries. Legacy `suspended` suppliers normalize to inactive, legacy codes are
+backfilled, and legacy plaintext bank details migrate to encrypted storage. Added supplier
+payables, append-only payable adjustments, and payment allocations with restrictive
+foreign keys and idempotency keys. New invoice and GRN recognition atomically creates the
+payable and ledger evidence; supplier payments allocate oldest-first or to the linked GRN
+under locks, update settled/outstanding state, and fail closed when the register cannot
+support the full amount. Supplier summaries, aging, statements, and register-to-ledger
+reconciliation now derive from posted register evidence. Built paginated supplier
+list/detail/edit/banking/statement screens, repaired supplier navigation for view-only
+roles, and kept full bank numbers out of serialized props and audit history.
+Files: `app/Enums/{SupplierStatus,SupplierBankStatus}.php`,
+`app/Models/{Supplier,SupplierPayable,SupplierPayableAdjustment,SupplierPaymentAllocation,PaymentVoucher}.php`,
+`app/Services/{SupplierMasterService,SupplierPayableService,SupplierInvoiceService,SupplierPaymentVoucherService}.php`,
+`app/Http/Controllers/Admin/Accounting/{SupplierController,DashboardController}.php`,
+`app/Http/Controllers/Commerce/GoodsReceivedNoteController.php`,
+`app/Http/Requests/Admin/Accounting/{StoreSupplierRequest,UpdateSupplierRequest,UpdateSupplierBankingRequest,StorePaymentVoucherRequest}.php`,
+`database/migrations/2026_11_29_1608*.php`,
+`database/factories/{SupplierFactory,SupplierPayableFactory,SupplierPayableAdjustmentFactory,SupplierPaymentAllocationFactory,PaymentVoucherFactory}.php`,
+`database/seeders/DemoSeeder.php`, `resources/js/layouts/AdminLayout.tsx`,
+`resources/js/pages/admin/accounting/suppliers/{create,index,show,edit,banking,statement}.tsx`,
+`routes/admin.php`, `tests/Feature/{SupplierManagementTest,ProcurementFoundationTest,AdminAuthorizationTest}.php`,
+`docs/implementation/{00-ROADMAP,11-PROCUREMENT,TASK_LOG}.md`.
+Verification:
+- `artisan test --compact tests/Feature/SupplierManagementTest.php` → 7 passed (83 assertions)
+- Full `artisan test --compact` suite → 678 passed (4538 assertions)
+- `vendor/bin/phpstan analyse --no-progress` → no errors
+- `vendor/bin/pint --dirty --format agent` → passed
+- `npm run types:check` → passed; `npm run build` → succeeded
+- Wayfinder actions/routes regenerated; ESLint and Prettier on changed pages → passed
+- `git diff --check` → passed
+- Authenticated browser walkthrough remains pending because the in-app Browser could not
+  attach or create a tab in this session
+Follow-ups: continue with PROC-03. Legacy supplier ledger lines and documents still require
+the PROC-10 backfill before their AP can be allocated from the new register. Supplier
+advance balances remain zero until PROC-06, and PO-linked receipt orchestration remains
+PROC-04 work.
+
+## 2026-11-29T19:00:00Z — PROC-03 — completed
+
+Owner: AI assistant
+Summary: Implemented the purchase-order lifecycle with immutable headers, lines, and
+revision snapshots; exact integer-kobo calculations; supplier/product/store/terms/tax
+snapshots; draft editing; submit, approve, reject, revise, cancel, and close actions;
+service-enforced maker/checker approval for every admin including super admins; supplier
+credit-exposure checks covering payables and other live commitments; and receipt progress
+derived only from confirmed PO-linked GRN lines. Approved values remain unchanged while a
+revision is pending, linked receipt lines cannot be removed or reduced below existing GRN
+quantity, and every PO action remains non-financial. Added validated Form Requests,
+capability-gated routes, a payload-safe controller, exact client previews, paginated admin
+screens, lifecycle and revision controls, receipt/credit-exposure detail, an audit trail,
+and a standalone printable purchase order. Existing inactive suppliers, stores, and products
+remain available on historical documents without becoming selectable for new documents.
+Files: `database/migrations/2026_11_29_18240{5,6}_*.php`,
+`app/Enums/{PurchaseOrderStatus,PurchaseOrderRevisionStatus}.php`,
+`app/Models/{PurchaseOrder,PurchaseOrderItem,PurchaseOrderRevision,GoodsReceivedNote,GoodsReceivedNoteItem}.php`,
+`database/factories/PurchaseOrder*Factory.php`, `app/Services/{PurchaseOrderCalculator,PurchaseOrderService}.php`,
+`app/Http/Requests/Admin/Procurement/*PurchaseOrderRequest.php`,
+`app/Http/Controllers/Admin/Procurement/PurchaseOrderController.php`,
+`resources/js/components/admin/procurement/purchase-order-*.tsx`,
+`resources/js/pages/admin/procurement/orders/{index,create,edit,show,revision,print}.tsx`,
+`resources/js/layouts/AdminLayout.tsx`, `routes/admin.php`,
+`tests/Feature/{PurchaseOrderLifecycleTest,AdminAuthorizationTest}.php`,
+`docs/implementation/{00-ROADMAP,11-PROCUREMENT,TASK_LOG}.md`.
+Verification:
+- `artisan test --compact tests/Feature/PurchaseOrderLifecycleTest.php` → 13 passed (132 assertions)
+- Lifecycle plus admin authorization → 58 passed (694 assertions)
+- Full `artisan test --compact` suite → 693 passed (4689 assertions)
+- `vendor/bin/phpstan analyse --no-progress` → no errors
+- `vendor/bin/pint --dirty --format agent` → passed
+- `npm run types:check`, procurement-scoped ESLint and Prettier → passed
+- `npm run build` → succeeded (3325 modules transformed); `git diff --check` → passed
+- Repository-wide ESLint/Prettier retain unrelated pre-existing portal/equity/loan findings;
+  those unchanged files were not modified
+- Authenticated browser walkthrough remains pending because the in-app Browser could not
+  attach or create a tab in this session
+Follow-ups: continue with PROC-04. PO invoice-progress derivation waits for PROC-05 receipt
+allocations; authenticated desktop/mobile browser verification remains part of the release
+gate.
+
+## 2026-11-29T20:30:00Z — PROC-04 — completed
+
+Owner: AI assistant
+Summary: Implemented PO-linked goods receipt recognition and controlled reversal. GRN
+writes now run through `GoodsReceiptService`; PO supplier/store/product/cost/tax/terms are
+server-authoritative; partial and rejected quantities, cumulative PO caps, exact VAT and
+landed-cost allocation, maker/checker, idempotent confirmation, fiscal-period checks, and
+downstream reversal blockers are enforced. Procurement stock is created and reversed only
+through `InventoryService`, with GRN-item/batch/movement traceability, unique movement keys,
+and an exact kobo residual so four-decimal unit costs do not lose value. Payable recognition
+and the `grn.received` journal commit with stock in one outer transaction. Linked supplier
+vouchers now settle the full GRN payable including VAT and landed costs. Added granular GRN
+routes/screens/print output, exact action visibility, and a separate legacy item/header totals
+backfill after the structural migration.
+Files: `database/migrations/2026_11_29_192853_extend_goods_received_notes_for_procurement.php`,
+`database/migrations/2026_11_29_202319_backfill_legacy_goods_received_note_totals.php`,
+`app/Models/{GoodsReceivedNote,GoodsReceivedNoteItem,ProductBatch,InventoryTransaction,Supplier}.php`,
+`app/Services/{GoodsReceiptService,InventoryService,AccountingService,SupplierPayableService,SupplierPaymentVoucherService,PurchaseOrderService}.php`,
+`app/Commerce/{OrderService,StockAdjustmentService,MarketplaceReportService}.php`,
+`app/Services/ReconciliationService.php`,
+`app/Http/Controllers/Commerce/GoodsReceivedNoteController.php`,
+`app/Http/Requests/Admin/Procurement/{StoreGoodsReceivedNoteRequest,UpdateGoodsReceivedNoteRequest,GoodsReceiptDecisionRequest}.php`,
+`database/seeders/RbacSeeder.php`, `routes/admin.php`,
+`resources/js/components/admin/procurement/goods-receipt-*.tsx`,
+`resources/js/pages/admin/commerce/grn/{create,edit,index,show,print}.tsx`,
+`resources/js/layouts/AdminLayout.tsx`,
+`tests/Feature/{GoodsReceiptTest,ProcurementPostingTest,GrnFlowTest,AdminAuthorizationTest,SupplierManagementTest,PurchaseOrderLifecycleTest,InventoryFifoTest}.php`,
+`docs/implementation/{00-ROADMAP,11-PROCUREMENT,TASK_LOG}.md`.
+Verification:
+- Focused receipt/posting/authorization/inventory set → 119 passed (1264 assertions)
+- Full `artisan test --compact` suite → 732 passed (5099 assertions)
+- `vendor/bin/phpstan analyse --no-progress` → no errors
+- `vendor/bin/pint --dirty --format agent` → passed
+- `npm run types:check`, procurement-scoped ESLint and Prettier → passed
+- `npm run build` → succeeded (3329 modules transformed); `git diff --check` → passed
+- Repository-wide ESLint/Prettier retain unrelated pre-existing findings in unchanged files
+- Authenticated browser walkthrough was not completed: the in-app Browser timed out while
+  creating/navigating a tab, so no visual/interaction result is claimed
+Follow-ups: continue with PROC-05 supplier invoices and three-way matching. Development
+database migrations have not been run; apply them in the target environment before using the
+new GRN flow. Authenticated desktop/mobile browser verification remains a release gate.
+
+## 2026-11-29T22:05:00Z — PROC-05 — completed
+
+Owner: AI assistant
+Summary: Implemented supplier invoices and three-way matching with multi-GRN partial
+allocations, cumulative billed-quantity caps, supplier-scoped invoice numbers, snapshotted
+terms and due dates, visible match variances, reasoned overrides, and independent approval.
+Stock invoices reuse GRN payables and post only landed-cost/VAT differences; direct expense
+bills post mapped expense, recoverable VAT, and AP. Draft editing, dispute/cancellation,
+audited due-date changes, private validated attachments, payable allocation links, and
+proportional invoice payment statuses are included. The final review also aligned GRN reversal
+blockers with active match statuses, preserved stale receipt selections with zero-availability
+warnings, and repaired stock-to-direct purpose conversion.
+Files: `database/migrations/2026_11_29_20392{3,4}_*.php`,
+`app/Models/{Invoice,InvoiceItem,InvoiceGrnAllocation,SupplierInvoicePayable,InvoiceAttachment}.php`,
+`app/Services/{SupplierInvoiceCalculator,SupplierInvoiceService,AccountingService,SupplierPayableService,GoodsReceiptService}.php`,
+`app/Http/Requests/Admin/Accounting/*Bill*Request.php`,
+`app/Http/Controllers/Admin/Accounting/BillController.php`, `config/procurement.php`,
+`resources/js/pages/admin/accounting/bills/{create,index,show}.tsx`, `routes/admin.php`,
+`tests/Feature/SupplierInvoiceMatchingTest.php`,
+`docs/implementation/{00-ROADMAP,11-PROCUREMENT,TASK_LOG}.md`.
+Verification:
+- `artisan test --compact tests/Feature/SupplierInvoiceMatchingTest.php` → 20 passed (217 assertions)
+- Full `artisan test --compact` suite → 752 passed (5355 assertions)
+- `vendor/bin/phpstan analyse --no-progress` → no errors
+- `vendor/bin/pint --dirty --format agent` → passed
+- `npm run types:check`, changed-page ESLint and Prettier → passed
+- `npm run build` → succeeded (3330 modules transformed); `git diff --check` → passed
+- Authenticated browser verification was not completed because Herd Desktop is stopped and
+  `http://athrift.test` refused connections; no visual/interaction result is claimed
+Follow-ups: continue with PROC-06 supplier advances. Development database migrations remain
+unapplied locally; tests migrate fresh databases. Payable status has no credit-balance state,
+and migration rollback with rows using the new invoice statuses remains untested.
+
+---
+
+## 2026-11-29T22:28:25Z — PROC-06 — completed
+
+Owner: AI assistant
+Summary: Implemented supplier advances and prepayments with draft/submission/independent
+approval, same-supplier applications to explicitly named payables, capped cash refunds, an
+append-only register, and register-to-ledger reconciliation. Prepayment debits
+`advance.suppliers` without touching AP; application debits AP and credits the advance;
+refund debits cash and credits the advance. Supplier/advance/payable/account row locks,
+request-hash idempotency, exact-kobo limits, model-enforced immutability, and supplier bank
+privacy are enforced throughout.
+Files: `database/migrations/2026_11_29_220109_create_supplier_advances_tables.php`,
+`app/Models/{SupplierAdvance,SupplierAdvanceApplication,SupplierAdvanceTransaction,SupplierPayable,Supplier}.php`,
+`app/Services/{SupplierAdvanceService,SupplierPayableService,AccountingService}.php`,
+`app/Http/Controllers/Admin/Accounting/SupplierAdvanceController.php`,
+`app/Http/Requests/Admin/Accounting/*SupplierAdvance*Request.php`, `routes/admin.php`,
+`database/seeders/RbacSeeder.php`, `resources/js/layouts/AdminLayout.tsx`,
+`resources/js/pages/admin/accounting/supplier-advances/{index,create,show}.tsx`,
+`tests/Feature/SupplierAdvanceTest.php`,
+`docs/implementation/{00-ROADMAP,11-PROCUREMENT,TASK_LOG}.md`.
+Verification:
+- `artisan test --compact tests/Feature/SupplierAdvanceTest.php` → 9 passed (106 assertions)
+- Full `artisan test --compact` suite → 761 passed (5476 assertions)
+- `vendor/bin/phpstan analyse --no-progress` → no errors
+- `vendor/bin/pint --dirty --format agent` → passed
+- `npm run types:check`, changed-page ESLint and Prettier → passed
+- `npm run build` → succeeded (3334 modules transformed); `git diff --check` → passed
+- Repository-wide ESLint/Prettier retain unrelated pre-existing findings in unchanged files
+- Authenticated browser verification was not completed because Herd Desktop is stopped and
+  `http://athrift.test` refused connections; no visual/interaction result is claimed
+Follow-ups: continue with PROC-07 supplier credits and returns. Development database migrations
+remain unapplied locally; tests migrate fresh databases. Concurrency coverage exercises stale
+sequential actors rather than parallel database connections; end-to-end browser verification
+remains a release gate.
+
+---
+
+## 2026-11-29T23:04:51Z — PROC-07 — completed
+
+Owner: AI assistant
+Summary: Implemented supplier price credits and physical returns with source-linked drafts,
+independent approval, cumulative source-value and original-batch controls, recorded finance
+overrides, same-supplier payable applications, capped cash refunds, full reversal of unused
+credits, append-only registers, and supplier-asset reconciliation. Price credits post to input
+VAT and purchase variance without inventory movement; returns consume and restore the exact
+original batch value, including signed return-cost true-ups.
+Files: `database/migrations/2026_11_29_223057_create_supplier_credits_tables.php`,
+`app/Models/{SupplierCredit,SupplierCreditItem,SupplierCreditApplication,SupplierCreditTransaction,Supplier,SupplierPayable}.php`,
+`database/factories/*SupplierCredit*Factory.php`,
+`app/Services/{SupplierCreditService,AccountingService,SupplierPayableService,InventoryService,SupplierAdvanceService}.php`,
+`app/Http/Controllers/Admin/Accounting/SupplierCreditController.php`,
+`app/Http/Requests/Admin/Accounting/*SupplierCredit*Request.php`, `routes/admin.php`,
+`database/seeders/RbacSeeder.php`, `resources/js/layouts/AdminLayout.tsx`,
+`resources/js/pages/admin/accounting/supplier-credits/{index,create,show}.tsx`,
+`tests/Feature/{SupplierCreditTest,SupplierReturnTest}.php`,
+`docs/implementation/{00-ROADMAP,11-PROCUREMENT,TASK_LOG}.md`.
+Verification:
+- `artisan test --compact tests/Feature/SupplierCreditTest.php tests/Feature/SupplierReturnTest.php` → 14 passed (160 assertions)
+- Full `artisan test --compact` suite → 775 passed (5651 assertions)
+- `vendor/bin/phpstan analyse --memory-limit=1G --no-progress` → no errors
+- `vendor/bin/pint --dirty --format agent` → passed
+- `npm run types:check`, changed-page ESLint and Prettier → passed
+- `npm run build` → succeeded (3338 modules transformed); `git diff --check` → passed
+- Authenticated browser verification remains blocked: the in-app Browser could not attach or
+  create a tab, and Herd Desktop remains stopped; no visual/interaction result is claimed
+Follow-ups: continue with PROC-08 supplier payments and WHT. Development database migrations
+remain unapplied locally; tests migrate fresh databases. Create-page source selectors expose
+the latest 100 eligible invoices/GRNs. Concurrency coverage uses stale sequential actors;
+end-to-end browser verification remains a release gate.
+
+---
+
+## 2026-11-30T00:25:31Z — PROC-08 — completed
+
+Owner: AI assistant
+Summary: Implemented supplier payment preparation, submission, independent approval,
+confirmation, failed-attempt recording, exact multi-bill allocations, per-allocation WHT
+snapshots, supplier-scoped partial remittances, reversal evidence, admin screens, and a
+print view. Approval remains non-financial; confirmation alone posts gross AP settlement as
+net cash plus WHT. Supplier/payable/account locks, attempt-keyed idempotency, append-only
+allocations/attempts/adjustments, exact-capability route guards, and maker-checker separation
+for super admins protect the workflow. Reversal restores payables and is blocked once the
+related WHT has been remitted. MySQL-safe explicit names were added to procurement indexes
+and foreign keys that exceeded the 64-character identifier limit.
+Files: `database/migrations/{2026_11_29_182405_create_purchase_orders_tables,2026_11_29_182406_add_purchase_order_links_to_goods_received_notes_tables,2026_11_29_220109_create_supplier_advances_tables,2026_11_29_223057_create_supplier_credits_tables,2026_11_29_230745_create_supplier_payment_workflow_tables}.php`,
+`app/Models/{PaymentVoucher,PaymentVoucherStatus,SupplierPayableAdjustment,SupplierPaymentAllocation,SupplierPaymentAttempt,SupplierWhtRemittance,SupplierWhtRemittanceItem}.php`,
+`app/Services/{SupplierPaymentService,SupplierWhtService,SupplierPayableService,AccountingService,SupplierPaymentVoucherService}.php`,
+`app/Http/Controllers/Admin/Accounting/{SupplierPaymentController,SupplierWhtController,PaymentVoucherController}.php`,
+`app/Http/Requests/Admin/Accounting/*SupplierPayment*Request.php`,
+`app/Http/Requests/Admin/Accounting/*SupplierWht*Request.php`, `routes/admin.php`,
+`database/seeders/RbacSeeder.php`, `resources/js/layouts/AdminLayout.tsx`,
+`resources/js/pages/admin/accounting/supplier-payments/{index,create,show,print,wht/index,wht/create}.tsx`,
+`resources/js/pages/admin/accounting/vouchers/{index,create}.tsx`,
+`tests/Feature/{SupplierPaymentTest,SupplierManagementTest,ProcurementPostingTest,ProcurementFoundationTest,GoodsReceiptTest}.php`,
+`tests/SupplierPaymentConcurrency.php`, `docs/implementation/{00-ROADMAP,11-PROCUREMENT,TASK_LOG}.md`.
+Verification:
+- `artisan test --compact tests/Feature/SupplierPaymentTest.php` → 14 passed (215 assertions)
+- Focused procurement/payment suite → 56 passed (734 assertions), rerun after migration fixes
+- Full `artisan test --compact` suite → 789 passed (5894 assertions)
+- `vendor/bin/phpstan analyse --no-progress` → no errors
+- `vendor/bin/pint --dirty --format agent` → passed
+- `npm run types:check`, changed-page ESLint and Prettier → passed
+- `npm run build` → succeeded (3347 modules transformed); `git diff --check` → passed
+- `artisan migrate --force --no-interaction` → all procurement migrations applied locally;
+  `artisan migrate:status --no-interaction` → no pending migrations
+- Authenticated browser verification remains blocked: the in-app Browser opens a tab, but
+  Herd Desktop is stopped and `http://athrift.test` refuses connections; no visual or
+  interaction result is claimed
+Follow-ups: continue with PROC-09 reconciliation, reports, and period close. Authenticated
+browser verification and production deployment remain release gates.

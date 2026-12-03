@@ -235,10 +235,15 @@ vulnerable dependency fails CI.
 1. Run `composer ci:check` locally (after OPS-06 additions).
 2. `php artisan migrate --force` on deploy (review destructive migrations manually).
 3. `php artisan config:cache route:cache view:cache` in the deploy script.
-4. Restart queue workers; run `athrift:reconcile` once after deploy. On an upgrade from a
-   pre-register database, run `athrift:backfill-receivables` first so legacy
-   `receivable.members` balances get opening register rows; it is safe to re-run, and a
-   re-run tops up an opening row when a legacy charge appears after the first pass.
+4. Restart queue workers. On an upgrade from a pre-register database, run
+   `php artisan athrift:backfill-receivables`, then
+   `php artisan athrift:reconstruct-credit-sale-receivables` to preview missing sale-level
+   credit receivables. Review the ready/skipped/conflict counts; if there are no conflicts,
+   rerun with `--apply` (add `--sale=<ulid>` to process one sale). Apply mode preflights all
+   selected sales before writing, reduces opening rows instead of double counting them,
+   and audits each reconstruction. Finish with `php artisan athrift:reconcile receivables`.
+   Backfill and reconstruction are safe to re-run. A legacy credit sale with a conflict or
+   without a reconstructed row must not be returned by credit note until investigated.
 5. Bump the service worker `VERSION` if static assets changed.
 6. Smoke test: login (member + admin), savings deposit, POS cash sale, report page,
    offline page.

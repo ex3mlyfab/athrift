@@ -398,6 +398,11 @@ class MembershipExitService
             $netKobo = (int) round((float) $locked->net_payout * 100);
             $shareKobo = (int) round((float) $locked->share_refund * 100);
             $totalKobo = $netKobo + $shareKobo;
+
+            if ($totalKobo === 0) {
+                throw new DomainException('A zero-value payout has no cash movement to reverse.');
+            }
+
             $attempt = max(1, (int) $locked->payout_attempts);
             $previousReference = $locked->payout_reference;
 

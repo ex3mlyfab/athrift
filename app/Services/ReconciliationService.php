@@ -13,6 +13,7 @@ use App\Models\MembershipExitRequest;
 use App\Models\ProductBatch;
 use App\Models\ShareTransaction;
 use App\Models\UserSavingsAccount;
+use Carbon\CarbonInterface;
 
 /**
  * Compares subledger balances with their general-ledger control accounts.
@@ -22,18 +23,19 @@ use App\Models\UserSavingsAccount;
  */
 class ReconciliationService
 {
-    public const MODULES = ['savings', 'loans', 'inventory', 'dividends', 'shares', 'exits', 'receivables'];
+    public const MODULES = ['savings', 'loans', 'inventory', 'dividends', 'shares', 'exits', 'receivables', 'suppliers', 'supplier_advances', 'supplier_wht'];
 
     public function __construct(
         private readonly LedgerService $ledger,
         private readonly AccountMappingResolver $mappings,
         private readonly LoanServicingService $loans,
+        private readonly SupplierReconciliationService $supplierReconciliation,
     ) {}
 
     /**
      * @return list<array{module: string, subject: string, expected: string, actual: string, difference: string, message: string}>
      */
-    public function check(?string $module = null): array
+    public function check(?string $module = null, ?CarbonInterface $asOf = null): array
     {
         $rows = [];
 
@@ -63,6 +65,14 @@ class ReconciliationService
 
         if ($module === null || $module === 'receivables') {
             $rows = [...$rows, ...$this->checkReceivables()];
+        }
+
+        if (in_array($module, ['suppliers', 'supplier_advances', 'supplier_wht', null], true)) {
+            foreach ($this->supplierReconciliation->mismatches($asOf ?? today()) as $mismatch) {
+                if ($module === null || $mismatch['module'] === $module) {
+                    $rows[] = $mismatch;
+                }
+            }
         }
 
         return $rows;
@@ -177,7 +187,7 @@ class ReconciliationService
             ->where('quantity_current', '>', 0)
             ->get()
             ->each(function (ProductBatch $batch) use (&$expectedKobo): void {
-                $expectedKobo += (int) round((float) $batch->quantity_current * (float) $batch->unit_cost * 100);
+                $expectedKobo += $batch->currentValueKobo();
             });
 
         $actualKobo = $this->kobo($this->ledger->balance('inventory'));

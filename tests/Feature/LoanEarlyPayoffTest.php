@@ -22,6 +22,7 @@ use Database\Seeders\AccountMappingSeeder;
 use Database\Seeders\ChartOfAccountsSeeder;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -85,7 +86,8 @@ it('only records an intent when a member requests an early payoff', function () 
 
     $this->actingAs($member)
         ->post(route('portal.loans.payoff', $loan->id))
-        ->assertRedirect();
+        ->assertRedirect()
+        ->assertSessionHas('success', fn (string $message): bool => str_contains($message, 'No early-settlement rebate applies.'));
 
     expect($loan->fresh()->balance)->toBe('13200.00')
         ->and($loan->fresh()->status)->toBe('active')
@@ -120,7 +122,7 @@ it('hides other members loans and closed loans from the payoff request', functio
     expect(ActivityLog::where('action', 'loan.payoff.intent')->count())->toBe(0);
 });
 
-it('settles the whole balance in one receipt and closes the schedule', function () {
+it('settles the whole balance without an early-payment rebate and closes the schedule', function () {
     $member = ep13Member();
 
     $product = LoanProduct::factory()->create([
@@ -166,7 +168,7 @@ it('settles the whole balance in one receipt and closes the schedule', function 
         ->and(app(LedgerService::class)->memberBalance($member->id, 'loan.receivable'))->toBe('0.00');
 });
 
-it('settles the remainder after an instalment was paid out of order', function () {
+it('settles the remainder without rebating interest after an instalment was paid out of order', function () {
     $member = ep13Member();
     $loan = ep13ScheduledLoan($member);
     $admin = User::factory()->admin()->create();
@@ -291,6 +293,34 @@ it('treats a repeated payoff as a no-op', function () {
         ->and($loan->balance)->toBe('0.00')
         ->and(JournalEntry::where('idempotency_key', 'like', 'loan.repayment:%')->count())->toBe(1)
         ->and($loan->status)->toBe('completed');
+});
+
+it('exposes the payoff action to loan officers on the admin index', function () {
+    $loan = ep13ScheduledLoan(ep13Member());
+    $admin = ep13LoginAdminWithRole('loan_officer');
+
+    $this->actingAs($admin, 'admin')
+        ->get(route('admin.loans.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/loans/index')
+            ->where('can.payoff', true)
+            ->has('loans.data', 1)
+            ->where('loans.data.0.id', $loan->id)
+        );
+});
+
+it('hides the payoff action from admins without loans.repayments.record', function () {
+    ep13ScheduledLoan(ep13Member());
+    $admin = ep13LoginAdminWithRole('auditor');
+
+    $this->actingAs($admin, 'admin')
+        ->get(route('admin.loans.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/loans/index')
+            ->where('can.payoff', false)
+        );
 });
 
 it('lets an admin holding loans.repayments.record confirm a payoff', function () {

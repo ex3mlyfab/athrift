@@ -1,21 +1,22 @@
 import { Head, Link } from '@inertiajs/react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
+import type { ReactNode } from 'react';
+import { create } from '@/actions/App/Http/Controllers/Admin/Accounting/PaymentVoucherController';
 import { AccountingPeriodFilter } from '@/components/accounting-period-filter';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import AdminLayout from '@/layouts/AdminLayout';
 
 interface Voucher {
-    id: string;
     voucher_number: string;
-    supplier: { name: string } | null;
-    grn: { grn_number: string } | null;
+    expense_purpose: string;
     description: string;
     amount: string;
     currency: string;
     status: string;
+    paid_at: string | null;
     created_at: string;
 }
 
@@ -23,44 +24,87 @@ interface Props {
     vouchers: Voucher[];
 }
 
-export default function VouchersIndex({ vouchers }: Props) {
-    const formatCurrency = (amount: string, currency: string) => {
-        return new Intl.NumberFormat('en-NG', {
-            style: 'currency',
-            currency: currency || 'NGN',
-        }).format(Number(amount));
-    };
+const expensePurposeLabels: Record<string, string> = {
+    'expense.admin': 'Administrative Expense',
+    'expense.bank_charges': 'Bank Charges',
+    'expense.interest': 'Interest Expense',
+    'expense.software': 'Software Expense',
+};
 
+function formatCurrency(amount: string, currency: string): string {
+    return new Intl.NumberFormat('en-NG', {
+        style: 'currency',
+        currency: currency || 'NGN',
+    }).format(Number(amount));
+}
+
+function formatDate(value: string | null): string {
+    if (!value) {
+        return '—';
+    }
+
+    return new Intl.DateTimeFormat('en-NG', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+    }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`));
+}
+
+function formatExpensePurpose(value: string): string {
+    if (expensePurposeLabels[value]) {
+        return expensePurposeLabels[value];
+    }
+
+    return value
+        .replace(/^expense\./, '')
+        .replaceAll('_', ' ')
+        .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function formatStatus(value: string): string {
+    return value
+        .replaceAll('_', ' ')
+        .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function statusClass(status: string): string {
+    if (['paid', 'approved'].includes(status)) {
+        return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400';
+    }
+
+    if (status === 'pending_approval') {
+        return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-400';
+    }
+
+    if (['failed', 'reversed', 'rejected'].includes(status)) {
+        return 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-400';
+    }
+
+    return 'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200';
+}
+
+export default function VouchersIndex({ vouchers }: Props) {
     const columns = useMemo<ColumnDef<Voucher>[]>(
         () => [
-            {
-                accessorKey: 'created_at',
-                header: 'Date',
-                cell: ({ row }) =>
-                    new Date(row.original.created_at).toLocaleDateString(),
-            },
             {
                 accessorKey: 'voucher_number',
                 header: 'Voucher No.',
                 cell: ({ row }) => (
-                    <div>
-                        <span className="font-mono text-sm">
-                            {row.original.voucher_number}
-                        </span>
-                        {row.original.grn && (
-                            <div className="mt-1 text-xs text-secondary">
-                                Link: {row.original.grn.grn_number}
-                            </div>
-                        )}
-                    </div>
+                    <span className="font-mono text-sm font-semibold text-indigo-700 dark:text-indigo-300">
+                        {row.original.voucher_number}
+                    </span>
                 ),
             },
             {
-                id: 'supplier',
-                header: 'Supplier',
+                accessorKey: 'expense_purpose',
+                header: 'Expense Purpose',
                 cell: ({ row }) => (
-                    <span className="font-medium">
-                        {row.original.supplier?.name || '-'}
+                    <span
+                        className="font-medium text-slate-800 dark:text-slate-200"
+                        title={row.original.expense_purpose}
+                    >
+                        {formatExpensePurpose(row.original.expense_purpose)}
                     </span>
                 ),
             },
@@ -69,7 +113,7 @@ export default function VouchersIndex({ vouchers }: Props) {
                 header: 'Description',
                 cell: ({ row }) => (
                     <span
-                        className="block max-w-xs truncate"
+                        className="block max-w-xs truncate text-slate-600 dark:text-slate-300"
                         title={row.original.description}
                     >
                         {row.original.description}
@@ -80,7 +124,7 @@ export default function VouchersIndex({ vouchers }: Props) {
                 accessorKey: 'amount',
                 header: 'Amount',
                 cell: ({ row }) => (
-                    <div className="text-right font-mono text-sm">
+                    <div className="text-right font-mono text-sm font-semibold tabular-nums">
                         {formatCurrency(
                             row.original.amount,
                             row.original.currency,
@@ -91,38 +135,30 @@ export default function VouchersIndex({ vouchers }: Props) {
             {
                 accessorKey: 'status',
                 header: 'Status',
-                cell: ({ row }) => {
-                    const status = row.original.status;
-                    let colorClass = 'bg-gray-100 text-gray-800';
-
-                    if (status === 'draft') {
-                        colorClass = 'bg-orange-100 text-orange-800';
-                    }
-
-                    if (status === 'paid') {
-                        colorClass = 'bg-emerald-100 text-emerald-800';
-                    }
-
-                    return (
-                        <span
-                            className={`rounded-full px-2 py-1 text-xs font-semibold ${colorClass}`}
-                        >
-                            {status.toUpperCase()}
-                        </span>
-                    );
-                },
+                cell: ({ row }) => (
+                    <span
+                        className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClass(row.original.status)}`}
+                    >
+                        {formatStatus(row.original.status)}
+                    </span>
+                ),
             },
             {
-                id: 'actions',
-                header: 'Actions',
-                cell: ({ row }) => (
-                    <Link
-                        href={`/admin/accounting/vouchers/${row.original.id}`}
-                        className="text-tertiary text-sm font-medium hover:underline"
-                    >
-                        View
-                    </Link>
-                ),
+                id: 'date',
+                header: 'Date',
+                cell: ({ row }) => {
+                    const date =
+                        row.original.paid_at ?? row.original.created_at;
+
+                    return (
+                        <time
+                            dateTime={date}
+                            className="whitespace-nowrap text-slate-600 dark:text-slate-300"
+                        >
+                            {formatDate(date)}
+                        </time>
+                    );
+                },
             },
         ],
         [],
@@ -130,13 +166,19 @@ export default function VouchersIndex({ vouchers }: Props) {
 
     return (
         <>
-            <Head title="Vouchers — Accounting" />
-            <div className="dashboard-body">
-                <div className="mb-6 flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                        <h3 className="dashboard-placeholder__title m-0">
-                            Payment Vouchers
-                        </h3>
+            <Head title="Expense Vouchers — Accounting" />
+            <div className="dashboard-body space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex flex-wrap items-center gap-4">
+                        <div>
+                            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-100">
+                                Expense Vouchers
+                            </h1>
+                            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                                Direct expenses paid from mapped bank or cash
+                                accounts.
+                            </p>
+                        </div>
                         <AccountingPeriodFilter
                             currentPeriod={
                                 new URLSearchParams(window.location.search).get(
@@ -146,14 +188,18 @@ export default function VouchersIndex({ vouchers }: Props) {
                         />
                     </div>
 
-                    <Link href="/admin/accounting/vouchers/create">
-                        <Button>
-                            <Plus className="mr-2 h-4 w-4" /> Create Voucher
-                        </Button>
-                    </Link>
+                    <Button
+                        asChild
+                        size="lg"
+                        className="h-11 px-5 font-semibold"
+                    >
+                        <Link href={create.url()}>
+                            <Plus className="size-4" /> Create Voucher
+                        </Link>
+                    </Button>
                 </div>
 
-                <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-slate-900">
                     <DataTable columns={columns} data={vouchers} />
                 </div>
             </div>
@@ -161,6 +207,6 @@ export default function VouchersIndex({ vouchers }: Props) {
     );
 }
 
-VouchersIndex.layout = (page: any) => (
-    <AdminLayout title="Payment Vouchers">{page}</AdminLayout>
+VouchersIndex.layout = (page: ReactNode) => (
+    <AdminLayout title="Expense Vouchers">{page}</AdminLayout>
 );

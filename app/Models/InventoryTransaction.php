@@ -12,6 +12,8 @@ use Illuminate\Support\Carbon;
  * @property string $id ULID
  * @property string $product_id
  * @property string|null $batch_id
+ * @property string|null $goods_received_note_item_id
+ * @property string|null $idempotency_key
  * @property string|null $store_id
  * @property string $type
  * @property string|null $reason
@@ -36,6 +38,8 @@ class InventoryTransaction extends Model
     protected $fillable = [
         'product_id',
         'batch_id',
+        'goods_received_note_item_id',
+        'idempotency_key',
         'store_id',
         'type',
         'reason',

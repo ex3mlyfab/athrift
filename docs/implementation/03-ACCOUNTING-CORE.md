@@ -317,8 +317,9 @@ After every settlement the pending instalments are re-spread onto the reduced ba
 rows legitimately paid out of order (or receipts that matched no instalment) leave the
 schedule summing to `loan.balance`. An early payoff
 (`LoanRepaymentService::payOff`, `admin.loans.payoff`) collects the whole remaining balance
-in one receipt — scheduled interest included, because flat interest is contractual — posts
-it through the same `loan.repayment` journal keyed `loan.repayment:{payoffId}`, and replaces
+in one receipt with no early-settlement rebate — scheduled interest included, because flat
+interest is contractual — posts it through the same `loan.repayment` journal keyed
+`loan.repayment:{payoffId}`, and replaces
 the unpaid instalments with one `loan.payoff:{loanId}` payoff row so the loan completes with
 an empty schedule.
 
@@ -354,9 +355,11 @@ Discounts are a reduction of `revenue.sales` (never a negative expense).
 
 Every debit to `receivable.members` is mirrored in the `member_receivables` subledger —
 credit sales, itemized loan fees, uncollected loan penalties and fines each get one row.
-Cash settlements and credit-note returns are recorded in `member_receivable_allocations`,
-applied first to the sale the money belongs to and then to the member's oldest open
-charge; a row flips to `settled` once fully allocated. This gives credit sales an
+Cash settlements and credit-note returns are recorded in `member_receivable_allocations`.
+Cash settlements apply first to the sale the money belongs to and then to the member's
+oldest open charge; credit-note returns apply only to that sale's own row and are refused
+when it is missing or has insufficient outstanding, so they can never settle unrelated
+charges. A row flips to `settled` once fully allocated. This gives credit sales an
 invoice-level AR ledger instead of an aggregate member balance. An approved return on an
 unpaid credit sale also reduces that sale's pending `sale_payments` amount, so confirming
 the payment collects only the remaining balance rather than over-crediting the register.
@@ -369,7 +372,13 @@ and allocated against the register, so neither the member nor the control accoun
 over-refunded. A credit-note return is capped at what the sale still owes (the
 `member_receivables` outstanding less other requested returns), so a return can never
 settle the member's unrelated charges; the cap is enforced again at approval, so a part
-payment confirmed after the request blocks the return instead of spilling.
+payment confirmed after the request blocks the return instead of spilling. A legacy
+credit sale with no sale-specific register row has no safe return allocation and must be
+reconciled before a credit-note return can be requested or approved; the previous
+order-total-minus-payments fallback is not used.
+A credit-sale return may be credited to member savings only after the sale is fully
+paid; unpaid and part-paid returns must be credit notes against `receivable.members`,
+so approval cannot create savings while clearing uncollected debt.
 A refund that follows completed returns honours them: only the units still
 out are restocked and only the order total less the amounts already credited moves on the
 ledger, split the same way. Balances charged before the register existed are carried over by
@@ -379,7 +388,21 @@ a migrated database reconciles from the first run. Re-running it tops up an exis
 `opening` row by any gap that appeared later (a charge posted after the first backfill) and
 reopens it when earlier settlement had already closed it, leaving `settled_amount`
 untouched. A member whose register exceeds the control balance is still warned about and
-needs a manual adjustment. Members can review the same charges and
+needs a manual adjustment. Legacy credit sales whose sale-level rows are missing are then
+rebuilt with `athrift:reconstruct-credit-sale-receivables`. The command is a dry run unless
+`--apply` is supplied and can be limited to one sale with `--sale=<ulid>`. It derives the
+charge and its settlements/returns from posted `receivable.members` journals, moves matching
+existing allocations onto the new sale row, creates any missing allocations, and reduces
+aggregate opening rows (or consumes an existing positive control gap) by the exact amount
+being reclassified. It refuses reversed or unexpected journals, duplicate/over-allocated
+sources, negative receivables, and any sale that cannot be reconstructed without breaking
+the member's control balance. Apply mode preflights every selected sale before writing,
+locks each sale/member/account while rechecking, verifies reconciliation inside the same
+transaction, and appends a `member_receivable.reconstructed` activity entry. The safe
+migration sequence is backfill, reconstruction dry run, reconstruction `--apply`, then
+`athrift:reconcile receivables`; reruns are idempotent and the aggregate backfill does not
+recreate amounts already reclassified.
+Members can review the same charges and
 part payments on the portal credit statement (`/portal/credit`), whose balance is read from
 `member_receivables`. The statement and its PDF (`/portal/credit/statement`) accept optional
 `from`/`to` sale-date bounds so a member can print just one period.

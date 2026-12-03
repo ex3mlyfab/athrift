@@ -664,6 +664,65 @@ it('confirms a share-only payout against the payable', function () {
         ->and(app(ReconciliationService::class)->check('shares'))->toBe([]);
 });
 
+it('confirms a zero-value payout without posting a cash journal', function () {
+    exitTestFeeSetting(100);
+
+    $member = exitTestMember();
+    exitTestAccount($member, 1000);
+    $admin = exitTestAdmin();
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+    app(MembershipExitService::class)->approve($exitRequest, $admin);
+
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.membership-exits.pay', $exitRequest), ['payout_reference' => 'ZERO-1'])
+        ->assertRedirect()
+        ->assertSessionHas('success', 'Zero-value payout confirmed. No cash journal was required.');
+
+    $exitRequest->refresh();
+
+    expect($exitRequest->status)->toBe('paid')
+        ->and($exitRequest->payout_reference)->toBe('ZERO-1')
+        ->and($exitRequest->paid_by_id)->toBe($admin->id)
+        ->and($exitRequest->paid_at)->not->toBeNull()
+        ->and($exitRequest->payout_attempts)->toBe(1)
+        ->and(JournalEntry::where('idempotency_key', 'like', 'membership.exit.payout:%')->exists())->toBeFalse()
+        ->and(app(ReconciliationService::class)->check('exits'))->toBe([]);
+});
+
+it('refuses to reverse a zero-value payout and preserves the paid confirmation', function () {
+    exitTestFeeSetting(100);
+
+    $member = exitTestMember();
+    exitTestAccount($member, 1000);
+    $admin = exitTestAdmin();
+
+    $exitRequest = app(MembershipExitService::class)->submit($member, exitTestPayout());
+    app(MembershipExitService::class)->approve($exitRequest, $admin);
+    app(MembershipExitService::class)->confirmPayout($exitRequest->fresh(), $admin, 'ZERO-1');
+
+    $paidAt = $exitRequest->fresh()->paid_at;
+
+    $this->actingAs($admin, 'admin')
+        ->post(route('admin.membership-exits.reverse-payout', $exitRequest), [
+            'reason' => 'There was no transfer to reverse',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('error', 'A zero-value payout has no cash movement to reverse.');
+
+    $exitRequest->refresh();
+
+    expect($exitRequest->status)->toBe('paid')
+        ->and($exitRequest->payout_reference)->toBe('ZERO-1')
+        ->and($exitRequest->paid_by_id)->toBe($admin->id)
+        ->and($exitRequest->paid_at?->toIso8601String())->toBe($paidAt?->toIso8601String())
+        ->and($exitRequest->payout_attempts)->toBe(1)
+        ->and(JournalEntry::where('idempotency_key', 'like', 'membership.exit.payout:%')->exists())->toBeFalse()
+        ->and(JournalEntry::where('idempotency_key', 'like', 'membership.exit.payout_reversal:%')->exists())->toBeFalse()
+        ->and(ActivityLog::where('action', 'membership.exit.payout_reversed')->exists())->toBeFalse()
+        ->and(app(ReconciliationService::class)->check('exits'))->toBe([]);
+});
+
 it('flags an exit payable mismatch when an approved payout is not on the ledger', function () {
     $member = exitTestMember();
     exitTestAccount($member, 1000);

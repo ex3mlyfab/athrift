@@ -5,14 +5,18 @@ namespace App\Http\Controllers\Admin\Accounting;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\AccountMapping;
-use App\Models\Invoice;
 use App\Models\JournalEntry;
 use App\Models\LedgerLine;
+use App\Services\ProcurementReportService;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
+    public function __construct(
+        private readonly ProcurementReportService $procurement,
+    ) {}
+
     public function index(): Response
     {
         $accounts = Account::select('id', 'type', 'code')
@@ -59,7 +63,8 @@ class DashboardController extends Controller
 
         $netIncome = $totalRevenue - $totalExpense;
 
-        $accountsPayable = Invoice::whereNotNull('supplier_id')->where('status', 'pending')->sum('amount');
+        $procurement = $this->procurement->dashboard(today());
+        $accountsPayable = $procurement['accounts_payable'];
 
         $recentActivity = JournalEntry::with('creator')->latest('transaction_date')->take(5)->get();
 
@@ -67,8 +72,9 @@ class DashboardController extends Controller
             'totalAssets' => $totalAssets,
             'totalLiabilities' => $totalLiabilities,
             'netIncome' => $netIncome,
-            'accountsPayable' => (float) $accountsPayable,
+            'accountsPayable' => $accountsPayable,
             'pettyCashBalance' => $pettyCashBalance,
+            'procurement' => $procurement,
             'recentActivity' => $recentActivity,
         ]);
     }

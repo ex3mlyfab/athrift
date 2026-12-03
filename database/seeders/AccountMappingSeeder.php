@@ -19,12 +19,15 @@ class AccountMappingSeeder extends Seeder
             'receivable.members' => '1200',
             'loan.receivable' => '1300',
             'inventory' => '1400',
+            'tax.input_vat' => '1150',
+            'advance.suppliers' => '1500',
             'payable.suppliers' => '2000',
             'savings.control' => '2100',
             'revenue.advance' => '2200',
             'dividend.payable' => '2300',
             'payable.members' => '2400',
             'dividend.wht_payable' => '2500',
+            'tax.supplier_wht_payable' => '2600',
             'equity.share_capital' => '3000',
             'equity.retained' => '3100',
             'equity.reserve' => '3200',
@@ -42,6 +45,7 @@ class AccountMappingSeeder extends Seeder
             'expense.bad_debt' => '5400',
             'expense.software' => '5500',
             'expense.inventory_shrinkage' => '5600',
+            'expense.purchase_variance' => '5700',
         ];
 
         foreach ($mappings as $purpose => $code) {

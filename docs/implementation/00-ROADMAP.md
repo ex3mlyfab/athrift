@@ -14,6 +14,7 @@
 | 7. PWA | #7 | [05-PWA.md](05-PWA.md) | **Completed** — manifest, SW, offline, install prompt |
 | 8. Release readiness | #8 | [06-QA-RELEASE.md](06-QA-RELEASE.md) | CI gates, seeded demo data, production checklist |
 | 9. Completion gaps | — | [08-COMPLETION-GAPS.md](08-COMPLETION-GAPS.md) | **Completed** — upload dedupe, loan issuance, deposit confirmation, payments, push |
+| 10. Procurement & payables | #10 | [11-PROCUREMENT.md](11-PROCUREMENT.md) | **In progress** — PROC-01/02/03/04/05/06 complete; supplier credits/payments, AP subledger, RBAC |
 
 ## Task IDs and dependencies
 
@@ -29,6 +30,8 @@ ACC-01 ─ ACC-02 ─ ACC-03 ─ ACC-04 ─┬─ ACC-05 ─ ACC-06..ACC-11 ─ 
                                    │
 MKT-01 ─ MKT-02 ─ MKT-03 ─ MKT-04 ─┴─ MKT-05 ─ MKT-06..MKT-09 ─ MKT-10
 OPS-01..OPS-08 (parallel, but OPS-02 needs SEC + ACC)
+PROC-01 → PROC-02 → PROC-03 → PROC-04 → PROC-05 → PROC-06 → PROC-07 → PROC-08 → PROC-09 → PROC-11
+PROC-02 + PROC-05 + PROC-08 → PROC-10 → PROC-11
 ```
 
 Rules:
@@ -39,6 +42,12 @@ Rules:
 - **MKT-01..MKT-03 before MKT-04.** Sales must post to the ledger through the same
   interface, not a second engine.
 - **OPS-01 can start immediately** (kill the fake dashboard numbers).
+- **PROC-01 before any procurement posting.** Supplier-tagged ledger lines, mappings,
+  permissions, and authorization tests underpin every later PROC task.
+- **PROC-04 is the inventory/AP recognition point.** PO approval remains non-financial;
+  supplier invoices must refine the GRN accrual, never duplicate it.
+- **PROC-10 before production cutover.** Legacy supplier postings must be reconstructed
+  and reconciled before routine supplier payments and credits are enabled.
 
 ## Task index
 
@@ -128,3 +137,19 @@ Rules:
 | GAP-03 | Member deposits become declare → confirm | completed | — |
 | GAP-04 | Payment provider (Paystack) adapter behind a manual default | completed | — |
 | GAP-05 | PWA push notifications + in-app notification inbox | completed | — |
+
+### Procurement & supplier payables (Phase 10) — see [11-PROCUREMENT.md](11-PROCUREMENT.md)
+
+| ID | Title | Depends on | Status |
+| --- | --- | --- | --- |
+| PROC-01 | Accounting and RBAC foundation | — | completed |
+| PROC-02 | Supplier master and payable register | PROC-01 | completed |
+| PROC-03 | Purchase-order lifecycle | PROC-02 | completed |
+| PROC-04 | PO-linked GRN and receipt accounting | PROC-03 | completed |
+| PROC-05 | Supplier invoices and three-way matching | PROC-04 | completed |
+| PROC-06 | Supplier advances and prepayments | PROC-05 | completed |
+| PROC-07 | Supplier credit notes and returns | PROC-06 | completed |
+| PROC-08 | Supplier payments and WHT | PROC-07 | completed |
+| PROC-09 | Reconciliation, reports, and period close | PROC-08 | planned |
+| PROC-10 | Legacy backfill and production cutover | PROC-02, PROC-05, PROC-08 | planned |
+| PROC-11 | End-to-end UI and release verification | PROC-09, PROC-10 | planned |

@@ -11,6 +11,7 @@ use App\Models\Sale;
 use App\Models\SalePayment;
 use Athrift\Shared\Domain\Money;
 use Carbon\CarbonInterface;
+use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -19,9 +20,9 @@ use Illuminate\Support\Str;
  *
  * Every debit to the control account creates a receivable row, and every
  * credit (cash settlement or credit-note return) is allocated against the
- * oldest open charges, starting with the sale the money belongs to. All
- * writes are keyed so retried business actions never double-charge or
- * double-settle.
+ * sale it belongs to. Cash settlements may continue to the oldest open
+ * charges; credit-note returns never settle unrelated charges. All writes
+ * are keyed so retried business actions never double-charge or double-settle.
  */
 final class MemberReceivableService
 {
@@ -150,8 +151,7 @@ final class MemberReceivableService
     }
 
     /**
-     * Apply a credit-note return against the sale it returns, oldest charge
-     * first if the sale itself has nothing left to settle.
+     * Apply a credit-note return only against the sale it returns.
      */
     public function applyReturn(Sale $sale, float $amount, string $sourceKey): void
     {
@@ -235,22 +235,34 @@ final class MemberReceivableService
                 ->where('source_id', $targetSaleId)
                 ->first();
 
-            if ($target !== null) {
+            if ($type === MemberReceivableAllocation::TYPE_RETURN) {
+                if ($target === null) {
+                    throw new DomainException('This credit sale has no open receivable register entry.');
+                }
+
+                if ($target->outstandingKobo() < $amountKobo) {
+                    throw new DomainException('A credit-note return cannot exceed the outstanding balance on the sale receivable.');
+                }
+
+                $targets[] = $target;
+            } elseif ($target !== null) {
                 $targets[] = $target;
             }
         }
 
-        $others = (clone $open)
-            ->when(
-                $targets !== [],
-                fn ($query) => $query->where('id', '!=', $targets[0]->id),
-            )
-            ->orderBy('issued_at')
-            ->orderBy('id')
-            ->get();
+        if ($type !== MemberReceivableAllocation::TYPE_RETURN) {
+            $others = (clone $open)
+                ->when(
+                    $targets !== [],
+                    fn ($query) => $query->where('id', '!=', $targets[0]->id),
+                )
+                ->orderBy('issued_at')
+                ->orderBy('id')
+                ->get();
 
-        foreach ($others as $receivable) {
-            $targets[] = $receivable;
+            foreach ($others as $receivable) {
+                $targets[] = $receivable;
+            }
         }
 
         $remaining = $amountKobo;

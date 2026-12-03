@@ -467,7 +467,8 @@ export default function MembershipExitsIndex({
                                                             exitRequest.payout_attempts >
                                                                 0 && (
                                                                 <p className="mt-1 max-w-[16rem] text-xs font-medium text-amber-700 dark:text-amber-400">
-                                                                    Payout reversed{' '}
+                                                                    Payout
+                                                                    reversed{' '}
                                                                     {exitRequest.payout_attempts ===
                                                                     1
                                                                         ? 'once'
@@ -533,22 +534,25 @@ export default function MembershipExitsIndex({
                                                                     )}
                                                                 </div>
                                                                 {exitRequest.status ===
-                                                                    'paid' && (
-                                                                    <Button
-                                                                        size="sm"
-                                                                        variant="outline"
-                                                                        className="border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/50"
-                                                                        onClick={() =>
-                                                                            setReversing(
-                                                                                exitRequest,
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        <Undo2 className="mr-1 size-4" />
-                                                                        Reverse
-                                                                        payout
-                                                                    </Button>
-                                                                )}
+                                                                    'paid' &&
+                                                                    totalPayout(
+                                                                        exitRequest,
+                                                                    ) > 0 && (
+                                                                        <Button
+                                                                            size="sm"
+                                                                            variant="outline"
+                                                                            className="border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/50"
+                                                                            onClick={() =>
+                                                                                setReversing(
+                                                                                    exitRequest,
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <Undo2 className="mr-1 size-4" />
+                                                                            Reverse
+                                                                            payout
+                                                                        </Button>
+                                                                    )}
                                                             </div>
                                                         )}
                                                     </td>
@@ -668,20 +672,40 @@ export default function MembershipExitsIndex({
             >
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Confirm payout?</DialogTitle>
+                        <DialogTitle>
+                            {paying && totalPayout(paying) > 0
+                                ? 'Confirm payout?'
+                                : 'Complete zero-value payout?'}
+                        </DialogTitle>
                         <DialogDescription>
                             {paying && (
                                 <>
-                                    This records that{' '}
-                                    <span className="font-semibold">
-                                        {paying.user?.name}
-                                    </span>
-                                    &apos;s payout of{' '}
-                                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                                        {formatCurrency(totalPayout(paying))}
-                                    </span>{' '}
-                                    has left the bank account and posts the cash
-                                    journal.
+                                    {totalPayout(paying) > 0 ? (
+                                        <>
+                                            This records that{' '}
+                                            <span className="font-semibold">
+                                                {paying.user?.name}
+                                            </span>
+                                            &apos;s payout of{' '}
+                                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                                {formatCurrency(
+                                                    totalPayout(paying),
+                                                )}
+                                            </span>{' '}
+                                            has left the bank account and posts
+                                            the cash journal.
+                                        </>
+                                    ) : (
+                                        <>
+                                            This records{' '}
+                                            <span className="font-semibold">
+                                                {paying.user?.name}
+                                            </span>
+                                            &apos;s zero-value exit payout as
+                                            paid. No bank transfer or cash
+                                            journal is required.
+                                        </>
+                                    )}
                                 </>
                             )}
                         </DialogDescription>
@@ -727,7 +751,9 @@ export default function MembershipExitsIndex({
                                 </Button>
                             </DialogClose>
                             <Button type="submit" disabled={payForm.processing}>
-                                Confirm payout
+                                {paying && totalPayout(paying) > 0
+                                    ? 'Confirm payout'
+                                    : 'Complete zero-value payout'}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -812,7 +838,10 @@ export default function MembershipExitsIndex({
                                 id="reversal-reason"
                                 value={reverseForm.data.reason}
                                 onChange={(e) =>
-                                    reverseForm.setData('reason', e.target.value)
+                                    reverseForm.setData(
+                                        'reason',
+                                        e.target.value,
+                                    )
                                 }
                                 placeholder="Why did the transfer fail?"
                                 rows={3}

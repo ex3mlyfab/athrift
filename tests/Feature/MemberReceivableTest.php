@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\AccountingService;
 use App\Services\EquityService;
 use App\Services\LoanServicingService;
+use App\Services\MemberReceivableService;
 use App\Services\ReconciliationService;
 use Database\Seeders\AccountMappingSeeder;
 use Database\Seeders\ChartOfAccountsSeeder;
@@ -153,6 +154,47 @@ it('reduces the receivable when an unpaid credit sale is cancelled', function ()
         ->and((string) $allocation->amount)->toBe('2000.00')
         ->and(app(LedgerService::class)->memberBalance((string) $member->id, 'receivable.members'))->toBe('0.00')
         ->and(app(ReconciliationService::class)->check('receivables'))->toBe([]);
+});
+
+it('never allocates a return to another charge when the sale receivable is missing', function () {
+    $admin = mrAdmin();
+    $member = User::factory()->create();
+    $sale = mrCreditedSale($member, $admin);
+
+    app(EquityService::class)->chargeFine($member->id, 500, 'MISSING-SALE-AR');
+    $fine = MemberReceivable::where('type', MemberReceivable::TYPE_FINE)->sole();
+
+    MemberReceivable::query()
+        ->where('type', MemberReceivable::TYPE_CREDIT_SALE)
+        ->where('source_id', $sale->id)
+        ->delete();
+
+    expect(fn () => app(MemberReceivableService::class)->applyReturn(
+        $sale,
+        2000,
+        'legacy-return:'.$sale->id,
+    ))->toThrow(DomainException::class, 'This credit sale has no open receivable register entry.')
+        ->and($fine->fresh()->outstandingKobo())->toBe(50000)
+        ->and(MemberReceivableAllocation::where('type', MemberReceivableAllocation::TYPE_RETURN)->count())->toBe(0);
+});
+
+it('never allocates a return above the sale receivable outstanding', function () {
+    $admin = mrAdmin();
+    $member = User::factory()->create();
+    $sale = mrCreditedSale($member, $admin);
+
+    app(EquityService::class)->chargeFine($member->id, 500, 'SALE-AR-CAP');
+    $fine = MemberReceivable::where('type', MemberReceivable::TYPE_FINE)->sole();
+
+    app(OrderService::class)->confirmPayment($sale->fresh(), $admin, 'SALE-AR-PART', 1500, 'sale-ar-part');
+
+    expect(fn () => app(MemberReceivableService::class)->applyReturn(
+        $sale->fresh(),
+        1000,
+        'over-sale-return:'.$sale->id,
+    ))->toThrow(DomainException::class, 'A credit-note return cannot exceed the outstanding balance on the sale receivable.')
+        ->and($fine->fresh()->outstandingKobo())->toBe(50000)
+        ->and(MemberReceivableAllocation::where('type', MemberReceivableAllocation::TYPE_RETURN)->count())->toBe(0);
 });
 
 it('reduces the pending credit payment when a return is credited', function () {

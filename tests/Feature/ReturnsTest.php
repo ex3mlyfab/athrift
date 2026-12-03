@@ -9,14 +9,18 @@ use App\Models\LedgerLine;
 use App\Models\Loan;
 use App\Models\LoanProduct;
 use App\Models\LoanRepayment;
+use App\Models\MemberReceivable;
+use App\Models\MemberReceivableAllocation;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\Role;
 use App\Models\Sale;
 use App\Models\SaleReturn;
+use App\Models\SavingsContribution;
 use App\Models\SavingsPlan;
 use App\Models\User;
 use App\Models\UserSavingsAccount;
+use App\Services\EquityService;
 use Database\Seeders\AccountMappingSeeder;
 use Database\Seeders\ChartOfAccountsSeeder;
 use Database\Seeders\RbacSeeder;
@@ -244,6 +248,115 @@ it('credits a savings account when the refund method is savings', function () {
         ->toEqual($reversal->lines->sum(fn ($line) => $line->type === 'credit' ? (float) $line->amount : 0));
 });
 
+it('rejects a savings refund request for an unpaid or part-paid credit sale', function (bool $partiallyPaid) {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 1, $member, 'CREDIT');
+    $account = mkt07SavingsAccount($member);
+    $admin = mkt07Admin();
+
+    if ($partiallyPaid) {
+        app(OrderService::class)->confirmPayment($order->fresh(), $admin, 'RET-SAVINGS-PART', 1000, 'ret-savings-part');
+    }
+
+    $stockBefore = $product->fresh()->batches()->sum('quantity_current');
+    $receivable = MemberReceivable::where('source_id', $order->id)->sole();
+    $settledBefore = (float) $receivable->settled_amount;
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Returned to savings',
+        'refund_method' => 'savings',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasErrors([
+        'order' => 'Unpaid or part-paid credit sales must be returned as a credit note, not credited to savings.',
+    ]);
+
+    expect(SaleReturn::count())->toBe(0)
+        ->and((float) $account->fresh()->balance)->toBe(0.0)
+        ->and(SavingsContribution::count())->toBe(0)
+        ->and(MemberReceivableAllocation::where('type', MemberReceivableAllocation::TYPE_RETURN)->count())->toBe(0)
+        ->and(JournalEntry::where('idempotency_key', 'like', 'sale.return:%')->exists())->toBeFalse()
+        ->and($product->fresh()->batches()->sum('quantity_current'))->toBe($stockBefore)
+        ->and((float) $receivable->fresh()->settled_amount)->toBe($settledBefore);
+})->with([
+    'unpaid' => false,
+    'part paid' => true,
+]);
+
+it('rechecks the savings restriction before approving a credit return', function (bool $partiallyPaid) {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 2, $member, 'CREDIT');
+    $account = mkt07SavingsAccount($member);
+    $admin = mkt07Admin();
+
+    if ($partiallyPaid) {
+        app(OrderService::class)->confirmPayment($order->fresh(), $admin, 'RET-SAVINGS-APPROVE-PART', 1000, 'ret-savings-approve-part');
+    }
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Returned to savings',
+        'refund_method' => 'credit_note',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+    $return->update(['refund_method' => 'savings']);
+
+    $stockBefore = $product->fresh()->batches()->sum('quantity_current');
+    $receivable = MemberReceivable::where('source_id', $order->id)->sole();
+    $settledBefore = (float) $receivable->settled_amount;
+    $journalsBefore = JournalEntry::count();
+
+    $this->post(route('admin.commerce.returns.approve', $return), [
+        'refund_method' => 'savings',
+    ])->assertSessionHasErrors([
+        'return' => 'Unpaid or part-paid credit sales must be returned as a credit note, not credited to savings.',
+    ]);
+
+    expect($return->fresh()->status)->toBe('requested')
+        ->and($return->fresh()->refund_method)->toBe('savings')
+        ->and((float) $account->fresh()->balance)->toBe(0.0)
+        ->and(SavingsContribution::count())->toBe(0)
+        ->and(MemberReceivableAllocation::where('type', MemberReceivableAllocation::TYPE_RETURN)->count())->toBe(0)
+        ->and(JournalEntry::count())->toBe($journalsBefore)
+        ->and($product->fresh()->batches()->sum('quantity_current'))->toBe($stockBefore)
+        ->and((float) $receivable->fresh()->settled_amount)->toBe($settledBefore);
+})->with([
+    'unpaid' => false,
+    'part paid' => true,
+]);
+
+it('credits savings for a fully paid credit sale return', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 1, $member, 'CREDIT');
+    $account = mkt07SavingsAccount($member);
+    $admin = mkt07Admin();
+
+    app(OrderService::class)->confirmPayment($order->fresh(), $admin, 'RET-SAVINGS-FULL', 2000, 'ret-savings-full');
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Returned to savings',
+        'refund_method' => 'savings',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+    $this->post(route('admin.commerce.returns.approve', $return))->assertSessionHasNoErrors();
+
+    $reversal = JournalEntry::where('idempotency_key', 'sale.return:'.$order->id.':return:'.$return->id)->firstOrFail();
+    $contribution = SavingsContribution::sole();
+
+    expect($return->fresh()->status)->toBe('completed')
+        ->and($return->fresh()->refund_method)->toBe('savings')
+        ->and((float) $contribution->amount)->toBe(2000.0)
+        ->and($contribution->status)->toBe('completed')
+        ->and((float) $account->fresh()->balance)->toBe(2000.0)
+        ->and(mkt07Line($reversal, '1000')->type)->toBe('credit')
+        ->and(MemberReceivableAllocation::where('type', MemberReceivableAllocation::TYPE_RETURN)->exists())->toBeFalse();
+});
+
 it('uses a credit note against the member receivable for credit sales', function () {
     $member = User::factory()->create();
     $product = mkt07Product();
@@ -265,6 +378,74 @@ it('uses a credit note against the member receivable for credit sales', function
         ->and(mkt07Line($journal, '4300')->type)->toBe('debit')
         ->and(mkt07Line($journal, '1200')->type)->toBe('credit')
         ->and(mkt07Line($journal, '1200')->member_id)->toBe($member->id);
+});
+
+it('rejects a credit-note request when a legacy sale has no receivable register row', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 1, $member, 'CREDIT');
+    mkt07Admin();
+
+    app(EquityService::class)->chargeFine($member->id, 500, 'LEGACY-RETURN-FINE');
+    $fine = MemberReceivable::where('type', MemberReceivable::TYPE_FINE)->sole();
+
+    MemberReceivable::query()
+        ->where('type', MemberReceivable::TYPE_CREDIT_SALE)
+        ->where('source_id', $order->id)
+        ->delete();
+
+    $stockBefore = $product->fresh()->batches()->sum('quantity_current');
+    $journalsBefore = JournalEntry::count();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Legacy item returned',
+        'refund_method' => 'credit_note',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasErrors([
+        'order' => 'This credit sale has no receivable register entry. Reconcile it before processing a credit-note return.',
+    ]);
+
+    expect(SaleReturn::count())->toBe(0)
+        ->and($fine->fresh()->outstandingKobo())->toBe(50000)
+        ->and(MemberReceivableAllocation::where('type', MemberReceivableAllocation::TYPE_RETURN)->count())->toBe(0)
+        ->and(JournalEntry::count())->toBe($journalsBefore)
+        ->and($product->fresh()->batches()->sum('quantity_current'))->toBe($stockBefore);
+});
+
+it('rechecks the sale receivable before approving a credit-note return', function () {
+    $member = User::factory()->create();
+    $product = mkt07Product();
+    $order = mkt07FulfilledOrder($product, 1, $member, 'CREDIT');
+    mkt07Admin();
+
+    app(EquityService::class)->chargeFine($member->id, 500, 'LEGACY-APPROVE-FINE');
+    $fine = MemberReceivable::where('type', MemberReceivable::TYPE_FINE)->sole();
+
+    $this->post(route('admin.commerce.orders.returns.store', $order), [
+        'reason' => 'Legacy item returned',
+        'refund_method' => 'credit_note',
+        'items' => mkt07Lines($order, 1),
+    ])->assertSessionHasNoErrors();
+
+    $return = SaleReturn::sole();
+
+    MemberReceivable::query()
+        ->where('type', MemberReceivable::TYPE_CREDIT_SALE)
+        ->where('source_id', $order->id)
+        ->delete();
+
+    $stockBefore = $product->fresh()->batches()->sum('quantity_current');
+    $journalsBefore = JournalEntry::count();
+
+    $this->post(route('admin.commerce.returns.approve', $return))->assertSessionHasErrors([
+        'return' => 'This credit sale has no receivable register entry. Reconcile it before processing a credit-note return.',
+    ]);
+
+    expect($return->fresh()->status)->toBe('requested')
+        ->and($fine->fresh()->outstandingKobo())->toBe(50000)
+        ->and(MemberReceivableAllocation::where('type', MemberReceivableAllocation::TYPE_RETURN)->count())->toBe(0)
+        ->and(JournalEntry::count())->toBe($journalsBefore)
+        ->and($product->fresh()->batches()->sum('quantity_current'))->toBe($stockBefore);
 });
 
 it('refuses a credit-note return beyond the outstanding balance', function () {

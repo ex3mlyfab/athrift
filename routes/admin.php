@@ -8,7 +8,12 @@ use App\Http\Controllers\Admin\Accounting\JournalEntryController;
 use App\Http\Controllers\Admin\Accounting\LedgerController;
 use App\Http\Controllers\Admin\Accounting\PaymentVoucherController;
 use App\Http\Controllers\Admin\Accounting\PettyCashController;
+use App\Http\Controllers\Admin\Accounting\ProcurementReportController;
+use App\Http\Controllers\Admin\Accounting\SupplierAdvanceController;
 use App\Http\Controllers\Admin\Accounting\SupplierController;
+use App\Http\Controllers\Admin\Accounting\SupplierCreditController;
+use App\Http\Controllers\Admin\Accounting\SupplierPaymentController;
+use App\Http\Controllers\Admin\Accounting\SupplierWhtController;
 use App\Http\Controllers\Admin\Auth\AdminLoginController;
 use App\Http\Controllers\Admin\Auth\AdminLogoutController;
 use App\Http\Controllers\Admin\Commerce\CatalogController;
@@ -26,6 +31,7 @@ use App\Http\Controllers\Admin\MarketplaceReportController;
 use App\Http\Controllers\Admin\MemberController;
 use App\Http\Controllers\Admin\MembershipExitController;
 use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\Procurement\PurchaseOrderController;
 use App\Http\Controllers\Admin\Rbac\PermissionController;
 use App\Http\Controllers\Admin\Rbac\RoleController;
 use App\Http\Controllers\Admin\ReportingController;
@@ -196,17 +202,118 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                     ->name('petty-cash.expenses.store')
                     ->middleware('can:accounting.petty-cash.manage');
 
+                Route::get('bills/grn-lines', [BillController::class, 'grnLines'])
+                    ->name('bills.grn-lines')
+                    ->middleware('can:accounting.bills.manage');
                 Route::resource('bills', BillController::class)
-                    ->only(['index', 'create', 'store', 'show'])
+                    ->only(['index', 'create', 'store', 'show', 'edit', 'update'])
                     ->middlewareFor(['index', 'show'], 'can:accounting.bills.view')
-                    ->middlewareFor(['create', 'store'], 'can:accounting.bills.manage');
+                    ->middlewareFor(['create', 'store', 'edit', 'update'], 'can:accounting.bills.manage');
+                Route::post('bills/{bill}/submit', [BillController::class, 'submit'])
+                    ->name('bills.submit')
+                    ->middleware('can:accounting.bills.manage');
+                Route::post('bills/{bill}/approve', [BillController::class, 'approve'])
+                    ->name('bills.approve')
+                    ->middleware('can:accounting.bills.approve');
+                Route::post('bills/{bill}/post', [BillController::class, 'post'])
+                    ->name('bills.post')
+                    ->middleware('can:accounting.bills.manage');
+                Route::post('bills/{bill}/dispute', [BillController::class, 'dispute'])
+                    ->name('bills.dispute')
+                    ->middleware('can:accounting.bills.manage');
+                Route::post('bills/{bill}/cancel', [BillController::class, 'cancel'])
+                    ->name('bills.cancel')
+                    ->middleware('can:accounting.bills.manage');
+                Route::patch('bills/{bill}/due-date', [BillController::class, 'changeDueDate'])
+                    ->name('bills.due-date')
+                    ->middleware('can:accounting.bills.manage');
+                Route::post('bills/{bill}/attachments', [BillController::class, 'attach'])
+                    ->name('bills.attachments.store')
+                    ->middleware('can:accounting.bills.manage');
+                Route::get('bills/{bill}/attachments/{attachment}', [BillController::class, 'downloadAttachment'])
+                    ->name('bills.attachments.download')
+                    ->middleware('can:accounting.bills.view');
 
+                Route::resource('supplier-advances', SupplierAdvanceController::class)
+                    ->only(['index', 'create', 'store', 'show'])
+                    ->parameters(['supplier-advances' => 'advance'])
+                    ->middlewareFor(['index', 'show'], 'can:accounting.supplier-advances.view')
+                    ->middlewareFor(['create', 'store'], 'can:accounting.supplier-advances.manage');
+                Route::post('supplier-advances/{advance}/submit', [SupplierAdvanceController::class, 'submit'])
+                    ->name('supplier-advances.submit')
+                    ->middleware('can:accounting.supplier-advances.manage');
+                Route::post('supplier-advances/{advance}/approve', [SupplierAdvanceController::class, 'approve'])
+                    ->name('supplier-advances.approve')
+                    ->middleware('can:accounting.supplier-advances.approve');
+                Route::post('supplier-advances/{advance}/cancel', [SupplierAdvanceController::class, 'cancel'])
+                    ->name('supplier-advances.cancel')
+                    ->middleware('can:accounting.supplier-advances.manage');
+                Route::post('supplier-advances/{advance}/apply', [SupplierAdvanceController::class, 'apply'])
+                    ->name('supplier-advances.apply')
+                    ->middleware('can:accounting.supplier-advances.apply');
+                Route::post('supplier-advances/{advance}/refund', [SupplierAdvanceController::class, 'refund'])
+                    ->name('supplier-advances.refund')
+                    ->middleware('can:accounting.supplier-advances.apply');
+
+                Route::resource('supplier-credits', SupplierCreditController::class)
+                    ->only(['index', 'create', 'store', 'show'])
+                    ->parameters(['supplier-credits' => 'credit'])
+                    ->middlewareFor(['index', 'show'], 'can:accounting.supplier-credits.view')
+                    ->middlewareFor(['create', 'store'], 'can:accounting.supplier-credits.manage');
+                Route::post('supplier-credits/{credit}/submit', [SupplierCreditController::class, 'submit'])
+                    ->name('supplier-credits.submit')
+                    ->middleware('can:accounting.supplier-credits.manage');
+                Route::post('supplier-credits/{credit}/approve', [SupplierCreditController::class, 'approve'])
+                    ->name('supplier-credits.approve')
+                    ->middleware('can:accounting.supplier-credits.approve');
+                Route::post('supplier-credits/{credit}/cancel', [SupplierCreditController::class, 'cancel'])
+                    ->name('supplier-credits.cancel')
+                    ->middleware('can:accounting.supplier-credits.manage');
+                Route::post('supplier-credits/{credit}/reverse', [SupplierCreditController::class, 'reverse'])
+                    ->name('supplier-credits.reverse')
+                    ->middleware('can:accounting.supplier-credits.approve');
+                Route::post('supplier-credits/{credit}/apply', [SupplierCreditController::class, 'apply'])
+                    ->name('supplier-credits.apply')
+                    ->middleware('can:accounting.supplier-credits.apply');
+                Route::post('supplier-credits/{credit}/refund', [SupplierCreditController::class, 'refund'])
+                    ->name('supplier-credits.refund')
+                    ->middleware('can:accounting.supplier-credits.apply');
+
+                Route::get('suppliers/{supplier}/statement', [SupplierController::class, 'statement'])
+                    ->name('suppliers.statement')
+                    ->middleware('can:accounting.suppliers.view');
+                Route::get('suppliers/{supplier}/banking', [SupplierController::class, 'banking'])
+                    ->name('suppliers.banking')
+                    ->middleware(['can:accounting.suppliers.manage', 'can:accounting.suppliers.banking.view']);
+                Route::put('suppliers/{supplier}/banking', [SupplierController::class, 'updateBanking'])
+                    ->name('suppliers.banking.update')
+                    ->middleware(['can:accounting.suppliers.manage', 'can:accounting.suppliers.banking.view']);
+                Route::post('suppliers/{supplier}/approve-banking', [SupplierController::class, 'approveBanking'])
+                    ->name('suppliers.banking.approve')
+                    ->middleware('can:accounting.suppliers.banking.approve');
                 Route::resource('suppliers', SupplierController::class)
-                    ->only(['index', 'create', 'store'])
-                    ->middleware('can:accounting.suppliers.manage');
+                    ->only(['index', 'create', 'store', 'show', 'edit', 'update'])
+                    ->middlewareFor(['index', 'show'], 'can:accounting.suppliers.view')
+                    ->middlewareFor(['create', 'store', 'edit', 'update'], 'can:accounting.suppliers.manage');
                 Route::resource('accounts', AccountController::class)
                     ->only(['index', 'update'])
                     ->middleware('can:accounting.accounts.manage');
+                Route::prefix('supplier-payments/wht')->name('supplier-payments.wht.')->group(function (): void {
+                    Route::get('/', [SupplierWhtController::class, 'index'])->name('index')->middleware('can:accounting.supplier-wht.view');
+                    Route::get('/remittances/create', [SupplierWhtController::class, 'create'])->name('create')->middleware('can:accounting.supplier-wht.remit');
+                    Route::post('/remittances', [SupplierWhtController::class, 'store'])->name('store')->middleware('can:accounting.supplier-wht.remit');
+                });
+                Route::resource('supplier-payments', SupplierPaymentController::class)
+                    ->only(['index', 'create', 'store', 'show'])
+                    ->parameters(['supplier-payments' => 'payment'])
+                    ->middlewareFor(['index', 'show'], 'can:accounting.supplier-payments.view')
+                    ->middlewareFor(['create', 'store'], 'can:accounting.supplier-payments.prepare');
+                Route::get('supplier-payments/{payment}/print', [SupplierPaymentController::class, 'print'])->name('supplier-payments.print')->middleware('can:accounting.supplier-payments.view');
+                Route::post('supplier-payments/{payment}/submit', [SupplierPaymentController::class, 'submit'])->name('supplier-payments.submit')->middleware('can:accounting.supplier-payments.prepare');
+                Route::post('supplier-payments/{payment}/approve', [SupplierPaymentController::class, 'approve'])->name('supplier-payments.approve')->middleware('can:accounting.supplier-payments.approve');
+                Route::post('supplier-payments/{payment}/confirm', [SupplierPaymentController::class, 'confirm'])->name('supplier-payments.confirm')->middleware('can:accounting.supplier-payments.confirm');
+                Route::post('supplier-payments/{payment}/fail', [SupplierPaymentController::class, 'fail'])->name('supplier-payments.fail')->middleware('can:accounting.supplier-payments.confirm');
+                Route::post('supplier-payments/{payment}/reverse', [SupplierPaymentController::class, 'reverse'])->name('supplier-payments.reverse')->middleware('can:accounting.supplier-payments.reverse');
                 Route::resource('vouchers', PaymentVoucherController::class)
                     ->only(['index', 'create', 'store'])
                     ->middleware('can:accounting.vouchers.manage');
@@ -219,6 +326,15 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             // Reporting
             // ---------------------------------------------------------------
             Route::prefix('reports')->name('reports.')->group(function (): void {
+                Route::get('/procurement', [ProcurementReportController::class, 'index'])
+                    ->name('procurement.index')
+                    ->middleware('can:reports.procurement.view');
+                Route::get('/procurement/show', [ProcurementReportController::class, 'show'])
+                    ->name('procurement.show')
+                    ->middleware('can:reports.procurement.view');
+                Route::get('/procurement/export', [ProcurementReportController::class, 'export'])
+                    ->name('procurement.export')
+                    ->middleware(['can:reports.procurement.view', 'can:reports.procurement.export']);
                 Route::get('/', [ReportingController::class, 'index'])
                     ->name('index')
                     ->middleware('can:reports.view');
@@ -341,12 +457,37 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                     ->middleware('can:reports.export');
 
                 // GRN Sub-Module
-                Route::prefix('grn')->name('grn.')->middleware('can:commerce.inventory.manage')->group(function (): void {
-                    Route::get('/', [GoodsReceivedNoteController::class, 'index'])->name('index');
-                    Route::get('/create', [GoodsReceivedNoteController::class, 'create'])->name('create');
-                    Route::post('/', [GoodsReceivedNoteController::class, 'store'])->name('store');
-                    Route::get('/{grn}', [GoodsReceivedNoteController::class, 'show'])->name('show');
-                    Route::post('/{grn}/confirm', [GoodsReceivedNoteController::class, 'confirm'])->name('confirm');
+                Route::prefix('grn')->name('grn.')->group(function (): void {
+                    Route::get('/', [GoodsReceivedNoteController::class, 'index'])
+                        ->name('index')
+                        ->middleware('can:commerce.grn.view');
+                    Route::get('/create', [GoodsReceivedNoteController::class, 'create'])
+                        ->name('create')
+                        ->middleware('can:commerce.grn.manage');
+                    Route::post('/', [GoodsReceivedNoteController::class, 'store'])
+                        ->name('store')
+                        ->middleware('can:commerce.grn.manage');
+                    Route::get('/{grn}/print', [GoodsReceivedNoteController::class, 'print'])
+                        ->name('print')
+                        ->middleware('can:commerce.grn.view');
+                    Route::get('/{grn}/edit', [GoodsReceivedNoteController::class, 'edit'])
+                        ->name('edit')
+                        ->middleware('can:commerce.grn.manage');
+                    Route::patch('/{grn}', [GoodsReceivedNoteController::class, 'update'])
+                        ->name('update')
+                        ->middleware('can:commerce.grn.manage');
+                    Route::get('/{grn}', [GoodsReceivedNoteController::class, 'show'])
+                        ->name('show')
+                        ->middleware('can:commerce.grn.view');
+                    Route::post('/{grn}/confirm', [GoodsReceivedNoteController::class, 'confirm'])
+                        ->name('confirm')
+                        ->middleware('can:commerce.grn.confirm');
+                    Route::post('/{grn}/cancel', [GoodsReceivedNoteController::class, 'cancel'])
+                        ->name('cancel')
+                        ->middleware('can:commerce.grn.manage');
+                    Route::post('/{grn}/reverse', [GoodsReceivedNoteController::class, 'reverse'])
+                        ->name('reverse')
+                        ->middleware('can:commerce.grn.reverse');
                 });
 
                 // Catalog Sub-Module
@@ -356,6 +497,60 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                     Route::patch('/products/{product}', [CatalogController::class, 'updateProduct'])->name('products.update');
                     Route::get('/categories', [CatalogController::class, 'categories'])->name('categories');
                     Route::get('/units', [CatalogController::class, 'units'])->name('units');
+                });
+            });
+
+            // Procurement Module
+            Route::prefix('procurement')->name('procurement.')->group(function (): void {
+                Route::prefix('orders')->name('orders.')->group(function (): void {
+                    Route::get('/', [PurchaseOrderController::class, 'index'])
+                        ->name('index')
+                        ->middleware('can:procurement.orders.view');
+                    Route::get('/create', [PurchaseOrderController::class, 'create'])
+                        ->name('create')
+                        ->middleware('can:procurement.orders.manage');
+                    Route::post('/', [PurchaseOrderController::class, 'store'])
+                        ->name('store')
+                        ->middleware('can:procurement.orders.manage');
+                    Route::get('/{order}/print', [PurchaseOrderController::class, 'print'])
+                        ->name('print')
+                        ->middleware('can:procurement.orders.view');
+                    Route::get('/{order}/revisions/create', [PurchaseOrderController::class, 'revisionCreate'])
+                        ->name('revisions.create')
+                        ->middleware('can:procurement.orders.manage');
+                    Route::post('/{order}/revisions', [PurchaseOrderController::class, 'revisionStore'])
+                        ->name('revisions.store')
+                        ->middleware('can:procurement.orders.manage');
+                    Route::post('/{order}/submit', [PurchaseOrderController::class, 'submit'])
+                        ->name('submit')
+                        ->middleware('can:procurement.orders.manage');
+                    Route::post('/{order}/approve', [PurchaseOrderController::class, 'approve'])
+                        ->name('approve')
+                        ->middleware('can:procurement.orders.approve');
+                    Route::post('/{order}/reject', [PurchaseOrderController::class, 'reject'])
+                        ->name('reject')
+                        ->middleware('can:procurement.orders.approve');
+                    Route::post('/{order}/approve-revision', [PurchaseOrderController::class, 'approveRevision'])
+                        ->name('approve-revision')
+                        ->middleware('can:procurement.orders.approve');
+                    Route::post('/{order}/reject-revision', [PurchaseOrderController::class, 'rejectRevision'])
+                        ->name('reject-revision')
+                        ->middleware('can:procurement.orders.approve');
+                    Route::post('/{order}/cancel', [PurchaseOrderController::class, 'cancel'])
+                        ->name('cancel')
+                        ->middleware('can:procurement.orders.cancel');
+                    Route::post('/{order}/close', [PurchaseOrderController::class, 'close'])
+                        ->name('close')
+                        ->middleware('can:procurement.orders.cancel');
+                    Route::get('/{order}', [PurchaseOrderController::class, 'show'])
+                        ->name('show')
+                        ->middleware('can:procurement.orders.view');
+                    Route::get('/{order}/edit', [PurchaseOrderController::class, 'edit'])
+                        ->name('edit')
+                        ->middleware('can:procurement.orders.manage');
+                    Route::put('/{order}', [PurchaseOrderController::class, 'update'])
+                        ->name('update')
+                        ->middleware('can:procurement.orders.manage');
                 });
             });
 

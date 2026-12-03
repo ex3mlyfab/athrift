@@ -3,6 +3,7 @@
 namespace App\Accounting;
 
 use App\Accounting\Exceptions\ClosedPeriodException;
+use App\Accounting\Exceptions\IdempotencyConflictException;
 use App\Accounting\Exceptions\UnbalancedJournalException;
 use App\Models\Account;
 use App\Models\FiscalPeriod;
@@ -71,6 +72,7 @@ final class LedgerService
                 amount: (string) $line->amount,
                 memberId: $line->member_id,
                 memo: $line->memo,
+                supplierId: $line->supplier_id,
             ))->all());
 
             $reversal = $this->write(new JournalPayload(
@@ -112,15 +114,35 @@ final class LedgerService
         return $this->asDecimal($account, $debits, $credits);
     }
 
+    public function supplierBalanceKobo(string $supplierId, string $purpose): int
+    {
+        $account = $this->mappings->resolve($purpose);
+
+        $debits = $this->sumPosted($account, 'debit', null, null, $supplierId);
+        $credits = $this->sumPosted($account, 'credit', null, null, $supplierId);
+
+        return $account->normal_balance === 'debit' ? $debits - $credits : $credits - $debits;
+    }
+
+    public function supplierBalance(string $supplierId, string $purpose): string
+    {
+        return number_format($this->supplierBalanceKobo($supplierId, $purpose) / 100, 2, '.', '');
+    }
+
     private function write(
         JournalPayload $payload,
         ?JournalEntry $reversalOf = null,
         string $referencePrefix = 'JE',
         ?string $reversalReason = null,
     ): JournalEntry {
+        $payloadHash = $this->payloadHash($payload);
         $existing = JournalEntry::where('idempotency_key', $payload->idempotencyKey)->first();
 
         if ($existing !== null) {
+            if ($existing->payload_hash !== null && ! hash_equals($existing->payload_hash, $payloadHash)) {
+                throw new IdempotencyConflictException('The idempotency key was already used for a different journal payload.');
+            }
+
             return $existing;
         }
 
@@ -151,6 +173,7 @@ final class LedgerService
             $prepared[] = [
                 'account_id' => $account->id,
                 'member_id' => $line->memberId,
+                'supplier_id' => $line->supplierId,
                 'type' => $line->type,
                 'amount' => $line->amount(),
                 'currency' => 'NGN',
@@ -171,6 +194,7 @@ final class LedgerService
             'posted_by' => $payload->actorId,
             'posted_at' => now(),
             'idempotency_key' => $payload->idempotencyKey,
+            'payload_hash' => $payloadHash,
             'fiscal_period_id' => $period->id,
             'reversal_of_id' => $reversalOf?->id,
             'reversal_reason' => $reversalReason,
@@ -254,10 +278,10 @@ final class LedgerService
             ->orderByDesc('id')
             ->first();
 
-        return $last === null ? 0 : (int) round((float) $last->balance_after * 100);
+        return $last === null ? 0 : JournalLine::toKobo((string) $last->balance_after);
     }
 
-    private function sumPosted(Account $account, string $type, ?string $memberId, ?CarbonInterface $asOf): int
+    private function sumPosted(Account $account, string $type, ?string $memberId, ?CarbonInterface $asOf, ?string $supplierId = null): int
     {
         $query = LedgerLine::query()
             ->where('account_id', $account->id)
@@ -274,7 +298,34 @@ final class LedgerService
             $query->where('member_id', $memberId);
         }
 
-        return (int) round((float) $query->sum('amount') * 100);
+        if ($supplierId !== null) {
+            $query->where('supplier_id', $supplierId);
+        }
+
+        return JournalLine::toKobo((string) $query->sum('amount'));
+    }
+
+    private function payloadHash(JournalPayload $payload): string
+    {
+        $canonical = [
+            'date' => $payload->date->toDateString(),
+            'memo' => $payload->memo,
+            'reference' => $payload->reference,
+            'source' => $payload->source === null ? null : [
+                'type' => $payload->source->getMorphClass(),
+                'id' => $payload->source->getKey(),
+            ],
+            'lines' => array_map(fn (JournalLine $line): array => [
+                'purpose' => $line->purpose,
+                'type' => $line->type,
+                'kobo' => $line->kobo,
+                'member_id' => $line->memberId,
+                'supplier_id' => $line->supplierId,
+                'memo' => $line->memo,
+            ], $payload->lines),
+        ];
+
+        return hash('sha256', json_encode($canonical, JSON_THROW_ON_ERROR));
     }
 
     private function asDecimal(Account $account, int $debits, int $credits): string

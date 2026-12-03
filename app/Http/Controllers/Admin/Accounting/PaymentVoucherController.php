@@ -2,32 +2,31 @@
 
 namespace App\Http\Controllers\Admin\Accounting;
 
+use App\Accounting\Exceptions\ClosedPeriodException;
+use App\Accounting\Exceptions\IdempotencyConflictException;
+use App\Commerce\Exceptions\InvalidProcurementStateException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Accounting\StorePaymentVoucherRequest;
 use App\Models\Account;
-use App\Models\GoodsReceivedNote;
-use App\Models\GoodsReceivedNoteItem;
+use App\Models\AccountMapping;
 use App\Models\PaymentVoucher;
-use App\Models\Supplier;
-use App\Services\AccountingService;
+use App\Models\User;
+use App\Services\SupplierPaymentVoucherService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class PaymentVoucherController extends Controller
 {
-    private const EXPENSE_PURPOSES = [
-        'expense.admin' => 'Administrative Expense',
-        'expense.bank_charges' => 'Bank Charges',
-        'expense.interest' => 'Interest Expense',
-        'expense.software' => 'Software Expense',
-    ];
-
     public function index(Request $request): Response
     {
-        $query = PaymentVoucher::with(['supplier', 'account', 'grn'])->latest();
+        $query = PaymentVoucher::whereNotNull('expense_purpose')->with([
+            'supplier:id,name',
+            'account:id,code,name',
+            'grn:id,grn_number',
+        ])->latest();
 
         if ($request->filled('period')) {
             $period = $request->period;
@@ -57,73 +56,37 @@ class PaymentVoucherController extends Controller
 
     public function create(): Response
     {
-        $suppliers = Supplier::orderBy('name')->get();
-        // typically payment vouchers are paid from bank/cash accounts (asset types)
-        $accounts = Account::whereIn('type', ['asset', 'bank', 'cash'])->orderBy('name')->get();
-
-        // Fallback if no specific type is found, just fetch all for now or modify as needed
-        if ($accounts->isEmpty()) {
-            $accounts = Account::orderBy('name')->get();
-        }
-
-        // Fetch outstanding GRNs
-        $outstandingGrns = GoodsReceivedNote::where('status', 'confirmed')
-            ->whereDoesntHave('paymentVoucher')
-            ->with(['items' => function ($q) {
-                // Calculate total for frontend
-            }])
-            ->get()
-            ->map(function (GoodsReceivedNote $grn) {
-                $total = $grn->items->sum(fn (GoodsReceivedNoteItem $item): float => (int) $item->quantity * (float) $item->unit_cost);
-
-                return [
-                    'id' => $grn->id,
-                    'supplier_id' => $grn->supplier_id,
-                    'grn_number' => $grn->grn_number,
-                    'total' => $total,
-                ];
-            });
+        $paymentAccountIds = AccountMapping::query()
+            ->whereIn('purpose', (array) config('procurement.payment_account_purposes'))
+            ->pluck('account_id');
+        $accounts = Account::query()
+            ->whereIn('id', $paymentAccountIds)
+            ->where('is_active', true)
+            ->where('is_postable', true)
+            ->orderBy('name')
+            ->get();
 
         return Inertia::render('admin/accounting/vouchers/create', [
-            'suppliers' => $suppliers,
             'accounts' => $accounts,
-            'outstandingGrns' => $outstandingGrns,
-            'expensePurposes' => self::EXPENSE_PURPOSES,
+            'expensePurposes' => (array) config('procurement.voucher_expense_purposes'),
         ]);
     }
 
-    public function store(Request $request, AccountingService $accountingService): RedirectResponse
+    public function store(StorePaymentVoucherRequest $request, SupplierPaymentVoucherService $service): RedirectResponse
     {
-        $validated = $request->validate([
-            'supplier_id' => ['nullable', 'required_without:expense_purpose', 'exists:suppliers,id'],
-            'expense_purpose' => ['nullable', 'required_without:supplier_id', 'string', Rule::in(array_keys(self::EXPENSE_PURPOSES))],
-            'account_id' => 'required|exists:accounts,id',
-            'grn_id' => 'nullable|exists:goods_received_notes,id',
-            'amount' => 'required|numeric|min:0.01',
-            'description' => 'required|string',
-            'paid_at' => 'nullable|date',
-        ]);
+        $actor = $request->user('admin');
 
-        $voucher = new PaymentVoucher($validated);
-        $voucher->expense_purpose = $validated['expense_purpose'] ?? null;
-        $voucher->voucher_number = 'PV-'.strtoupper(Str::random(6));
-        $voucher->currency = 'NGN';
-        $voucher->status = 'paid'; // Mark as paid for immediate impact
-        $voucher->prepared_by = (string) (auth('admin')->id() ?? auth()->id());
-        $voucher->save();
+        abort_unless($actor instanceof User, 403);
 
-        // If linked to GRN, mark the GRN as paid or link it
-        if ($voucher->grn_id) {
-            $grn = GoodsReceivedNote::find($voucher->grn_id);
-            if ($grn) {
-                // You could add a status update here if GRN has a paid status
-                // $grn->status = 'paid';
-                // $grn->save();
-            }
+        try {
+            $service->create($request->validated(), $actor);
+        } catch (ClosedPeriodException|IdempotencyConflictException|InvalidProcurementStateException $exception) {
+            return back()->withErrors(['error' => $exception->getMessage()])->withInput();
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return back()->withErrors(['error' => 'The payment voucher could not be recorded. No financial changes were made.'])->withInput();
         }
-
-        // Post accounting entries
-        $accountingService->recordPaymentVoucher($voucher);
 
         return redirect()->route('admin.accounting.vouchers.index')
             ->with('success', 'Payment Voucher created and posted successfully.');

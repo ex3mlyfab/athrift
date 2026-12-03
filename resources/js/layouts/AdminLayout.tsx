@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
     Bell,
     ChevronDown,
+    ClipboardList,
     LayoutDashboard,
     LogOut,
     Settings,
@@ -46,14 +47,14 @@ interface NavLinkItem {
     label: string;
     icon: typeof LayoutDashboard;
     url: string;
-    permission: string | null;
+    permission: string | string[] | null;
     submenu?: undefined;
 }
 
 interface NavSubItem {
     label: string;
     url: string;
-    permission: string;
+    permission: string | string[];
 }
 
 interface NavGroupItem {
@@ -65,6 +66,19 @@ interface NavGroupItem {
 }
 
 type NavEntry = NavLinkItem | NavGroupItem;
+
+function hasAnyPermission(
+    permissions: string[],
+    required: string | string[] | null,
+): boolean {
+    if (required === null) {
+        return true;
+    }
+
+    const candidates = Array.isArray(required) ? required : [required];
+
+    return candidates.some((permission) => permissions.includes(permission));
+}
 
 const NAV_MENU: NavEntry[] = [
     {
@@ -178,6 +192,27 @@ const NAV_MENU: NavEntry[] = [
         ],
     },
     {
+        label: 'Procurement',
+        icon: ClipboardList,
+        submenu: [
+            {
+                label: 'Purchase Orders',
+                url: '/admin/procurement/orders',
+                permission: 'procurement.orders.view',
+            },
+            {
+                label: 'Goods Received Notes',
+                url: '/admin/commerce/grn',
+                permission: 'commerce.grn.view',
+            },
+            {
+                label: 'Procurement Reports',
+                url: '/admin/reports/procurement',
+                permission: 'reports.procurement.view',
+            },
+        ],
+    },
+    {
         label: 'Administration',
         icon: Settings,
         submenu: [
@@ -210,7 +245,7 @@ const NAV_MENU: NavEntry[] = [
             {
                 label: 'Overview',
                 url: '/admin/accounting',
-                permission: 'accounting.dashboard',
+                permission: 'accounting.dashboard.view',
             },
             {
                 label: 'Journals',
@@ -228,9 +263,32 @@ const NAV_MENU: NavEntry[] = [
                 permission: 'accounting.bills.view',
             },
             {
+                label: 'Supplier Advances',
+                url: '/admin/accounting/supplier-advances',
+                permission: 'accounting.supplier-advances.view',
+            },
+            {
+                label: 'Supplier Credits',
+                url: '/admin/accounting/supplier-credits',
+                permission: 'accounting.supplier-credits.view',
+            },
+            {
+                label: 'Supplier Payments',
+                url: '/admin/accounting/supplier-payments',
+                permission: 'accounting.supplier-payments.view',
+            },
+            {
+                label: 'Supplier WHT',
+                url: '/admin/accounting/supplier-payments/wht',
+                permission: 'accounting.supplier-wht.view',
+            },
+            {
                 label: 'Suppliers',
                 url: '/admin/accounting/suppliers',
-                permission: 'accounting.suppliers.manage',
+                permission: [
+                    'accounting.suppliers.view',
+                    'accounting.suppliers.manage',
+                ],
             },
             {
                 label: 'Chart of Accounts',
@@ -238,7 +296,7 @@ const NAV_MENU: NavEntry[] = [
                 permission: 'accounting.accounts.manage',
             },
             {
-                label: 'Payment Vouchers',
+                label: 'Expense Vouchers',
                 url: '/admin/accounting/vouchers',
                 permission: 'accounting.vouchers.manage',
             },
@@ -271,6 +329,10 @@ const NAV_MENU: NavEntry[] = [
     },
 ];
 
+function isCurrentUrl(currentUrl: string, targetUrl: string): boolean {
+    return currentUrl === targetUrl || currentUrl.startsWith(`${targetUrl}/`);
+}
+
 function NavItem({ item, active }: { item: NavLinkItem; active: boolean }) {
     const Icon = item.icon;
 
@@ -300,11 +362,11 @@ function ExpandableMenu({
         (subItem: any) =>
             !subItem.permission ||
             authUser.roles.includes('super_admin') ||
-            authUser.permissions.includes(subItem.permission),
+            hasAnyPermission(authUser.permissions, subItem.permission),
     );
 
     const isActive = visibleSubItems.some((subItem: any) =>
-        currentUrl.startsWith(subItem.url),
+        isCurrentUrl(currentUrl, subItem.url),
     );
     const [isOpen, setIsOpen] = useState(isActive);
 
@@ -337,7 +399,7 @@ function ExpandableMenu({
             </button>
             <div className="nav-submenu">
                 {visibleSubItems.map((subItem: any) => {
-                    const isSubActive = currentUrl.startsWith(subItem.url);
+                    const isSubActive = isCurrentUrl(currentUrl, subItem.url);
 
                     return (
                         <Link
@@ -405,7 +467,10 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                         if (
                             menu.permission &&
                             !auth.user.roles.includes('super_admin') &&
-                            !auth.user.permissions.includes(menu.permission)
+                            !hasAnyPermission(
+                                auth.user.permissions,
+                                menu.permission,
+                            )
                         ) {
                             return null;
                         }
@@ -414,7 +479,7 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                             <NavItem
                                 key={menu.url}
                                 item={menu}
-                                active={url.startsWith(menu.url)}
+                                active={isCurrentUrl(url, menu.url)}
                             />
                         );
                     }

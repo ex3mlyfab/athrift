@@ -61,29 +61,34 @@ function sec15SaleCogs(Sale $sale): float
 }
 
 it('deducts GRN-received batches and flips them to depleted at zero', function () {
-    sec15LoginAdmin();
-
+    $maker = sec15LoginAdmin();
+    $checker = sec15LoginAdmin();
     $supplier = Supplier::create(['name' => 'Acme Supplies', 'status' => 'active']);
     $store = Store::create(['name' => 'Main Store', 'is_active' => true]);
     $product = Product::factory()->create(['price' => 2500, 'is_inventory_tracked' => true]);
 
-    $this->post(route('admin.commerce.grn.store'), [
+    $this->actingAs($maker, 'admin')->post(route('admin.commerce.grn.store'), [
         'supplier_id' => $supplier->id,
         'store_id' => $store->id,
-        'received_date' => '2026-01-15',
+        'received_date' => today()->toDateString(),
         'items' => [
-            ['product_id' => $product->id, 'quantity' => 3, 'unit_cost' => 1500],
+            ['product_id' => $product->id, 'accepted_quantity' => 3, 'unit_cost' => '1500.0000'],
         ],
-    ])->assertRedirect();
+    ])->assertRedirect()->assertSessionHasNoErrors();
 
     $grn = GoodsReceivedNote::sole();
 
-    $this->post(route('admin.commerce.grn.confirm', $grn->id))->assertRedirect();
+    $this->actingAs($checker, 'admin')
+        ->post(route('admin.commerce.grn.confirm', $grn->id))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
 
     $batch = ProductBatch::sole();
 
     expect($batch->status)->toBe(BatchStatus::Active)
-        ->and($batch->quantity_current)->toBe(3);
+        ->and($batch->quantity_current)->toBe(3)
+        ->and($grn->fresh()->received_by_id)->toBe($maker->id)
+        ->and($grn->fresh()->confirmed_by_id)->toBe($checker->id);
 
     $this->post(route('admin.commerce.pos.checkout'), sec15CashSalePayload($product, 2))
         ->assertRedirect()

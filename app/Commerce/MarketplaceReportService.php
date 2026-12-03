@@ -263,7 +263,7 @@ class MarketplaceReportService
         $valuation = (float) ProductBatch::query()
             ->where('status', BatchStatus::Active->value)
             ->get()
-            ->sum(fn (ProductBatch $batch): float => (int) $batch->quantity_current * (float) $batch->unit_cost);
+            ->sum(fn (ProductBatch $batch): float => $batch->currentValueKobo() / 100);
 
         $inventoryAccountId = AccountMapping::query()->where('purpose', 'inventory')->value('account_id');
         $ledger = 0.0;

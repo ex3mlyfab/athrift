@@ -193,14 +193,38 @@ const REFUND_METHODS = [
     { value: 'loan', label: 'Reduce loan balance' },
 ];
 
+function refundMethodsForOrder(order: Order): typeof REFUND_METHODS {
+    return REFUND_METHODS.filter((option) => {
+        if (order.sale_type === 'LOAN') {
+            return option.value === 'loan';
+        }
+
+        if (order.sale_type === 'CREDIT') {
+            return (
+                option.value === 'credit_note' ||
+                (option.value === 'savings' && order.payment_status === 'paid')
+            );
+        }
+
+        return option.value !== 'loan';
+    });
+}
+
+function defaultRefundMethod(order: Order): string {
+    if (order.sale_type === 'LOAN') {
+        return 'loan';
+    }
+
+    return order.sale_type === 'CREDIT' ? 'credit_note' : 'cash';
+}
+
 function ReturnRequestForm({ order }: { order: Order }) {
     const { errors } = usePage().props as unknown as {
         errors: Record<string, string>;
     };
     const [reason, setReason] = useState('');
-    const [method, setMethod] = useState(
-        order.sale_type === 'LOAN' ? 'loan' : 'cash',
-    );
+    const [method, setMethod] = useState(defaultRefundMethod(order));
+    const availableMethods = refundMethodsForOrder(order);
     const [processing, setProcessing] = useState(false);
     const [lines, setLines] = useState<ReturnLineDraft[]>(() =>
         order.items
@@ -216,6 +240,7 @@ function ReturnRequestForm({ order }: { order: Order }) {
 
     const selected = lines.filter((line) => line.quantity > 0);
     const fieldError =
+        errors.order ??
         errors.reason ??
         errors.items ??
         Object.entries(errors).find(([key]) => key.startsWith('items.'))?.[1];
@@ -349,12 +374,19 @@ function ReturnRequestForm({ order }: { order: Order }) {
                     onChange={(event) => setMethod(event.target.value)}
                     className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 focus:outline-none"
                 >
-                    {REFUND_METHODS.map((option) => (
+                    {availableMethods.map((option) => (
                         <option key={option.value} value={option.value}>
                             {option.label}
                         </option>
                     ))}
                 </select>
+                {order.sale_type === 'CREDIT' &&
+                    order.payment_status !== 'paid' && (
+                        <p className="mt-1 text-xs text-slate-600">
+                            Unpaid or part-paid credit sales must be returned as
+                            a credit note.
+                        </p>
+                    )}
             </div>
 
             <div>

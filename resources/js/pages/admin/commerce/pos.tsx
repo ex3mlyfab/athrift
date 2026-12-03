@@ -15,7 +15,15 @@ function newIdempotencyKey(): string {
 }
 
 export default function POS() {
-    const { products, members, loanProducts } = usePage().props as any;
+    const {
+        products = [],
+        members = [],
+        loanProducts = [],
+    } = usePage<{
+        products?: any[];
+        members?: any[];
+        loanProducts?: any[];
+    }>().props;
     const [cart, setCart] = useState<any[]>([]);
 
     // Customer State
@@ -117,7 +125,7 @@ export default function POS() {
     );
 
     return (
-        <AdminLayout>
+        <>
             <Head title="Point of Sale" />
             <div className="flex h-[calc(100vh-8rem)] gap-6">
                 {/* Product Grid */}
@@ -126,7 +134,7 @@ export default function POS() {
                         Point of Sale
                     </h1>
                     <div className="grid grid-cols-2 gap-4 pb-8 md:grid-cols-3 lg:grid-cols-4">
-                        {(products as any[]).map((product) => (
+                        {products.map((product) => (
                             <div
                                 key={product.id}
                                 className="flex h-full cursor-pointer flex-col rounded-xl border border-gray-100 bg-white p-4 shadow-sm transition-all hover:border-blue-500 hover:shadow-md"
@@ -149,6 +157,14 @@ export default function POS() {
                                 </div>
                             </div>
                         ))}
+                        {products.length === 0 && (
+                            <div
+                                role="status"
+                                className="col-span-full rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-600"
+                            >
+                                No active products are available.
+                            </div>
+                        )}
                     </div>
                 </div>
 
@@ -211,7 +227,7 @@ export default function POS() {
                                     <option value="">
                                         -- Select Member --
                                     </option>
-                                    {members?.map((m: any) => (
+                                    {members.map((m: any) => (
                                         <option key={m.id} value={m.id}>
                                             {m.name}
                                         </option>
@@ -367,10 +383,7 @@ export default function POS() {
                                             <option value="">
                                                 -- Select Loan Product --
                                             </option>
-                                            {(
-                                                loanProducts as
-                                                    any[] | undefined
-                                            )?.map((product) => (
+                                            {loanProducts.map((product) => (
                                                 <option
                                                     key={product.id}
                                                     value={product.id}
@@ -420,6 +433,8 @@ export default function POS() {
                     </div>
                 </div>
             </div>
-        </AdminLayout>
+        </>
     );
 }
+
+POS.layout = (page: React.ReactNode) => <AdminLayout>{page}</AdminLayout>;

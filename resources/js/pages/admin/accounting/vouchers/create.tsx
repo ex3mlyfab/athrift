@@ -1,8 +1,29 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
-import React, { useEffect, useMemo } from 'react';
+import {
+    AlertTriangle,
+    ArrowLeft,
+    FileText,
+    Info,
+    Loader2,
+    Save,
+} from 'lucide-react';
+import { useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import {
+    index,
+    store,
+} from '@/actions/App/Http/Controllers/Admin/Accounting/PaymentVoucherController';
+import { create as createSupplierPayment } from '@/actions/App/Http/Controllers/Admin/Accounting/SupplierPaymentController';
 import InputError from '@/components/input-error';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -15,272 +36,318 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import AdminLayout from '@/layouts/AdminLayout';
 
-interface Supplier {
-    id: string;
-    name: string;
-}
-
 interface Account {
     id: string;
-    name: string;
     code: string;
-}
-
-interface OutstandingGrn {
-    id: string;
-    supplier_id: string;
-    grn_number: string;
-    total: number;
+    name: string;
 }
 
 interface Props {
-    suppliers: Supplier[];
     accounts: Account[];
-    outstandingGrns: OutstandingGrn[];
     expensePurposes: Record<string, string>;
 }
 
-export default function CreateVoucher({
-    suppliers,
-    accounts,
-    outstandingGrns,
-    expensePurposes,
-}: Props) {
+export default function CreateVoucher({ accounts, expensePurposes }: Props) {
+    const [idempotencyKey] = useState(() => crypto.randomUUID());
     const { data, setData, post, processing, errors } = useForm({
-        supplier_id: '',
+        idempotency_key: idempotencyKey,
         expense_purpose: '',
         account_id: '',
-        grn_id: '',
         amount: '',
+        paid_at: new Date().toISOString().slice(0, 10),
         description: '',
-        paid_at: new Date().toISOString().split('T')[0],
     });
+    const errorsByField = errors as Record<string, string | undefined>;
+    const serverError = errorsByField.error;
+    const isSubmitDisabled =
+        processing ||
+        !data.expense_purpose ||
+        !data.account_id ||
+        !data.amount.trim() ||
+        !data.paid_at ||
+        !data.description.trim();
 
-    const submit = (e: React.FormEvent) => {
-        e.preventDefault();
-        post('/admin/accounting/vouchers');
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        post(store.url());
     };
-
-    const availableGrns = useMemo(() => {
-        if (!data.supplier_id) {
-            return [];
-        }
-
-        return outstandingGrns.filter(
-            (g) => g.supplier_id === data.supplier_id,
-        );
-    }, [data.supplier_id, outstandingGrns]);
-
-    // Handle auto-fill when GRN is selected
-    useEffect(() => {
-        if (data.grn_id) {
-            const grn = availableGrns.find((g) => g.id === data.grn_id);
-
-            if (grn) {
-                setData((data) => ({
-                    ...data,
-                    amount: grn.total.toString(),
-                    description: `Payment for Goods Received Note: ${grn.grn_number}`,
-                }));
-            }
-        }
-    }, [data.grn_id, availableGrns]);
 
     return (
         <>
-            <Head title="Create Payment Voucher" />
+            <Head title="New Expense Voucher — Accounting" />
 
-            <div className="mb-6">
+            <div className="dashboard-body mx-auto max-w-5xl space-y-6">
                 <Link
-                    href="/admin/accounting/vouchers"
-                    className="flex items-center text-sm text-muted-foreground hover:text-primary"
+                    href={index.url()}
+                    className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-700 hover:underline dark:text-indigo-400"
                 >
-                    <ArrowLeft className="mr-1 h-4 w-4" /> Back to Vouchers
+                    <ArrowLeft className="size-4" /> Back to expense vouchers
                 </Link>
-            </div>
 
-            <div className="mx-auto max-w-3xl rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-                <div className="mb-6 border-b pb-4">
-                    <h3 className="m-0 text-lg font-semibold">
-                        Create Payment Voucher
-                    </h3>
-                    <p className="text-sm text-secondary">
-                        Record a new payment to a supplier.
+                <div>
+                    <p className="text-xs font-bold tracking-widest text-indigo-700 uppercase dark:text-indigo-400">
+                        Cash disbursement
+                    </p>
+                    <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-slate-100">
+                        New expense voucher
+                    </h1>
+                    <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                        Record a direct expense paid from a mapped bank or cash
+                        account. The voucher is posted to the ledger when saved.
                     </p>
                 </div>
 
-                <form onSubmit={submit} className="space-y-6">
-                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                        <div className="space-y-2 md:col-span-2">
-                            <Label>Voucher Type</Label>
-                            <Select
-                                value={data.expense_purpose || 'none'}
-                                onValueChange={(v) =>
-                                    setData((data) => ({
-                                        ...data,
-                                        expense_purpose: v === 'none' ? '' : v,
-                                        supplier_id:
-                                            v === 'none'
-                                                ? data.supplier_id
-                                                : '',
-                                        grn_id: '',
-                                    }))
-                                }
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select voucher type" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="none">
-                                        Supplier payment (settle payables)
-                                    </SelectItem>
-                                    {Object.entries(expensePurposes).map(
-                                        ([value, label]) => (
-                                            <SelectItem
-                                                key={value}
-                                                value={value}
-                                            >
-                                                Expense: {label}
-                                            </SelectItem>
-                                        ),
-                                    )}
-                                </SelectContent>
-                            </Select>
-                            <InputError message={errors.expense_purpose} />
-                        </div>
+                <Alert
+                    role="note"
+                    className="border-indigo-200 bg-indigo-50 text-indigo-950 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-100"
+                >
+                    <Info />
+                    <AlertTitle>
+                        Supplier payables have a separate workflow
+                    </AlertTitle>
+                    <AlertDescription className="text-indigo-900 dark:text-indigo-200">
+                        Supplier payable settlements must use{' '}
+                        <Link
+                            href={createSupplierPayment.url()}
+                            className="font-semibold underline underline-offset-4"
+                        >
+                            Supplier Payments
+                        </Link>
+                        . This form records direct expenses only.
+                    </AlertDescription>
+                </Alert>
 
-                        <div className="space-y-2">
-                            <Label>
-                                Supplier{' '}
-                                {data.expense_purpose && (
-                                    <span className="text-muted-foreground">
-                                        (optional)
-                                    </span>
-                                )}
-                            </Label>
-                            <Select
-                                value={data.supplier_id}
-                                onValueChange={(v) => {
-                                    setData((data) => ({
-                                        ...data,
-                                        supplier_id: v,
-                                        grn_id: '',
-                                    }));
-                                }}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select Supplier" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {suppliers.map((sup) => (
-                                        <SelectItem key={sup.id} value={sup.id}>
-                                            {sup.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <InputError message={errors.supplier_id} />
-                        </div>
+                <form onSubmit={submit} aria-busy={processing}>
+                    <input
+                        type="hidden"
+                        name="idempotency_key"
+                        value={data.idempotency_key}
+                        readOnly
+                    />
 
-                        {data.supplier_id && (
+                    {serverError && (
+                        <Alert variant="destructive" className="mb-6">
+                            <AlertTriangle />
+                            <AlertTitle>Voucher not recorded</AlertTitle>
+                            <AlertDescription>{serverError}</AlertDescription>
+                        </Alert>
+                    )}
+
+                    <Card className="border-slate-200 dark:border-slate-700">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-lg">
+                                <FileText className="size-5 text-indigo-600 dark:text-indigo-400" />
+                                Expense details
+                            </CardTitle>
+                            <CardDescription className="text-slate-600 dark:text-slate-300">
+                                Choose the expense category and the account the
+                                money was paid from.
+                            </CardDescription>
+                        </CardHeader>
+
+                        <CardContent className="grid gap-5 md:grid-cols-2">
                             <div className="space-y-2">
-                                <Label>Linked GRN (Optional)</Label>
+                                <Label htmlFor="expense_purpose">
+                                    Expense purpose *
+                                </Label>
                                 <Select
-                                    value={data.grn_id}
-                                    onValueChange={(v) =>
-                                        setData('grn_id', v === 'none' ? '' : v)
+                                    value={data.expense_purpose || undefined}
+                                    onValueChange={(value) =>
+                                        setData('expense_purpose', value)
                                     }
+                                    disabled={processing}
                                 >
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select a GRN" />
+                                    <SelectTrigger
+                                        id="expense_purpose"
+                                        className="w-full"
+                                        aria-required="true"
+                                        aria-invalid={Boolean(
+                                            errors.expense_purpose,
+                                        )}
+                                        aria-describedby={
+                                            errors.expense_purpose
+                                                ? 'expense-purpose-error'
+                                                : undefined
+                                        }
+                                    >
+                                        <SelectValue placeholder="Select expense purpose" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="none">
-                                            No GRN / Independent Payment
-                                        </SelectItem>
-                                        {availableGrns.map((grn) => (
+                                        {Object.entries(expensePurposes).map(
+                                            ([value, label]) => (
+                                                <SelectItem
+                                                    key={value}
+                                                    value={value}
+                                                >
+                                                    {label}
+                                                </SelectItem>
+                                            ),
+                                        )}
+                                    </SelectContent>
+                                </Select>
+                                <InputError
+                                    id="expense-purpose-error"
+                                    message={errors.expense_purpose}
+                                />
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label htmlFor="account_id">
+                                    Payment account *
+                                </Label>
+                                <Select
+                                    value={data.account_id || undefined}
+                                    onValueChange={(value) =>
+                                        setData('account_id', value)
+                                    }
+                                    disabled={processing}
+                                >
+                                    <SelectTrigger
+                                        id="account_id"
+                                        className="w-full"
+                                        aria-required="true"
+                                        aria-invalid={Boolean(
+                                            errors.account_id,
+                                        )}
+                                        aria-describedby={
+                                            errors.account_id
+                                                ? 'account-id-error'
+                                                : undefined
+                                        }
+                                    >
+                                        <SelectValue placeholder="Select bank or cash account" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {accounts.map((account) => (
                                             <SelectItem
-                                                key={grn.id}
-                                                value={grn.id}
+                                                key={account.id}
+                                                value={account.id}
                                             >
-                                                {grn.grn_number} (NGN{' '}
-                                                {grn.total.toLocaleString()})
+                                                {account.code} · {account.name}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
-                                <InputError message={errors.grn_id} />
+                                <InputError
+                                    id="account-id-error"
+                                    message={errors.account_id}
+                                />
                             </div>
-                        )}
 
-                        <div className="space-y-2">
-                            <Label>Payment Account</Label>
-                            <Select
-                                value={data.account_id}
-                                onValueChange={(v) => setData('account_id', v)}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select Account (e.g. Bank/Cash)" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {accounts.map((acc) => (
-                                        <SelectItem key={acc.id} value={acc.id}>
-                                            {acc.code} - {acc.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <InputError message={errors.account_id} />
-                        </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="amount">Amount (NGN) *</Label>
+                                <Input
+                                    id="amount"
+                                    name="amount"
+                                    type="text"
+                                    inputMode="decimal"
+                                    pattern={'[0-9]+(?:\\.[0-9]{1,4})?'}
+                                    autoComplete="off"
+                                    value={data.amount}
+                                    onChange={(event) =>
+                                        setData('amount', event.target.value)
+                                    }
+                                    placeholder="0.0000"
+                                    className="font-mono tabular-nums"
+                                    disabled={processing}
+                                    aria-invalid={Boolean(errors.amount)}
+                                    aria-describedby={
+                                        errors.amount
+                                            ? 'amount-error'
+                                            : 'amount-help'
+                                    }
+                                    required
+                                />
+                                <p
+                                    id="amount-help"
+                                    className="text-xs text-slate-600 dark:text-slate-300"
+                                >
+                                    Positive amount with up to four decimal
+                                    places.
+                                </p>
+                                <InputError
+                                    id="amount-error"
+                                    message={errors.amount}
+                                />
+                            </div>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="amount">Amount (NGN)</Label>
-                            <Input
-                                id="amount"
-                                type="number"
-                                step="0.01"
-                                value={data.amount}
-                                onChange={(e) =>
-                                    setData('amount', e.target.value)
-                                }
-                                placeholder="0.00"
-                            />
-                            <InputError message={errors.amount} />
-                        </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="paid_at">Payment date *</Label>
+                                <Input
+                                    id="paid_at"
+                                    name="paid_at"
+                                    type="date"
+                                    value={data.paid_at}
+                                    onChange={(event) =>
+                                        setData('paid_at', event.target.value)
+                                    }
+                                    disabled={processing}
+                                    aria-invalid={Boolean(errors.paid_at)}
+                                    aria-describedby={
+                                        errors.paid_at
+                                            ? 'paid-at-error'
+                                            : undefined
+                                    }
+                                    required
+                                />
+                                <InputError
+                                    id="paid-at-error"
+                                    message={errors.paid_at}
+                                />
+                            </div>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="paid_at">Payment Date</Label>
-                            <Input
-                                id="paid_at"
-                                type="date"
-                                value={data.paid_at}
-                                onChange={(e) =>
-                                    setData('paid_at', e.target.value)
-                                }
-                            />
-                            <InputError message={errors.paid_at} />
-                        </div>
+                            <div className="space-y-2 md:col-span-2">
+                                <Label htmlFor="description">
+                                    Description *
+                                </Label>
+                                <Textarea
+                                    id="description"
+                                    name="description"
+                                    value={data.description}
+                                    onChange={(event) =>
+                                        setData(
+                                            'description',
+                                            event.target.value,
+                                        )
+                                    }
+                                    rows={4}
+                                    maxLength={5000}
+                                    placeholder="What was purchased, and what was the expense for?"
+                                    disabled={processing}
+                                    aria-invalid={Boolean(errors.description)}
+                                    aria-describedby={
+                                        errors.description
+                                            ? 'description-error'
+                                            : undefined
+                                    }
+                                    required
+                                />
+                                <InputError
+                                    id="description-error"
+                                    message={errors.description}
+                                />
+                            </div>
+                        </CardContent>
+                    </Card>
 
-                        <div className="space-y-2 md:col-span-2">
-                            <Label htmlFor="description">
-                                Description / Notes
-                            </Label>
-                            <Textarea
-                                id="description"
-                                value={data.description}
-                                onChange={(e) =>
-                                    setData('description', e.target.value)
-                                }
-                                rows={3}
-                                placeholder="Payment details..."
-                            />
-                            <InputError message={errors.description} />
-                        </div>
-                    </div>
-
-                    <div className="flex justify-end pt-4">
-                        <Button type="submit" disabled={processing}>
-                            Save Voucher
+                    <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-slate-200 pt-6 dark:border-slate-700">
+                        <Button asChild variant="outline" size="lg">
+                            <Link href={index.url()}>Cancel</Link>
+                        </Button>
+                        <Button
+                            type="submit"
+                            size="lg"
+                            className="h-11 px-5 font-semibold"
+                            disabled={isSubmitDisabled}
+                        >
+                            {processing ? (
+                                <Loader2 className="size-4 animate-spin" />
+                            ) : (
+                                <Save className="size-4" />
+                            )}
+                            {processing
+                                ? 'Recording…'
+                                : 'Record expense voucher'}
                         </Button>
                     </div>
                 </form>
@@ -289,6 +356,6 @@ export default function CreateVoucher({
     );
 }
 
-CreateVoucher.layout = (page: any) => (
-    <AdminLayout title="Create Voucher">{page}</AdminLayout>
+CreateVoucher.layout = (page: ReactNode) => (
+    <AdminLayout title="New Expense Voucher">{page}</AdminLayout>
 );
