@@ -52,6 +52,18 @@ it('builds loan push payloads with a title, body, and deep link', function () {
         ->and($disbursedPayload['data']['url'])->toBe('/portal/loans/'.$loan->id);
 });
 
+it('stores database notifications for users with ULID identifiers', function () {
+    $loan = Loan::factory()->create();
+    $member = $loan->user;
+
+    Notification::sendNow($member, new LoanDisbursedNotification($loan), ['database']);
+
+    $this->assertDatabaseHas('notifications', [
+        'notifiable_id' => $member->id,
+        'notifiable_type' => User::class,
+    ]);
+});
+
 it('builds repayment and order-ready push payloads with deep links', function () {
     $loan = Loan::factory()->create();
     $repayment = LoanRepayment::factory()->for($loan)->create();
