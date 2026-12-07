@@ -1,4 +1,4 @@
-import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { SortingState, VisibilityState } from '@tanstack/react-table';
 import {
@@ -29,6 +29,7 @@ import { DataTable } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AdminLayout from '@/layouts/AdminLayout';
+import { show as showOrderRoute } from '@/routes/admin/commerce/orders';
 
 interface LoanProduct {
     id: string;
@@ -43,6 +44,9 @@ interface LoanRecord {
     id: string;
     status: string;
     balance: string;
+    loan_type?: string;
+    guarantors?: { id: string; first_name: string; last_name: string }[];
+    sale?: { id: string; order_no: string } | null;
     interest_upfront?: boolean;
     user?: {
         name?: string;
@@ -216,7 +220,7 @@ export default function AdminLoansIndex({
                     <span className="capitalize">{row.original.type}</span>
                 ),
             },
-            { accessorKey: 'interest_rate', header: 'Interest Rate (%)' },
+            { accessorKey: 'interest_rate', header: 'One-Time Rate (%)' },
             { accessorKey: 'max_tenure_months', header: 'Max Tenure (Months)' },
             {
                 accessorKey: 'max_amount',
@@ -237,9 +241,26 @@ export default function AdminLoansIndex({
                 accessorFn: (row: any) => row.user?.name,
                 header: 'Member',
                 cell: (info: any) => (
-                    <span className="font-medium text-gray-900">
-                        {info.getValue() || '-'}
-                    </span>
+                    <div>
+                        <span className="font-medium text-gray-900">
+                            {info.getValue() || '-'}
+                        </span>
+                        {info.row.original.loan_type === 'cash' &&
+                            info.row.original.guarantors?.length > 0 && (
+                                <p className="mt-1 text-xs text-gray-600">
+                                    Guarantors:{' '}
+                                    {info.row.original.guarantors
+                                        .map(
+                                            (guarantor: {
+                                                first_name: string;
+                                                last_name: string;
+                                            }) =>
+                                                `${guarantor.first_name} ${guarantor.last_name}`,
+                                        )
+                                        .join(', ')}
+                                </p>
+                            )}
+                    </div>
                 ),
             },
             {
@@ -255,6 +276,16 @@ export default function AdminLoansIndex({
                                 ? `Items: ${row.original.items.map((i: any) => `${i.quantity}x ${i.product?.name}`).join(', ')}`
                                 : 'Cash Loan'}
                         </div>
+                        {row.original.sale && (
+                            <Link
+                                href={showOrderRoute.url(
+                                    row.original.sale.id,
+                                )}
+                                className="mt-1 inline-flex min-h-8 items-center text-xs font-medium text-indigo-700 underline underline-offset-4 hover:text-indigo-800 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none dark:text-indigo-300 dark:hover:text-indigo-200"
+                            >
+                                Review order {row.original.sale.order_no}
+                            </Link>
+                        )}
                     </div>
                 ),
             },
@@ -299,30 +330,31 @@ export default function AdminLoansIndex({
                 header: 'Actions',
                 cell: ({ row }: any) => (
                     <div className="flex gap-2">
-                        {row.original.status === 'pending' && (
-                            <>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="border-emerald-200 text-emerald-600 hover:bg-emerald-50"
-                                    onClick={() =>
-                                        handleApprove(row.original.id)
-                                    }
-                                >
-                                    <CheckCircle className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="border-red-200 text-red-600 hover:bg-red-50"
-                                    onClick={() =>
-                                        handleReject(row.original.id)
-                                    }
-                                >
-                                    <XCircle className="h-4 w-4" />
-                                </Button>
-                            </>
-                        )}
+                        {row.original.status === 'pending' &&
+                            !row.original.sale && (
+                                <>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="border-emerald-200 text-emerald-600 hover:bg-emerald-50"
+                                        onClick={() =>
+                                            handleApprove(row.original.id)
+                                        }
+                                    >
+                                        <CheckCircle className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="border-red-200 text-red-600 hover:bg-red-50"
+                                        onClick={() =>
+                                            handleReject(row.original.id)
+                                        }
+                                    >
+                                        <XCircle className="h-4 w-4" />
+                                    </Button>
+                                </>
+                            )}
                         {row.original.status === 'approved' && (
                             <Button
                                 size="sm"
@@ -475,7 +507,7 @@ export default function AdminLoansIndex({
 
                         <div className="space-y-1">
                             <Label htmlFor="interest_rate">
-                                Default Interest Rate (% / month)
+                                Default One-Time Interest Rate (%)
                             </Label>
                             <Input
                                 id="interest_rate"

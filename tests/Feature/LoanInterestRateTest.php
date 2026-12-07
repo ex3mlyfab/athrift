@@ -11,6 +11,7 @@ use App\Models\Permission;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\Role;
+use App\Models\Sale;
 use App\Models\SavingsPlan;
 use App\Models\User;
 use App\Models\UserSavingsAccount;
@@ -167,39 +168,53 @@ it('stores the executive rate on a portal cash application', function () {
         'payout_bank_name' => 'GTBank',
         'payout_account_name' => 'Executive Member',
         'payout_account_number' => '0123456789',
+        'guarantor_ids' => User::factory()->count(2)->create([
+            'type' => 'member',
+            'status' => 'active',
+        ])->modelKeys(),
     ])->assertSessionHasNoErrors();
 
     $loan = Loan::sole();
 
     expect((float) $loan->interest_rate)->toBe(2.0)
         ->and($loan->interest_rate_category)->toBe('executive')
-        ->and((float) $loan->total_interest)->toBe(2880.0);
+        ->and((float) $loan->total_interest)->toBe(240.0)
+        ->and((float) $loan->total_payable)->toBe(12240.0);
 });
 
 it('applies the member rate to itemized loans without upfront netting', function () {
     $member = lireMember();
     $product = lireLoanProduct(10);
     $product->update(['type' => 'itemized', 'max_amount' => null]);
-    $catalogProduct = Product::factory()->create(['price' => 2000, 'is_active' => true]);
+    $catalogProduct = Product::factory()->create([
+        'price' => 2000,
+        'is_active' => true,
+        'loan_eligible' => true,
+        'is_inventory_tracked' => false,
+    ]);
 
     lireSetRate('loans.member_interest_rate', '4');
 
     $this->actingAs($member)->post('/portal/loans', [
         'loan_product_id' => $product->id,
         'tenure_months' => 2,
+        'idempotency_key' => '1700000000000-fallback-key',
         'items' => [
             ['product_id' => $catalogProduct->id, 'quantity' => 2],
         ],
     ])->assertSessionHasNoErrors();
 
     $loan = Loan::sole();
+    $sale = Sale::sole();
 
     expect((float) $loan->interest_rate)->toBe(4.0)
         ->and($loan->interest_rate_category)->toBe('member')
         ->and($loan->interest_upfront)->toBeFalse()
         ->and((float) $loan->principal_amount)->toBe(4000.0)
-        ->and((float) $loan->total_interest)->toBe(320.0)
-        ->and((float) $loan->total_payable)->toBe(4320.0);
+        ->and((float) $loan->total_interest)->toBe(160.0)
+        ->and((float) $loan->total_payable)->toBe(4160.0)
+        ->and($sale->loan_id)->toBe($loan->id)
+        ->and($sale->fulfilment_type)->toBe('pickup');
 });
 
 it('uses the resolved rate for CSV imports', function () {
@@ -224,7 +239,7 @@ it('uses the resolved rate for CSV imports', function () {
     expect((float) $loan->interest_rate)->toBe(4.0)
         ->and($loan->interest_rate_category)->toBe('member')
         ->and($loan->interest_upfront)->toBeFalse()
-        ->and((float) $loan->total_interest)->toBe(5760.0);
+        ->and((float) $loan->total_interest)->toBe(480.0);
 });
 
 it('uses the resolved rate for POS loan sales', function () {
@@ -271,7 +286,7 @@ it('uses the resolved rate for POS loan sales', function () {
 
     expect((float) $loan->interest_rate)->toBe(4.0)
         ->and($loan->interest_rate_category)->toBe('member')
-        ->and((float) $loan->total_interest)->toBe(960.0);
+        ->and((float) $loan->total_interest)->toBe(160.0);
 });
 
 it('validates and persists rate settings', function () {

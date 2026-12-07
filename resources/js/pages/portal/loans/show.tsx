@@ -4,6 +4,11 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
+import {
+    payoff as payoffRoute,
+    statement as statementRoute,
+} from '@/routes/portal/loans';
+import { pay as payRoute } from '@/routes/portal/loans/repayments';
 
 interface Repayment {
     id: string;
@@ -27,6 +32,7 @@ interface Loan {
     id: string;
     product: { name: string; processing_fee?: string };
     loan_type: string;
+    tenure_months: number;
     principal_amount: string;
     total_interest: string;
     interest_rate: string;
@@ -35,6 +41,15 @@ interface Loan {
     total_payable: string;
     balance: string;
     status: string;
+    payout_bank_name: string | null;
+    payout_account_name: string | null;
+    payout_account_number: string | null;
+    guarantors?: {
+        id: string;
+        first_name: string;
+        last_name: string;
+        ippis_no: string | null;
+    }[];
     repayments: Repayment[];
     items?: LoanItem[];
 }
@@ -57,7 +72,7 @@ export default function PortalLoansShow({ loan }: Props) {
                 'Record a payment request for this installment? Your balance updates only after an admin confirms the funds were received (bank transfer or salary deduction).',
             )
         ) {
-            router.post(`/portal/loans/repayments/${repaymentId}/pay`);
+            router.post(payRoute.url(repaymentId));
         }
     };
 
@@ -67,7 +82,7 @@ export default function PortalLoansShow({ loan }: Props) {
                 'Request to settle the full outstanding balance now? No early-settlement rebate applies. An admin will confirm the funds were received before the loan is closed.',
             )
         ) {
-            router.post(`/portal/loans/${loan.id}/payoff`);
+            router.post(payoffRoute.url(loan.id));
         }
     };
 
@@ -76,6 +91,10 @@ export default function PortalLoansShow({ loan }: Props) {
         (repayment) => repayment.status !== 'paid',
     ).length;
     const canPayOff = loan.status === 'active' && outstanding > 0;
+    const expectedMonthlyRepayment =
+        loan.tenure_months > 0
+            ? Number(loan.total_payable) / loan.tenure_months
+            : 0;
 
     const columns: ColumnDef<Repayment>[] = [
         {
@@ -157,13 +176,99 @@ export default function PortalLoansShow({ loan }: Props) {
                         Loan Summary
                     </h2>
                     <a
-                        href={`/portal/loans/${loan.id}/statement`}
+                        href={statementRoute.url(loan.id)}
                         target="_blank"
                         className="inline-flex h-10 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium whitespace-nowrap text-slate-700 ring-offset-background transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
                     >
                         Download Statement
                     </a>
                 </div>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Repayment overview</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+                            <div>
+                                <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                                    Amount financed
+                                </p>
+                                <p className="mt-1 text-base font-semibold tabular-nums">
+                                    {formatCurrency(loan.principal_amount)}
+                                </p>
+                            </div>
+                            <div>
+                                <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                                    Interest amount
+                                </p>
+                                <p className="mt-1 text-base font-semibold tabular-nums">
+                                    {formatCurrency(loan.total_interest)}
+                                </p>
+                            </div>
+                            <div>
+                                <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                                    Total repayment
+                                </p>
+                                <p className="mt-1 text-base font-semibold tabular-nums">
+                                    {formatCurrency(loan.total_payable)}
+                                </p>
+                            </div>
+                            <div>
+                                <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                                    Estimated monthly amount
+                                </p>
+                                <p className="mt-1 text-base font-semibold tabular-nums text-indigo-700 dark:text-indigo-300">
+                                    {formatCurrency(expectedMonthlyRepayment)}
+                                </p>
+                            </div>
+                        </div>
+                        <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                            Total repayment is spread across{' '}
+                            {loan.tenure_months} month
+                            {loan.tenure_months === 1 ? '' : 's'}. The final
+                            instalment may vary slightly to account for rounding.
+                        </p>
+                        {loan.loan_type === 'cash' && (
+                            <div className="grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-2">
+                                <div>
+                                    <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                                        Disbursement bank
+                                    </p>
+                                    <p className="mt-1 text-sm font-semibold">
+                                        {loan.payout_bank_name || 'Not provided'}
+                                    </p>
+                                </div>
+                                <div>
+                                    <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                                        Account name and number
+                                    </p>
+                                    <p className="mt-1 text-sm font-semibold">
+                                        {loan.payout_account_name || 'Not provided'}
+                                        {loan.payout_account_number
+                                            ? ` · ${loan.payout_account_number}`
+                                            : ''}
+                                    </p>
+                                </div>
+                                <div className="sm:col-span-2">
+                                    <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                                        Guarantors
+                                    </p>
+                                    <p className="mt-1 text-sm font-semibold">
+                                        {loan.guarantors?.length
+                                            ? loan.guarantors
+                                                  .map(
+                                                      (guarantor) =>
+                                                          `${guarantor.first_name} ${guarantor.last_name}`,
+                                                  )
+                                                  .join(', ')
+                                            : 'No guarantors recorded'}
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
 
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
                     <Card>

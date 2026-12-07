@@ -99,6 +99,9 @@ Route::prefix('portal')->name('portal.')->group(function (): void {
             Route::prefix('loans')->name('loans.')->group(function (): void {
                 Route::get('/', [LoanController::class, 'index'])->name('index');
                 Route::post('/', [LoanController::class, 'store'])->name('store');
+                Route::get('/guarantors/search', [LoanController::class, 'searchGuarantors'])
+                    ->middleware('throttle:30,1')
+                    ->name('guarantors.search');
                 Route::get('/{loan}', [LoanController::class, 'show'])->name('show');
                 Route::post('/repayments/{repayment}/pay', [LoanController::class, 'pay'])->name('repayments.pay');
                 Route::post('/{loan}/payoff', [LoanController::class, 'requestPayoff'])->name('payoff');

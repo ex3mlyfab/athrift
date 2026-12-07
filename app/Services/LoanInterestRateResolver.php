@@ -9,7 +9,7 @@ use App\Models\LoanProduct;
 use App\Models\User;
 
 /**
- * Resolves the flat monthly interest rate for a new loan.
+ * Resolves the one-time flat interest rate for a new loan.
  *
  * Order: current executive rate, then member rate, then the product's own rate.
  */

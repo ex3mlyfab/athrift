@@ -69,7 +69,7 @@ class SettingController extends Controller
             ['key' => 'loans.member_interest_rate'],
             [
                 'value' => $memberInterestRate,
-                'description' => 'Flat monthly interest rate applied to members who are not current executives. Blank uses the loan product rate.',
+                'description' => 'Flat one-time interest rate applied to members who are not current executives. Blank uses the loan product rate.',
             ]
         );
 
@@ -77,7 +77,7 @@ class SettingController extends Controller
             ['key' => 'loans.executive_interest_rate'],
             [
                 'value' => $executiveInterestRate,
-                'description' => 'Flat monthly interest rate applied to current executives. Blank falls back to the member rate or product rate.',
+                'description' => 'Flat one-time interest rate applied to current executives. Blank falls back to the member rate or product rate.',
             ]
         );
 

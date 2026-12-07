@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import DashboardLineChart from '@/components/DashboardLineChart';
 import AdminLayout from '@/layouts/AdminLayout';
+import { index as auditIndex } from '@/routes/admin/audit';
 
 /**
  * Admin Dashboard — Precision Fiscal Design System
@@ -19,6 +20,7 @@ import AdminLayout from '@/layouts/AdminLayout';
  */
 
 interface DashboardProps {
+    canViewAudit: boolean;
     admin: {
         name: string;
         email: string;
@@ -170,7 +172,11 @@ function ApprovalTile({
     );
 }
 
-export default function AdminDashboard({ admin, metrics }: DashboardProps) {
+export default function AdminDashboard({
+    admin,
+    metrics,
+    canViewAudit,
+}: DashboardProps) {
     const greeting = () => {
         const h = new Date().getHours();
 
@@ -308,41 +314,53 @@ export default function AdminDashboard({ admin, metrics }: DashboardProps) {
                     </div>
                 </section>
 
-                <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <h3 className="text-base font-semibold text-slate-900">
-                        Recent activity
-                    </h3>
-                    <p className="mt-1 text-sm text-slate-500">
-                        Last ten audited actions.
-                    </p>
-                    <ul className="mt-3 divide-y divide-slate-100">
-                        {metrics.recent_activity.map((entry) => (
-                            <li
-                                key={entry.id}
-                                className="flex items-center justify-between gap-3 py-2 text-sm"
+                {canViewAudit && (
+                    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <div className="flex items-start justify-between gap-4">
+                            <div>
+                                <h3 className="text-base font-semibold text-slate-900">
+                                    Recent activity
+                                </h3>
+                                <p className="mt-1 text-sm text-slate-500">
+                                    Last ten audited actions.
+                                </p>
+                            </div>
+                            <Link
+                                href={auditIndex.url()}
+                                className="shrink-0 rounded-md font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-800 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:outline-none dark:text-indigo-400 dark:hover:text-indigo-300"
                             >
-                                <span className="font-medium text-slate-700">
-                                    {formatAction(entry.action)}
-                                </span>
-                                <span className="flex items-center gap-2 text-xs text-slate-500">
-                                    <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold tracking-wide uppercase">
-                                        {entry.actor}
+                                View audit log
+                            </Link>
+                        </div>
+                        <ul className="mt-3 divide-y divide-slate-100">
+                            {metrics.recent_activity.map((entry) => (
+                                <li
+                                    key={entry.id}
+                                    className="flex items-center justify-between gap-3 py-2 text-sm"
+                                >
+                                    <span className="font-medium text-slate-700">
+                                        {formatAction(entry.action)}
                                     </span>
-                                    {entry.occurred_at
-                                        ? new Date(
-                                              entry.occurred_at,
-                                          ).toLocaleString('en-NG')
-                                        : '—'}
-                                </span>
-                            </li>
-                        ))}
-                        {metrics.recent_activity.length === 0 && (
-                            <li className="py-6 text-center text-sm text-slate-500">
-                                No activity recorded yet.
-                            </li>
-                        )}
-                    </ul>
-                </section>
+                                    <span className="flex items-center gap-2 text-xs text-slate-500">
+                                        <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold tracking-wide uppercase">
+                                            {entry.actor}
+                                        </span>
+                                        {entry.occurred_at
+                                            ? new Date(
+                                                  entry.occurred_at,
+                                              ).toLocaleString('en-NG')
+                                            : '—'}
+                                    </span>
+                                </li>
+                            ))}
+                            {metrics.recent_activity.length === 0 && (
+                                <li className="py-6 text-center text-sm text-slate-500">
+                                    No activity recorded yet.
+                                </li>
+                            )}
+                        </ul>
+                    </section>
+                )}
             </div>
 
             <style>{`

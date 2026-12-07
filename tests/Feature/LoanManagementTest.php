@@ -48,6 +48,10 @@ beforeEach(function () {
         'type' => 'member',
         'status' => 'active',
     ]);
+    $this->guarantorIds = User::factory()->count(2)->create([
+        'type' => 'member',
+        'status' => 'active',
+    ])->modelKeys();
 });
 
 it('allows admin to create loan products', function () {
@@ -76,9 +80,69 @@ it('prevents member from applying if they have no savings', function () {
         'loan_product_id' => $product->id,
         'principal_amount' => 10000,
         'tenure_months' => 6,
+        'guarantor_ids' => $this->guarantorIds,
+        'payout_bank_name' => 'GTBank',
+        'payout_account_name' => 'Test Member',
+        'payout_account_number' => '0123456789',
     ]);
 
     $response->assertSessionHasErrors(['error']);
+});
+
+it('requires two distinct active members other than the applicant as cash guarantors', function () {
+    $product = LoanProduct::factory()->create(['type' => 'cash']);
+    $inactiveMember = User::factory()->create([
+        'type' => 'member',
+        'status' => 'inactive',
+    ]);
+
+    $this->actingAs($this->member)->post('/portal/loans', [
+        'loan_product_id' => $product->id,
+        'principal_amount' => 10000,
+        'tenure_months' => 6,
+        'guarantor_ids' => [$this->member->id, $inactiveMember->id],
+        'payout_bank_name' => 'GTBank',
+        'payout_account_name' => 'Test Member',
+        'payout_account_number' => '0123456789',
+    ])->assertSessionHasErrors(['guarantor_ids.0', 'guarantor_ids.1']);
+
+    $this->actingAs($this->member)->post('/portal/loans', [
+        'loan_product_id' => $product->id,
+        'principal_amount' => 10000,
+        'tenure_months' => 6,
+        'guarantor_ids' => [$this->guarantorIds[0], $this->guarantorIds[0]],
+        'payout_bank_name' => 'GTBank',
+        'payout_account_name' => 'Test Member',
+        'payout_account_number' => '0123456789',
+    ])->assertSessionHasErrors(['guarantor_ids.1']);
+
+    expect(Loan::count())->toBe(0);
+});
+
+it('searches active members for guarantors without returning the applicant', function () {
+    $guarantor = User::factory()->create([
+        'type' => 'member',
+        'status' => 'active',
+        'first_name' => 'Ada',
+        'last_name' => 'Cooper',
+        'ippis_no' => 'IPPIS-42',
+    ]);
+    User::factory()->create([
+        'type' => 'member',
+        'status' => 'inactive',
+        'first_name' => 'Ada',
+        'last_name' => 'Inactive',
+    ]);
+
+    $this->actingAs($this->member)
+        ->getJson(route('portal.loans.guarantors.search', ['q' => 'Ada']))
+        ->assertOk()
+        ->assertJsonCount(1)
+        ->assertJsonFragment([
+            'id' => $guarantor->id,
+            'name' => 'Ada Cooper',
+            'ippis_no' => 'IPPIS-42',
+        ]);
 });
 
 it('allows member to apply for loan within 200% savings limit', function () {
@@ -109,6 +173,7 @@ it('allows member to apply for loan within 200% savings limit', function () {
         'payout_bank_name' => 'GTBank',
         'payout_account_name' => 'Test Member',
         'payout_account_number' => '0123456789',
+        'guarantor_ids' => $this->guarantorIds,
     ]);
 
     $response->assertSessionHasNoErrors();
@@ -116,8 +181,9 @@ it('allows member to apply for loan within 200% savings limit', function () {
         'user_id' => $this->member->id,
         'principal_amount' => 80000,
         'status' => 'pending',
-        'interest_upfront' => true,
+        'interest_upfront' => false,
     ]);
+    $this->assertDatabaseCount('loan_guarantors', 2);
 });
 
 it('handles full loan disbursement and generates repayment schedule', function () {

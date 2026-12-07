@@ -14,8 +14,10 @@ import {
     ChevronRight,
     PiggyBank,
     ShoppingCart,
+    Database,
 } from 'lucide-react';
 import { useState } from 'react';
+import { index as auditIndex } from '@/routes/admin/audit';
 
 /**
  * Admin Layout — Precision Fiscal Design System
@@ -111,6 +113,36 @@ const NAV_MENU: NavEntry[] = [
                 label: 'Loan Disbursements',
                 url: '/admin/loans/disbursements',
                 permission: 'loans.disbursements.view',
+            },
+        ],
+    },
+    {
+        label: 'Data Migration',
+        icon: Database,
+        submenu: [
+            {
+                label: 'Migration overview',
+                url: '/admin/migrations',
+                permission: [
+                    'members.create',
+                    'savings.contributions.record',
+                    'loans.repayments.record',
+                ],
+            },
+            {
+                label: 'Member details',
+                url: '/admin/migrations/members',
+                permission: 'members.create',
+            },
+            {
+                label: 'Savings starting balances',
+                url: '/admin/migrations/savings',
+                permission: 'savings.contributions.record',
+            },
+            {
+                label: 'Loan repayments',
+                url: '/admin/migrations/loans',
+                permission: 'loans.repayments.record',
             },
         ],
     },
@@ -220,6 +252,11 @@ const NAV_MENU: NavEntry[] = [
                 label: 'Roles & Permissions',
                 url: '/admin/rbac/roles',
                 permission: 'rbac.roles.manage',
+            },
+            {
+                label: 'Audit Log',
+                url: auditIndex.url(),
+                permission: 'audit.view',
             },
             {
                 label: 'Reports',

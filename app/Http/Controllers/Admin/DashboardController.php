@@ -17,6 +17,7 @@ final class DashboardController extends Controller
     public function index(): Response
     {
         $admin = Auth::guard('admin')->user();
+        $canViewAudit = $admin?->can('audit.view') ?? false;
 
         return Inertia::render('admin/dashboard', [
             'admin' => [
@@ -24,7 +25,8 @@ final class DashboardController extends Controller
                 'email' => $admin?->email,
                 'roles' => $admin?->roles->pluck('label'),
             ],
-            'metrics' => $this->metrics->forAdmin(),
+            'metrics' => $this->metrics->forAdmin($canViewAudit),
+            'canViewAudit' => $canViewAudit,
         ]);
     }
 }

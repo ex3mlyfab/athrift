@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Portal;
 
+use App\Commerce\OrderService;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Portal\LoanApplicationRequest;
 use App\Models\ActivityLog;
 use App\Models\Loan;
 use App\Models\LoanProduct;
 use App\Models\LoanRepayment;
 use App\Models\Product;
+use App\Models\User;
+use App\Services\InventoryService;
 use App\Services\LoanInterestRateResolver;
 use App\Services\LoanScoringService;
 use Athrift\Shared\Domain\Money;
+use DomainException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +27,7 @@ use Inertia\Response;
 
 class LoanController extends Controller
 {
-    public function index(Request $request, LoanScoringService $scoring, LoanInterestRateResolver $rateResolver): Response
+    public function index(Request $request, LoanScoringService $scoring, LoanInterestRateResolver $rateResolver, InventoryService $inventory): Response
     {
         $user = $request->user();
 
@@ -35,7 +41,23 @@ class LoanController extends Controller
                 ]);
             })
             ->all();
-        $catalogProducts = Product::where('is_active', true)->get();
+        $catalogProducts = Product::query()
+            ->where('is_active', true)
+            ->where('loan_eligible', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'description', 'type', 'price', 'is_inventory_tracked'])
+            ->map(function (Product $product) use ($inventory): array {
+                return [
+                    'id' => $product->id,
+                    'name' => $product->name,
+                    'description' => $product->description,
+                    'type' => $product->type,
+                    'price' => $product->price,
+                    'available_stock' => $inventory->availableStock($product),
+                ];
+            })
+            ->filter(fn (array $product): bool => $product['available_stock'] === null || $product['available_stock'] > 0)
+            ->values();
 
         $loans = Loan::with('product')
             ->where('user_id', $user->id)
@@ -57,7 +79,40 @@ class LoanController extends Controller
         ]);
     }
 
-    public function store(Request $request, LoanScoringService $scoring, LoanInterestRateResolver $rateResolver): RedirectResponse
+    public function searchGuarantors(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'q' => ['required', 'string', 'min:2', 'max:100', 'regex:/\S/'],
+        ]);
+        $terms = preg_split('/\s+/', trim($validated['q'])) ?: [];
+
+        $members = User::query()
+            ->select(['id', 'first_name', 'last_name', 'ippis_no'])
+            ->where('type', 'member')
+            ->where('status', 'active')
+            ->where('id', '!=', $request->user()->id)
+            ->where(function ($query) use ($terms): void {
+                foreach ($terms as $term) {
+                    $query->where(function ($query) use ($term): void {
+                        $query->where('first_name', 'like', '%'.$term.'%')
+                            ->orWhere('last_name', 'like', '%'.$term.'%')
+                            ->orWhere('ippis_no', 'like', '%'.$term.'%');
+                    });
+                }
+            })
+            ->orderBy('first_name')
+            ->limit(10)
+            ->get()
+            ->map(fn (User $member): array => [
+                'id' => $member->id,
+                'name' => trim($member->first_name.' '.$member->last_name),
+                'ippis_no' => $member->ippis_no,
+            ]);
+
+        return response()->json($members);
+    }
+
+    public function store(LoanApplicationRequest $request, LoanScoringService $scoring, LoanInterestRateResolver $rateResolver, OrderService $orders): RedirectResponse
     {
         $user = $request->user();
 
@@ -67,65 +122,54 @@ class LoanController extends Controller
             return back()->withErrors(['error' => $message]);
         }
 
-        $maxAmount = $scoring->calculateMaxEligibleAmount($user);
+        $validated = $request->validated();
 
-        $validated = $request->validate([
-            'loan_product_id' => ['required', 'exists:loan_products,id'],
-            'tenure_months' => ['required', 'integer', 'min:1'],
-            'principal_amount' => ['nullable', 'numeric', 'min:1000'],
-            'items' => ['nullable', 'array'],
-            'items.*.product_id' => ['required_with:items', 'exists:products,id'],
-            'items.*.quantity' => ['required_with:items', 'integer', 'min:1'],
-            'payout_bank_name' => ['nullable', 'string', 'max:100'],
-            'payout_account_name' => ['nullable', 'string', 'max:120'],
-            'payout_account_number' => ['nullable', 'digits:10'],
-        ]);
+        $product = LoanProduct::query()
+            ->where('is_active', true)
+            ->findOrFail((string) $validated['loan_product_id']);
+        $isCash = $product->type === 'cash';
 
-        $product = LoanProduct::findOrFail((string) $validated['loan_product_id']);
-        $isCash = $product->type !== 'itemized';
+        if (! $isCash) {
+            $selectedProducts = Product::query()
+                ->where('is_active', true)
+                ->where('loan_eligible', true)
+                ->whereIn('id', array_column($validated['items'], 'product_id'))
+                ->get()
+                ->keyBy('id');
+            $orderItems = [];
 
-        if ($isCash) {
-            $request->validate([
-                'payout_bank_name' => ['required', 'string', 'max:100'],
-                'payout_account_name' => ['required', 'string', 'max:120'],
-                'payout_account_number' => ['required', 'digits:10'],
-            ]);
-        }
+            foreach ($validated['items'] as $item) {
+                $catalogProduct = $selectedProducts->get($item['product_id']);
 
-        $loanItems = [];
+                if ($catalogProduct === null) {
+                    return back()->withErrors(['items' => 'A selected marketplace product is no longer available.']);
+                }
 
-        /** @var array<int, array{product_id: string, quantity: int}> $items */
-        $items = $validated['items'] ?? [];
-
-        if ($isCash) {
-            if (empty($validated['principal_amount'])) {
-                return back()->withErrors(['error' => 'Principal amount is required for a cash loan.']);
-            }
-
-            $principal = Money::ofNaira((string) $validated['principal_amount']);
-        } else {
-            if ($items === []) {
-                return back()->withErrors(['error' => 'Items are required for an itemized loan.']);
-            }
-
-            $principalKobo = 0;
-
-            foreach ($items as $item) {
-                $catalogProduct = Product::findOrFail($item['product_id']);
-                $totalPrice = Money::ofNaira(round((float) $catalogProduct->price * $item['quantity'], 2));
-                $principalKobo += $totalPrice->amountInKobo;
-
-                $loanItems[] = [
-                    'product_id' => $catalogProduct->id,
+                $orderItems[] = [
+                    'product' => $catalogProduct,
                     'quantity' => $item['quantity'],
-                    'unit_price' => $catalogProduct->price,
-                    'total_price' => $totalPrice->toDecimal(),
                 ];
             }
 
-            $principal = Money::ofKobo($principalKobo);
+            try {
+                $sale = $orders->placePortalOrder($user, $orderItems, [
+                    'payment_method' => 'loan',
+                    'idempotency_key' => $validated['idempotency_key'],
+                    'loan_product' => $product,
+                    'tenure_months' => (int) $validated['tenure_months'],
+                    'fulfilment_type' => 'pickup',
+                ]);
+            } catch (DomainException $exception) {
+                return back()->withErrors(['error' => $exception->getMessage()]);
+            }
+
+            return redirect()
+                ->route('portal.orders.show', $sale)
+                ->with('success', 'Product loan application submitted for staff approval.');
         }
 
+        $maxAmount = $scoring->calculateMaxEligibleAmount($user);
+        $principal = Money::ofNaira((string) $validated['principal_amount']);
         $principalAmount = (float) $principal->toDecimal();
 
         if ($principalAmount > $maxAmount) {
@@ -142,22 +186,18 @@ class LoanController extends Controller
 
         $rate = $rateResolver->resolve($user, $product);
         $interestRate = (float) $rate['rate'];
-        $tenure = (int) $validated['tenure_months'];
-
-        $flatInterestKobo = (int) round($principal->amountInKobo * $interestRate * $tenure / 100);
+        $flatInterestKobo = (int) round($principal->amountInKobo * $interestRate / 100);
         $processingFeeKobo = Money::ofNaira((float) $product->processing_fee)->amountInKobo;
 
-        if ($isCash && $flatInterestKobo + $processingFeeKobo >= $principal->amountInKobo) {
-            return back()->withErrors(['error' => 'Interest and fees must be less than the principal amount.']);
+        if ($isCash && $processingFeeKobo >= $principal->amountInKobo) {
+            return back()->withErrors(['error' => 'The processing fee must be less than the principal amount.']);
         }
 
         $flatInterest = Money::ofKobo($flatInterestKobo);
 
-        $totalPayable = $isCash
-            ? $principal
-            : $principal->add($flatInterest);
+        $totalPayable = $principal->add($flatInterest);
 
-        DB::transaction(function () use ($user, $product, $validated, $principal, $isCash, $interestRate, $rate, $flatInterest, $totalPayable, $loanItems): void {
+        DB::transaction(function () use ($user, $product, $validated, $principal, $interestRate, $rate, $flatInterest, $totalPayable, $isCash): void {
             $loan = Loan::create([
                 'user_id' => $user->id,
                 'loan_product_id' => $product->id,
@@ -165,7 +205,7 @@ class LoanController extends Controller
                 'principal_amount' => $principal->toDecimal(),
                 'interest_rate' => $interestRate,
                 'interest_rate_category' => $rate['category'],
-                'interest_upfront' => $isCash,
+                'interest_upfront' => false,
                 'tenure_months' => $validated['tenure_months'],
                 'total_interest' => $flatInterest->toDecimal(),
                 'total_payable' => $totalPayable->toDecimal(),
@@ -176,9 +216,7 @@ class LoanController extends Controller
                 'status' => 'pending',
             ]);
 
-            if (! $isCash) {
-                $loan->items()->createMany($loanItems);
-            }
+            $loan->guarantors()->sync($validated['guarantor_ids']);
         });
 
         return back()->with('success', 'Loan application submitted successfully.');
@@ -188,7 +226,7 @@ class LoanController extends Controller
     {
         abort_unless($loan->user_id === $request->user()->id, 404);
 
-        $loan->load(['product', 'items.product', 'repayments' => function ($query) {
+        $loan->load(['product', 'items.product', 'guarantors:id,first_name,last_name,ippis_no', 'repayments' => function ($query) {
             $query->orderBy('due_date');
         }]);
 

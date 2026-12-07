@@ -32,7 +32,7 @@ final class DashboardMetrics
     /**
      * @return array<string, mixed>
      */
-    public function forAdmin(): array
+    public function forAdmin(bool $includeRecentActivity = true): array
     {
         $now = CarbonImmutable::now();
 
@@ -53,7 +53,7 @@ final class DashboardMetrics
                 'grns' => GoodsReceivedNote::query()->where('status', 'received')->count(),
                 'orders' => Sale::query()->where('status', 'pending_payment')->count(),
             ],
-            'recent_activity' => $this->recentActivity(),
+            'recent_activity' => $includeRecentActivity ? $this->recentActivity() : [],
         ];
     }
 

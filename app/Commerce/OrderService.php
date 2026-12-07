@@ -1063,7 +1063,7 @@ class OrderService
     {
         $rate = $this->rateResolver->resolve($member, $loanProduct);
         $interestRate = (float) $rate['rate'];
-        $totalInterest = round($total * ($interestRate / 100) * (int) $tenure, 2);
+        $totalInterest = round($total * ($interestRate / 100), 2);
 
         $loan = Loan::create([
             'user_id' => $member->id,

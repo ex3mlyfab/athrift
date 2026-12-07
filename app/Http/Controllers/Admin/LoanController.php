@@ -29,7 +29,7 @@ class LoanController extends Controller
     {
         $products = LoanProduct::all();
 
-        $query = Loan::with(['user:id,first_name,last_name,email', 'product', 'items.product']);
+        $query = Loan::with(['user:id,first_name,last_name,email', 'product', 'items.product', 'guarantors:id,first_name,last_name,ippis_no', 'sale:id,loan_id,order_no,status']);
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -133,7 +133,7 @@ class LoanController extends Controller
 
             $rate = $rateResolver->resolve($user, $product);
             $interestRate = (float) $rate['rate'];
-            $totalInterest = $amount * ($interestRate / 100) * $tenure;
+            $totalInterest = $amount * ($interestRate / 100);
             $totalPayable = $amount + $totalInterest;
 
             Loan::create([

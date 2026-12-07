@@ -29,14 +29,25 @@ class LoanDisbursementService
      */
     public function prepareForApproval(Loan $loan, User $preparedBy): ?LoanDisbursement
     {
-        if (! $loan->isUpfrontCash()) {
+        if ($loan->loan_type !== 'cash') {
+            return null;
+        }
+
+        if (
+            ! $loan->interest_upfront
+            && (
+                blank($loan->payout_bank_name)
+                || blank($loan->payout_account_name)
+                || blank($loan->payout_account_number)
+            )
+        ) {
             return null;
         }
 
         $loan->loadMissing('product');
 
         $gross = Money::ofNaira((float) $loan->principal_amount);
-        $flatInterest = Money::ofNaira((float) $loan->total_interest);
+        $flatInterest = Money::ofNaira($loan->interest_upfront ? (float) $loan->total_interest : 0);
         $processingFee = Money::ofNaira((float) ($loan->product->processing_fee ?? 0));
         $net = $gross->amountInKobo - $flatInterest->amountInKobo - $processingFee->amountInKobo;
 

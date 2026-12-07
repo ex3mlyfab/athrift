@@ -389,8 +389,8 @@ export default function POS() {
                                                     value={product.id}
                                                 >
                                                     {product.name} (
-                                                    {product.interest_rate}% /
-                                                    month)
+                                                    {product.interest_rate}%
+                                                    one-time)
                                                 </option>
                                             ))}
                                         </select>

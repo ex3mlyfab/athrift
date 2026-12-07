@@ -160,6 +160,8 @@ class LoanServicingService
                 ? (float) $repayment->principal_portion
                 : (float) $repayment->amount);
 
-        return max(0, (float) $loan->principal_amount - $paid);
+        $openingPrincipal = (float) ($loan->opening_principal_amount ?? $loan->principal_amount);
+
+        return max(0, $openingPrincipal - $paid);
     }
 }

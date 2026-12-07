@@ -53,10 +53,14 @@ beforeEach(function () {
 
     $this->admin = User::factory()->admin()->create();
     $this->member = User::factory()->create(['type' => 'member', 'status' => 'active']);
+    $this->guarantorIds = User::factory()->count(2)->create([
+        'type' => 'member',
+        'status' => 'active',
+    ])->modelKeys();
     ldGiveSavings($this->member);
 });
 
-it('stores upfront cash application with flat interest and principal-only totals', function () {
+it('stores a one-time interest cash application with equal monthly repayments', function () {
     $product = ldCashProduct();
 
     $this->actingAs($this->member)->post('/portal/loans', [
@@ -66,18 +70,20 @@ it('stores upfront cash application with flat interest and principal-only totals
         'payout_bank_name' => 'GTBank',
         'payout_account_name' => 'Test Member',
         'payout_account_number' => '0123456789',
-    ])->assertSessionHasNoErrors();
+        'guarantor_ids' => $this->guarantorIds,
+    ])->assertRedirect()->assertSessionHasNoErrors();
 
     $loan = Loan::where('user_id', $this->member->id)->firstOrFail();
 
     expect((float) $loan->principal_amount)->toBe(12000.0)
-        ->and((float) $loan->total_interest)->toBe(2880.0)
-        ->and((float) $loan->total_payable)->toBe(12000.0)
-        ->and((float) $loan->balance)->toBe(12000.0)
-        ->and($loan->interest_upfront)->toBeTrue()
+        ->and((float) $loan->total_interest)->toBe(240.0)
+        ->and((float) $loan->total_payable)->toBe(12240.0)
+        ->and((float) $loan->balance)->toBe(12240.0)
+        ->and($loan->interest_upfront)->toBeFalse()
         ->and($loan->interest_rate_category)->toBe('product')
         ->and($loan->payout_bank_name)->toBe('GTBank')
-        ->and($loan->payout_account_number)->toBe('0123456789');
+        ->and($loan->payout_account_number)->toBe('0123456789')
+        ->and($loan->guarantors()->count())->toBe(2);
 });
 
 it('requires payout bank details for cash loans', function () {
@@ -87,6 +93,7 @@ it('requires payout bank details for cash loans', function () {
         'loan_product_id' => $product->id,
         'principal_amount' => 12000,
         'tenure_months' => 12,
+        'guarantor_ids' => $this->guarantorIds,
     ])->assertSessionHasErrors(['payout_bank_name', 'payout_account_name', 'payout_account_number']);
 
     $this->actingAs($this->member)->post('/portal/loans', [
@@ -96,12 +103,13 @@ it('requires payout bank details for cash loans', function () {
         'payout_bank_name' => 'GTBank',
         'payout_account_name' => 'Test Member',
         'payout_account_number' => '12345',
+        'guarantor_ids' => $this->guarantorIds,
     ])->assertSessionHasErrors(['payout_account_number']);
 
     expect(Loan::count())->toBe(0);
 });
 
-it('rejects applications where interest and fees reach the principal', function () {
+it('includes one-time interest in the repayment amount without netting it from cash disbursement', function () {
     $product = ldCashProduct(['interest_rate' => 100, 'processing_fee' => 0]);
 
     $this->actingAs($this->member)->post('/portal/loans', [
@@ -111,9 +119,15 @@ it('rejects applications where interest and fees reach the principal', function 
         'payout_bank_name' => 'GTBank',
         'payout_account_name' => 'Test Member',
         'payout_account_number' => '0123456789',
-    ])->assertSessionHasErrors(['error']);
+        'guarantor_ids' => $this->guarantorIds,
+    ])->assertSessionHasNoErrors();
 
-    expect(Loan::count())->toBe(0);
+    $loan = Loan::sole();
+
+    expect((float) $loan->total_interest)->toBe(1000.0)
+        ->and((float) $loan->total_payable)->toBe(2000.0)
+        ->and((float) $loan->balance)->toBe(2000.0)
+        ->and($loan->interest_upfront)->toBeFalse();
 });
 
 it('prepares exactly one disbursement when a cash loan is approved', function () {
@@ -148,6 +162,37 @@ it('prepares exactly one disbursement when a cash loan is approved', function ()
         ->and((float) $disbursement->net_amount)->toBe(10300.0)
         ->and($disbursement->bank_name)->toBe('GTBank')
         ->and($disbursement->prepared_by_id)->toBe($this->admin->id);
+});
+
+it('prepares a cash disbursement without deducting the one-time repayment interest', function () {
+    $product = ldCashProduct();
+    $loan = Loan::factory()->create([
+        'user_id' => $this->member->id,
+        'loan_product_id' => $product->id,
+        'loan_type' => 'cash',
+        'interest_upfront' => false,
+        'principal_amount' => 12000,
+        'total_interest' => 240,
+        'total_payable' => 12240,
+        'balance' => 12240,
+        'tenure_months' => 12,
+        'status' => 'pending',
+        'payout_bank_name' => 'GTBank',
+        'payout_account_name' => 'Test Member',
+        'payout_account_number' => '0123456789',
+    ]);
+
+    $this->actingAs($this->admin, 'admin')
+        ->post("/admin/loans/{$loan->id}/approve")
+        ->assertSessionHasNoErrors();
+
+    $disbursement = LoanDisbursement::where('loan_id', $loan->id)->sole();
+
+    expect((float) $disbursement->gross_amount)->toBe(12000.0)
+        ->and((float) $disbursement->flat_interest)->toBe(0.0)
+        ->and((float) $disbursement->processing_fee)->toBe(500.0)
+        ->and((float) $disbursement->net_amount)->toBe(11500.0)
+        ->and($disbursement->account_number)->toBe('0123456789');
 
     $this->actingAs($this->admin, 'admin')
         ->post("/admin/loans/{$loan->id}/approve")

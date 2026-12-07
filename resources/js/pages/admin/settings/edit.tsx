@@ -172,7 +172,7 @@ export default function SettingsEdit({
                             Loan Interest Rates
                         </h3>
                         <p className="mb-4 text-xs text-gray-500">
-                            Flat monthly rate applied to new loans. Leave blank
+                            One-time rate applied to new loans. Leave blank
                             to fall back to the loan product's rate.
                         </p>
                         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">

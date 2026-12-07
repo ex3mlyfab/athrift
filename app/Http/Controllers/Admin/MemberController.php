@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\LegacyDataImportRequest;
 use App\Models\SavingsPlan;
 use App\Models\User;
+use App\Services\LegacyDataImportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -104,97 +106,14 @@ class MemberController extends Controller
         return back()->with('success', 'Member created successfully.');
     }
 
-    public function import(Request $request): RedirectResponse
+    public function import(LegacyDataImportRequest $request, LegacyDataImportService $imports): RedirectResponse
     {
-        $request->validate([
-            'file' => 'required|file|mimes:csv,txt|max:10240',
-        ]);
+        $result = $imports->importMemberDetails($request->uploadedFile());
 
-        $file = $request->file('file');
-
-        $handle = fopen($file->getPathname(), 'r');
-
-        if ($handle === false) {
-            return back()->with('error', 'The uploaded file could not be opened.');
-        }
-
-        $header = fgetcsv($handle, 1000, ',');
-
-        if (! $header) {
-            fclose($handle);
-
-            return back()->with('error', 'Invalid CSV file format.');
-        }
-
-        $header = array_map(fn (?string $value): string => strtolower((string) $value), $header);
-        $header = array_map(trim(...), $header);
-
-        $firstNameIndex = array_search('first_name', $header);
-        $lastNameIndex = array_search('last_name', $header);
-        $emailIndex = array_search('email', $header);
-        $commitmentIndex = array_search('monthly_savings_commitment', $header);
-
-        if ($firstNameIndex === false || $lastNameIndex === false || $emailIndex === false) {
-            fclose($handle);
-
-            return back()->with('error', 'CSV must contain "first_name", "last_name", and "email" columns.');
-        }
-
-        $imported = 0;
-
-        while (($row = fgetcsv($handle, 1000, ',')) !== false) {
-            $firstName = trim($row[$firstNameIndex] ?? '');
-            $lastName = trim($row[$lastNameIndex] ?? '');
-            $email = trim($row[$emailIndex] ?? '');
-
-            if (! $firstName || ! $lastName || ! $email) {
-                continue;
-            }
-            if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                continue;
-            }
-            if (User::where('email', $email)->exists()) {
-                continue;
-            }
-
-            $user = User::create([
-                'first_name' => $firstName,
-                'last_name' => $lastName,
-                'email' => $email,
-                'password' => Hash::make($firstName.'1234'),
-                'type' => 'member',
-                'status' => 'active',
-                'requires_password_change' => true,
-            ]);
-
-            $user->profile()->create([
-                'kyc_status' => 'pending',
-            ]);
-
-            $commitment = $commitmentIndex !== false ? (float) trim($row[$commitmentIndex] ?? '0') : 0;
-            $defaultPlan = SavingsPlan::where('is_default', true)->first();
-            if ($defaultPlan) {
-                $account = $user->savingsAccounts()->create([
-                    'savings_plan_id' => $defaultPlan->id,
-                    'balance' => 0,
-                    'status' => 'active',
-                    'maturity_date' => null,
-                ]);
-
-                $account->recurringDebits()->create([
-                    'amount' => $commitment,
-                    'frequency' => 'monthly',
-                    'next_run_date' => now()->addMonth(),
-                    'status' => 'active',
-                ]);
-            }
-
-            $imported++;
-        }
-
-        fclose($handle);
-
-        return back()->with('success', "Successfully imported {$imported} members.");
+        return back()->with(
+            'success',
+            "Member import complete: {$result['created']} created and {$result['updated']} updated.",
+        );
     }
 
     public function show(User $member): Response

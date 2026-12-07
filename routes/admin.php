@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\Accounting\SupplierController;
 use App\Http\Controllers\Admin\Accounting\SupplierCreditController;
 use App\Http\Controllers\Admin\Accounting\SupplierPaymentController;
 use App\Http\Controllers\Admin\Accounting\SupplierWhtController;
+use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\Auth\AdminLoginController;
 use App\Http\Controllers\Admin\Auth\AdminLogoutController;
 use App\Http\Controllers\Admin\Commerce\CatalogController;
@@ -25,6 +26,7 @@ use App\Http\Controllers\Admin\ExecutiveController;
 use App\Http\Controllers\Admin\FineController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\LandingPageController;
+use App\Http\Controllers\Admin\LegacyDataMigrationController;
 use App\Http\Controllers\Admin\LoanController;
 use App\Http\Controllers\Admin\LoanDisbursementController;
 use App\Http\Controllers\Admin\MarketplaceReportController;
@@ -94,6 +96,15 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                 ->middleware('can:reports.view');
             Route::get('/', fn () => redirect()->route('admin.dashboard'))->name('home');
 
+            Route::prefix('audit')->name('audit.')->group(function (): void {
+                Route::get('/', [AuditLogController::class, 'index'])
+                    ->name('index')
+                    ->middleware('can:audit.view');
+                Route::get('/export', [AuditLogController::class, 'export'])
+                    ->name('export')
+                    ->middleware(['can:audit.view', 'can:audit.export']);
+            });
+
             // ---------------------------------------------------------------
             // RBAC Management
             // ---------------------------------------------------------------
@@ -127,6 +138,9 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::post('/members/import', [MemberController::class, 'import'])
                 ->name('members.import')
                 ->middleware('can:members.create');
+            Route::get('/members/import/template', [LegacyDataMigrationController::class, 'memberTemplate'])
+                ->name('members.import.template')
+                ->middleware('can:members.create');
             Route::get('/members/{member}', [MemberController::class, 'show'])
                 ->name('members.show')
                 ->middleware('can:members.view');
@@ -156,6 +170,30 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::post('/membership-exits/{exitRequest}/reject', [MembershipExitController::class, 'reject'])
                 ->name('membership-exits.reject')
                 ->middleware('can:members.exit.approve');
+
+            // Legacy data migration
+            Route::prefix('migrations')->name('migrations.')->group(function (): void {
+                Route::get('/', [LegacyDataMigrationController::class, 'index'])
+                    ->name('index');
+
+                Route::prefix('members')->name('members.')->middleware('can:members.create')->group(function (): void {
+                    Route::get('/', [LegacyDataMigrationController::class, 'members'])->name('index');
+                    Route::post('/', [LegacyDataMigrationController::class, 'importMembers'])->name('import');
+                    Route::get('/template', [LegacyDataMigrationController::class, 'memberTemplate'])->name('template');
+                });
+
+                Route::prefix('savings')->name('savings.')->middleware('can:savings.contributions.record')->group(function (): void {
+                    Route::get('/', [LegacyDataMigrationController::class, 'savings'])->name('index');
+                    Route::post('/', [LegacyDataMigrationController::class, 'importSavings'])->name('import');
+                    Route::get('/template', [LegacyDataMigrationController::class, 'savingsTemplate'])->name('template');
+                });
+
+                Route::prefix('loans')->name('loans.')->middleware('can:loans.repayments.record')->group(function (): void {
+                    Route::get('/', [LegacyDataMigrationController::class, 'loans'])->name('index');
+                    Route::post('/', [LegacyDataMigrationController::class, 'importLoans'])->name('import');
+                    Route::get('/template', [LegacyDataMigrationController::class, 'loanTemplate'])->name('template');
+                });
+            });
 
             // ---------------------------------------------------------------
             // Cooperative Settings
