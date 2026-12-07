@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import AdminLayout from '@/layouts/AdminLayout';
+import { show as showMember } from '@/routes/admin/members';
 
 export default function MemberIndex({
     members,
@@ -193,10 +194,10 @@ export default function MemberIndex({
                 cell: (info: any) => (
                     <div className="text-right">
                         <Link
-                            href={`/admin/members/${info.row.original.id}`}
+                            href={showMember.url(info.row.original.id)}
                             className="font-medium text-emerald-600 hover:text-emerald-700"
                         >
-                            View Profile
+                            Manage member
                         </Link>
                     </div>
                 ),
@@ -590,11 +591,13 @@ export default function MemberIndex({
                                 <p className="text-xs text-gray-500">
                                     Upload a CSV file containing at least{' '}
                                     <strong>first_name</strong>,{' '}
-                                    <strong>last_name</strong>,{' '}
-                                    <strong>email</strong>, and optionally{' '}
-                                    <strong>monthly_savings_commitment</strong>{' '}
-                                    columns. Default passwords (FirstName1234)
-                                    will be generated automatically.
+                                    <strong>last_name</strong>, and at least one
+                                    of <strong>email</strong> or{' '}
+                                    <strong>ippis_no</strong>. Members with an
+                                    email address can use “Forgot your
+                                    password?” on the portal login page to set
+                                    their password. Imports do not email
+                                    passwords or invitations.
                                 </p>
                             </div>
                             <div className="mt-6 flex justify-end gap-3">

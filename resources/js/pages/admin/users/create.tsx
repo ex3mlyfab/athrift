@@ -1,0 +1,56 @@
+import { Head, Link } from '@inertiajs/react';
+import { ArrowLeft, ShieldPlus } from 'lucide-react';
+import type { ReactNode } from 'react';
+import AdminUserForm from '@/components/admin/admin-user-form';
+import { Button } from '@/components/ui/button';
+import AdminLayout from '@/layouts/AdminLayout';
+import { index } from '@/routes/admin/users';
+
+type RoleOption = {
+    id: string;
+    name: string;
+    label: string;
+    description: string | null;
+    can_assign: boolean;
+};
+
+interface Props {
+    roles: RoleOption[];
+}
+
+export default function CreateAdminUser({ roles }: Props) {
+    return (
+        <>
+            <Head title="Create admin account" />
+            <div className="mx-auto w-full max-w-5xl space-y-6">
+                <header className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
+                    <div className="space-y-2">
+                        <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.16em] text-primary uppercase">
+                            <ShieldPlus className="size-4" aria-hidden="true" />
+                            Administration
+                        </p>
+                        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                            Create admin account
+                        </h1>
+                        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                            Add an administrator with a temporary password and
+                            only the access their role requires.
+                        </p>
+                    </div>
+                    <Button asChild variant="outline" className="min-h-10">
+                        <Link href={index.url()}>
+                            <ArrowLeft aria-hidden="true" />
+                            Back to users
+                        </Link>
+                    </Button>
+                </header>
+
+                <AdminUserForm mode="create" roles={roles} />
+            </div>
+        </>
+    );
+}
+
+CreateAdminUser.layout = (page: ReactNode) => (
+    <AdminLayout title="Create admin account">{page}</AdminLayout>
+);

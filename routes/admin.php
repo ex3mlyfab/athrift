@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\Accounting\SupplierController;
 use App\Http\Controllers\Admin\Accounting\SupplierCreditController;
 use App\Http\Controllers\Admin\Accounting\SupplierPaymentController;
 use App\Http\Controllers\Admin\Accounting\SupplierWhtController;
+use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\Auth\AdminLoginController;
 use App\Http\Controllers\Admin\Auth\AdminLogoutController;
@@ -127,6 +128,12 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             });
 
             // ---------------------------------------------------------------
+            // Admin User Management
+            // ---------------------------------------------------------------
+            Route::resource('users', AdminUserController::class)
+                ->middleware('can:users.admins.manage');
+
+            // ---------------------------------------------------------------
             // Cooperative Members
             // ---------------------------------------------------------------
             Route::get('/members', [MemberController::class, 'index'])
@@ -141,6 +148,18 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::get('/members/import/template', [LegacyDataMigrationController::class, 'memberTemplate'])
                 ->name('members.import.template')
                 ->middleware('can:members.create');
+            Route::get('/members/{member}/edit', [MemberController::class, 'edit'])
+                ->name('members.edit')
+                ->middleware('can:members.edit');
+            Route::put('/members/{member}', [MemberController::class, 'update'])
+                ->name('members.update')
+                ->middleware('can:members.edit');
+            Route::patch('/members/{member}/suspend', [MemberController::class, 'suspend'])
+                ->name('members.suspend')
+                ->middleware('can:members.suspend');
+            Route::patch('/members/{member}/reactivate', [MemberController::class, 'reactivate'])
+                ->name('members.reactivate')
+                ->middleware('can:members.suspend');
             Route::get('/members/{member}', [MemberController::class, 'show'])
                 ->name('members.show')
                 ->middleware('can:members.view');

@@ -1,19 +1,53 @@
-import { Head, router, Link } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import type { ColumnDef } from '@tanstack/react-table';
+import { LockKeyhole, LockOpen, ShieldAlert } from 'lucide-react';
 import React, { useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import AdminLayout from '@/layouts/AdminLayout';
+import {
+    edit as editMember,
+    reactivate as reactivateMember,
+    suspend as suspendMember,
+} from '@/routes/admin/members';
 
 export default function MemberShow({
     member,
     documents,
+    canEdit,
+    canSuspend,
 }: {
     member: any;
     documents: { identification: string | null; guarantors: string | null };
+    canEdit: boolean;
+    canSuspend: boolean;
 }) {
     const [activeTab, setActiveTab] = useState<'details' | 'savings' | 'loans'>(
         'details',
     );
+    const [isSuspendOpen, setIsSuspendOpen] = useState(false);
+    const suspensionForm = useForm({});
+
+    const handleSuspend = () => {
+        suspensionForm.patch(suspendMember.url(member.id), {
+            preserveScroll: true,
+            onSuccess: () => setIsSuspendOpen(false),
+        });
+    };
+
+    const handleReactivate = () => {
+        suspensionForm.patch(reactivateMember.url(member.id), {
+            preserveScroll: true,
+        });
+    };
 
     const submitAction = (status: string) => {
         router.post(
@@ -171,6 +205,112 @@ export default function MemberShow({
     return (
         <>
             <Head title={`Member - ${member.name}`} />
+
+            <section className="mb-6 flex flex-col gap-4 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                    <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                        Member login
+                    </p>
+                    <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                        {member.status === 'suspended' ? (
+                            <LockKeyhole
+                                aria-hidden="true"
+                                className="size-4 text-destructive"
+                            />
+                        ) : (
+                            <LockOpen
+                                aria-hidden="true"
+                                className="size-4 text-primary"
+                            />
+                        )}
+                        {member.status === 'suspended'
+                            ? 'Suspended'
+                            : member.status === 'exited'
+                              ? 'Membership ended'
+                              : member.status.charAt(0).toUpperCase() +
+                                member.status.slice(1)}
+                    </p>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                        {member.status === 'suspended'
+                            ? 'This member cannot sign in to the portal.'
+                            : 'Manage the member’s profile and portal access.'}
+                    </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    {canEdit && (
+                        <Button asChild variant="outline">
+                            <Link href={editMember.url(member.id)}>
+                                Edit member
+                            </Link>
+                        </Button>
+                    )}
+                    {canSuspend &&
+                        (member.status === 'active' ||
+                            member.status === 'suspended') &&
+                        (member.status === 'suspended' ? (
+                            <Button
+                                type="button"
+                                disabled={suspensionForm.processing}
+                                onClick={handleReactivate}
+                            >
+                                <LockOpen aria-hidden="true" />
+                                {suspensionForm.processing
+                                    ? 'Reactivating…'
+                                    : 'Reactivate login'}
+                            </Button>
+                        ) : (
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                disabled={suspensionForm.processing}
+                                onClick={() => setIsSuspendOpen(true)}
+                            >
+                                <LockKeyhole aria-hidden="true" />
+                                Suspend login
+                            </Button>
+                        ))}
+                </div>
+            </section>
+
+            <Dialog open={isSuspendOpen} onOpenChange={setIsSuspendOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <ShieldAlert
+                                aria-hidden="true"
+                                className="size-5 text-destructive"
+                            />
+                            Suspend member login?
+                        </DialogTitle>
+                        <DialogDescription>
+                            {member.name} will be signed out of active portal
+                            sessions and won’t be able to sign in. Their
+                            membership, savings, and loan records will remain
+                            unchanged. You can reactivate login later.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={suspensionForm.processing}
+                            onClick={() => setIsSuspendOpen(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={suspensionForm.processing}
+                            onClick={handleSuspend}
+                        >
+                            {suspensionForm.processing
+                                ? 'Suspending…'
+                                : 'Suspend login'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             <div className="mb-6 border-b border-gray-200">
                 <nav className="-mb-px flex space-x-8" aria-label="Tabs">

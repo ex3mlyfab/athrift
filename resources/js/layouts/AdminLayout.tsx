@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { index as auditIndex } from '@/routes/admin/audit';
+import { index as adminUsersIndex } from '@/routes/admin/users';
 
 /**
  * Admin Layout — Precision Fiscal Design System
@@ -94,7 +95,7 @@ const NAV_MENU: NavEntry[] = [
         icon: Users,
         submenu: [
             {
-                label: 'Members',
+                label: 'Member management',
                 url: '/admin/members',
                 permission: 'members.view',
             },
@@ -248,6 +249,11 @@ const NAV_MENU: NavEntry[] = [
         label: 'Administration',
         icon: Settings,
         submenu: [
+            {
+                label: 'User management',
+                url: adminUsersIndex.url(),
+                permission: 'users.admins.manage',
+            },
             {
                 label: 'Roles & Permissions',
                 url: '/admin/rbac/roles',

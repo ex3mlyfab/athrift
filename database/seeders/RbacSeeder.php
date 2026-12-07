@@ -171,7 +171,7 @@ final class RbacSeeder extends Seeder
             'is_system' => true,
             'description' => 'General administrative access.',
             'permissions' => [
-                'members.view', 'members.create', 'members.edit', 'members.kyc.verify',
+                'members.view', 'members.create', 'members.edit', 'members.suspend', 'members.kyc.verify',
                 'members.exit.view', 'members.exit.approve',
                 'executives.view', 'executives.manage',
                 'equity.view', 'equity.shares.manage', 'equity.dividends.manage', 'equity.fines.manage',

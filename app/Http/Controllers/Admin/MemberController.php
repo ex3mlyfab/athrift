@@ -4,13 +4,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\LegacyDataImportRequest;
+use App\Http\Requests\Admin\UpdateMemberRequest;
 use App\Models\SavingsPlan;
 use App\Models\User;
 use App\Services\LegacyDataImportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -118,6 +122,8 @@ class MemberController extends Controller
 
     public function show(User $member): Response
     {
+        abort_unless($member->isMember(), 404);
+
         $member->load([
             'profile',
             'loans.product',
@@ -134,6 +140,8 @@ class MemberController extends Controller
 
         return Inertia::render('admin/members/show', [
             'member' => $member,
+            'canEdit' => Gate::forUser(auth('admin')->user())->allows('members.edit'),
+            'canSuspend' => Gate::forUser(auth('admin')->user())->allows('members.suspend'),
             'documents' => [
                 'identification' => $profile?->identification_document_path
                     ? route('admin.members.documents.show', ['member' => $member, 'type' => 'identification'])
@@ -143,6 +151,100 @@ class MemberController extends Controller
                     : null,
             ],
         ]);
+    }
+
+    public function edit(User $member): Response
+    {
+        abort_unless($member->isMember(), 404);
+
+        $member->load('profile');
+
+        return Inertia::render('admin/members/edit', [
+            'member' => $member,
+        ]);
+    }
+
+    public function update(UpdateMemberRequest $request, User $member): RedirectResponse
+    {
+        abort_unless($member->isMember(), 404);
+
+        $validated = $request->validated();
+        $profileFields = [
+            'date_of_birth',
+            'gender',
+            'residential_address',
+            'department',
+            'position',
+            'cadre',
+            'level',
+            'grade',
+            'identification_type',
+            'identification_number',
+            'next_of_kin_name',
+            'next_of_kin_phone',
+        ];
+
+        DB::transaction(function () use ($member, $validated, $profileFields): void {
+            $member->update([
+                'first_name' => $validated['first_name'],
+                'middle_name' => $validated['middle_name'] ?? null,
+                'last_name' => $validated['last_name'],
+                'email' => $validated['email'],
+                'ippis_no' => $validated['ippis_no'] ?? null,
+                'phone' => $validated['phone'] ?? null,
+            ]);
+
+            if ($member->wasChanged('email')) {
+                $member->forceFill(['email_verified_at' => null])->save();
+            }
+
+            $profile = $member->profile()->firstOrCreate([], ['kyc_status' => 'pending']);
+            $profile->update(collect($profileFields)
+                ->mapWithKeys(fn (string $field): array => [$field => $validated[$field] ?? null])
+                ->all());
+        });
+
+        return redirect()
+            ->route('admin.members.show', $member)
+            ->with('success', 'Member details updated successfully.');
+    }
+
+    public function suspend(User $member): RedirectResponse
+    {
+        abort_unless($member->isMember(), 404);
+
+        if (! $member->isActive()) {
+            throw ValidationException::withMessages([
+                'member' => 'Only active members can be suspended.',
+            ]);
+        }
+
+        DB::transaction(function () use ($member): void {
+            $member->update(['status' => 'suspended']);
+
+            if (config('session.driver') === 'database') {
+                DB::table((string) config('session.table'))
+                    ->where('user_id', $member->id)
+                    ->delete();
+            }
+        });
+
+        return back()->with('success', 'Member login has been suspended.');
+    }
+
+    public function reactivate(User $member): RedirectResponse
+    {
+        abort_unless($member->isMember(), 404);
+
+        if (! $member->isSuspended()) {
+            throw ValidationException::withMessages([
+                'member' => 'Only suspended members can be reactivated.',
+            ]);
+        }
+
+        $member->update(['status' => 'active']);
+
+        return back()->with('success', 'Member login has been reactivated.');
     }
 
     /**

@@ -54,6 +54,16 @@ final class LoginController extends Controller
             ])->onlyInput('email');
         }
 
+        if ($user?->isMember() && $user->isSuspended()) {
+            Auth::logout();
+
+            $audit->failed($request, 'web', $credentials['email'], 'member_account_suspended');
+
+            return back()->withErrors([
+                'email' => 'Your account has been suspended. Please contact the cooperative for assistance.',
+            ])->onlyInput('email');
+        }
+
         if ($user?->isExited()) {
             Auth::logout();
 
